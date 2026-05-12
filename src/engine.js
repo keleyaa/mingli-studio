@@ -170,27 +170,27 @@ export function compareName(rawInput = {}) {
   const input = normalizeProfile(rawInput);
   const surname = getSurname(input.surname);
   const givenText = stripSurname(input.originalName, input.surname);
-  const targetText = stripSurname(rawInput.compareTargetName || '', input.surname);
+  const targetTexts = normalizeCompareTargets(rawInput.compareTargetNames ?? rawInput.compareTargetName, input.surname);
   const givenChars = [...givenText].map(findOrCreateChar);
-  const targetChars = [...targetText].map(findOrCreateChar);
   const analysis = analyzeProfile(input);
   const original = givenChars.length
     ? scoreName(surname, givenChars.slice(0, 2), analysis)
     : null;
-  const target = targetChars.length
-    ? scoreName(surname, targetChars.slice(0, 2), analysis)
-    : null;
+  const targets = targetTexts.map((targetText) => scoreName(surname, [...targetText].map(findOrCreateChar).slice(0, 2), analysis));
+  const target = targets[0] || null;
+  const excludedNames = new Set([original?.fullName, ...targets.map((item) => item.fullName)].filter(Boolean));
   const generated = generateNames({ ...input, count: Math.max(input.count, 20) }).names;
   const alternatives = generated
-    .filter((item) => item.fullName !== original?.fullName && item.fullName !== target?.fullName)
+    .filter((item) => !excludedNames.has(item.fullName))
     .slice(0, 6);
 
   return {
     analysis,
     original,
     target,
+    targets,
     alternatives,
-    verdict: buildCompareVerdict(original, target)
+    verdict: buildCompareVerdict(original, targets)
   };
 }
 
@@ -231,6 +231,8 @@ export function scoreName(surname, givenChars, analysis) {
     sancai,
     wugeLucky: countLuckyWuge(wuge),
     breakdown,
+    assessment: buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score),
+    estimatedChars: givenChars.filter((item) => item.source === 'estimated').map((item) => item.char),
     meaning: givenChars.map((item) => `${item.char}：${item.meaning}`).join('；'),
     note: buildNote(givenChars, analysis.needs, score)
   };
@@ -441,7 +443,8 @@ function findOrCreateChar(char) {
     tone: (estimateStrokes(char) % 4) + 1,
     gender: 'neutral',
     tags: ['balanced', 'modern'],
-    meaning: '字形稳正'
+    meaning: '字形稳正',
+    source: 'estimated'
   };
 }
 
@@ -485,19 +488,157 @@ function buildNote(givenChars, needs, score) {
   return `补${needs.slice(0, 2).join('、')}，名中取${elements}，综合${getGrade(score)}。`;
 }
 
+function buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score) {
+  const nameElements = givenChars.map((item) => item.element);
+  const needs = analysis.needs.slice(0, 2);
+  const matchedNeeds = needs.filter((element) => nameElements.includes(element));
+  const lucky = countLuckyWuge(wuge);
+  const strengths = [
+    buildElementAssessment(matchedNeeds, needs, nameElements),
+    buildScoreAssessment('数理', breakdown.strokes, `${lucky.lucky}/${lucky.total} 个五格落在吉数区间`),
+    buildScoreAssessment('音律', breakdown.phonetic, buildToneText(givenChars)),
+    buildScoreAssessment('字形', breakdown.shape, buildShapeText(givenChars))
+  ];
+  const cautions = [
+    ...buildCautions(givenChars, matchedNeeds, needs, lucky, breakdown, score)
+  ];
+
+  return {
+    level: getAssessmentLevel(score, cautions.length),
+    focus: matchedNeeds.length
+      ? `命局优先补${needs.join('、')}，名中已取${matchedNeeds.join('、')}。`
+      : `命局优先补${needs.join('、')}，名中补益不够直接。`,
+    strengths,
+    cautions,
+    advice: buildAdvice(score, matchedNeeds, needs, breakdown, sancai)
+  };
+}
+
+function buildElementAssessment(matchedNeeds, needs, nameElements) {
+  if (matchedNeeds.length >= 2) return `五行补益贴合：优先所需${needs.join('、')}均有承接。`;
+  if (matchedNeeds.length === 1) return `五行补益可用：已补${matchedNeeds[0]}，另一重点可由搭配或后续候选补足。`;
+  return `五行补益偏弱：名中取${nameElements.join('、') || '未定'}，与优先所需${needs.join('、')}距离较远。`;
+}
+
+function buildScoreAssessment(label, value, detail) {
+  const quality = value >= 88 ? '佳' : value >= 78 ? '稳' : '需斟酌';
+  return `${label}${quality}：${detail}。`;
+}
+
+function buildToneText(givenChars) {
+  const tones = givenChars.map((item) => item.tone);
+  if (tones.length < 2) return `声调为${tones.join('、') || '未定'}，单字名以姓氏衔接为主`;
+  return tones[0] === tones[1]
+    ? `两字声调同为${tones[0]}声，读感较集中`
+    : `两字声调为${tones.join('、')}声，起伏较清楚`;
+}
+
+function buildShapeText(givenChars) {
+  const strokes = givenChars.map((item) => item.strokes);
+  if (strokes.length < 2) return `名中笔画为${strokes.join('、') || '未定'}，结构判断以单字稳定度为主`;
+  const diff = Math.abs(strokes[0] - strokes[1]);
+  if (diff <= 4) return `两字笔画差${diff}，视觉重心较均衡`;
+  if (diff <= 8) return `两字笔画差${diff}，轻重有变化`;
+  return `两字笔画差${diff}，视觉轻重偏明显`;
+}
+
+function buildCautions(givenChars, matchedNeeds, needs, lucky, breakdown, score) {
+  const cautions = [];
+  const estimated = givenChars.filter((item) => item.source === 'estimated').map((item) => item.char);
+  if (estimated.length) cautions.push(`含${estimated.join('、')}等估算字，笔画与五行建议人工复核。`);
+  if (!matchedNeeds.length) cautions.push(`未直接补到优先所需${needs.join('、')}，命局贴合度偏保守。`);
+  if (lucky.lucky < 3) cautions.push('五格吉数不足三项，数理层面不宜作为优先选择。');
+  if (breakdown.phonetic < 78) cautions.push('音律分偏低，需留意连读是否顺口。');
+  if (breakdown.shape < 78) cautions.push('字形轻重差较明显，书写视觉需再确认。');
+  if (score < 74) cautions.push('综合分偏低，更适合作为参考而非首选。');
+  return cautions;
+}
+
+function buildAdvice(score, matchedNeeds, needs, breakdown, sancai) {
+  if (score >= 90 && matchedNeeds.length >= 1) return `可作为优先方案，后续重点复核读音、家族偏好与证件用字便利性。`;
+  if (breakdown.element < 78) return `若继续优化，建议优先补${needs.join('、')}，再兼顾三才${sancai.text}的协调度。`;
+  if (breakdown.strokes < 78) return `若继续优化，建议保留寓意和音律，替换笔画数理更稳的同意象字。`;
+  return `整体可进入备选池，最终宜结合读写便利、长辈偏好和实际使用场景取舍。`;
+}
+
+function getAssessmentLevel(score, cautionCount) {
+  if (score >= 90 && cautionCount <= 1) return '优先';
+  if (score >= 82) return '可选';
+  if (score >= 74) return '备选';
+  return '谨慎';
+}
+
 function buildVerdict(score) {
   if (score >= 86) return '原名整体表现稳，可以保留；替代名主要用于拓宽风格。';
   if (score >= 76) return '原名可用，但在五行、声调或笔画上仍有优化空间。';
   return '原名短板较明显，建议优先参考替代方案。';
 }
 
-function buildCompareVerdict(original, target) {
+function buildCompareVerdict(original, targets) {
   if (!original) return '请输入用户自己的原名，再开始对比。';
+  const target = Array.isArray(targets) ? targets[0] : targets;
   if (!target) return buildVerdict(original.score);
+  if (Array.isArray(targets) && targets.length > 1) {
+    const best = targets.reduce((winner, item) => (item.score > winner.score ? item : winner), target);
+    const diff = best.score - original.score;
+    if (diff >= 0) return `已对比 ${targets.length} 个推荐名，最高为${best.fullName}，比原名高 ${diff} 分。`;
+    return `已对比 ${targets.length} 个推荐名，原名暂时领先 ${Math.abs(diff)} 分。`;
+  }
   const diff = target.score - original.score;
   if (diff >= 8) return `推荐名比原名高 ${diff} 分，五行、音律或数理综合表现更优。`;
   if (diff >= 0) return `推荐名比原名高 ${diff} 分，属于温和优化，可结合偏好取舍。`;
   return `原名比当前推荐名高 ${Math.abs(diff)} 分，当前推荐名更适合作为备选参考。`;
+}
+
+function normalizeCompareTargets(value, surname) {
+  const values = Array.isArray(value) ? value : [value];
+  const seen = new Set();
+  return values
+    .flatMap((item) => splitCompareTargetText(item))
+    .flatMap((item) => expandCompareTargetVariants(item))
+    .map((item) => normalizeCompareTarget(item, surname))
+    .filter(Boolean)
+    .filter((item) => {
+      if (seen.has(item)) return false;
+      seen.add(item);
+      return true;
+    });
+}
+
+function splitCompareTargetText(value) {
+  return String(value || '')
+    .replace(/\s*([（(])\s*/g, '$1')
+    .replace(/\s*([）)])\s*/g, '$1')
+    .split(/[\s,，、;；|/]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function expandCompareTargetVariants(value) {
+  const text = String(value || '').trim();
+  const match = text.match(/^(.*?)[（(]([^()（）]+)[）)](.*)$/);
+  if (!match) return [text];
+
+  const [, before, rawAlternates, after] = match;
+  const primary = `${before}${after}`.trim();
+  const variants = rawAlternates
+    .split(/[,\s，、;；|/]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => `${replaceLastChar(before, item)}${after}`.trim());
+  return [primary, ...variants].filter(Boolean);
+}
+
+function normalizeCompareTarget(value, surname) {
+  const stripped = stripSurname(value, surname);
+  if (stripped.length <= 2) return stripped;
+  return [...stripped].slice(-2).join('');
+}
+
+function replaceLastChar(text, replacement) {
+  const chars = [...String(text || '')];
+  if (!chars.length) return replacement;
+  return `${chars.slice(0, -1).join('')}${replacement}`;
 }
 
 function countLuckyWuge(wuge) {

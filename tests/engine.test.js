@@ -47,7 +47,7 @@ describe('engine', () => {
     const result = compareName({
       surname: '李',
       originalName: '李若曦',
-      compareTargetName: '李清言',
+      compareTargetNames: ['李清言', '李安修、建华', '李俊玗(玙)'],
       birthDate: '2024-05-20',
       birthHour: 9,
       count: 20
@@ -55,7 +55,11 @@ describe('engine', () => {
 
     expect(result.original.fullName).toBe('李若曦');
     expect(result.target.fullName).toBe('李清言');
+    expect(result.targets.map((item) => item.fullName)).toEqual(['李清言', '李安修', '李建华', '李俊玗', '李俊玙']);
+    expect(result.targets[0].assessment.focus).toContain('命局优先补');
+    expect(result.targets[0].assessment.strengths.length).toBeGreaterThanOrEqual(4);
     expect(result.alternatives.length).toBeGreaterThan(0);
+    expect(result.alternatives.some((item) => item.fullName === '李安修')).toBe(false);
     expect(result.verdict).toMatch(/推荐名|原名/);
   });
 

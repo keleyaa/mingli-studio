@@ -15,6 +15,8 @@ export function createApp(root) {
     compareResult: null,
     search: '',
     selectedName: null,
+    selectedNames: [],
+    manualCompareNames: '',
     toast: ''
   };
 
@@ -41,6 +43,7 @@ export function createApp(root) {
   };
 
   const render = () => {
+    const focusState = captureFocus(root);
     document.title = titleFor(app.route);
     root.innerHTML = `
       <div class="shell">
@@ -73,11 +76,54 @@ export function createApp(root) {
       </div>
     `;
     bindEvents(root, app, setState, go);
+    restoreFocus(root, focusState);
   };
 
   window.addEventListener('popstate', () => setState({ route: getRoute() }));
   window.addEventListener('hashchange', () => setState({ route: getRoute() }));
   render();
+}
+
+function captureFocus(root) {
+  const active = document.activeElement;
+  if (!active || !root.contains(active)) return null;
+  const selector = focusSelector(active);
+  if (!selector) return null;
+  const state = { selector };
+  if (typeof active.selectionStart === 'number' && typeof active.selectionEnd === 'number') {
+    state.selectionStart = active.selectionStart;
+    state.selectionEnd = active.selectionEnd;
+  }
+  return state;
+}
+
+function restoreFocus(root, state) {
+  if (!state) return;
+  const next = root.querySelector(state.selector);
+  if (!next || next.disabled) return;
+  next.focus({ preventScroll: true });
+  if (
+    typeof state.selectionStart === 'number' &&
+    typeof state.selectionEnd === 'number' &&
+    typeof next.setSelectionRange === 'function'
+  ) {
+    next.setSelectionRange(state.selectionStart, state.selectionEnd);
+  }
+}
+
+function focusSelector(el) {
+  const tag = el.tagName.toLowerCase();
+  if (el.name) return `${tag}[name="${cssString(el.name)}"]`;
+  if (el.dataset?.testid) return `[data-testid="${cssString(el.dataset.testid)}"]`;
+  if (el.dataset?.action && el.dataset?.name) {
+    return `[data-action="${cssString(el.dataset.action)}"][data-name="${cssString(el.dataset.name)}"]`;
+  }
+  if (el.dataset?.action) return `[data-action="${cssString(el.dataset.action)}"]`;
+  return null;
+}
+
+function cssString(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 function renderRoute(app) {
@@ -179,6 +225,9 @@ function renderWorkshop(app) {
             <span>筛选</span>
             <input class="search" data-action="search" value="${escapeAttr(app.search)}" placeholder="输入名字或寓意" />
           </label>
+          <button type="button" data-action="compare-selected" data-testid="compare-selected" ${app.selectedNames.length ? '' : 'disabled'}>
+            对比已选 ${app.selectedNames.length}
+          </button>
           <button class="primary generate-button" type="button" data-action="generate" data-testid="generate">生成名字</button>
         </div>
       </div>
@@ -209,7 +258,7 @@ function renderCompare(app) {
             </label>
             <label>
               <span>原名</span>
-              <input name="originalName" value="${escapeAttr(app.profile.originalName)}" placeholder="如 李若曦" required />
+              <input name="originalName" value="${escapeAttr(app.profile.originalName)}" placeholder="填写当前使用名" required />
             </label>
             <label>
               <span>出生日期</span>
@@ -236,7 +285,16 @@ function renderCompare(app) {
               </select>
             </label>
           </div>
-          ${app.selectedName ? renderSelectedCompareName(app.selectedName) : ''}
+          ${app.selectedNames.length ? renderSelectedCompareNames(app.selectedNames) : ''}
+          <label class="manual-compare">
+            <span>外部名字</span>
+            <textarea
+              name="manualCompareNames"
+              data-action="manual-compare-names"
+              data-testid="manual-compare-names"
+              placeholder="输入待验证名字，可一行一个；括号内备用字会自动展开"
+            >${escapeHtml(app.manualCompareNames)}</textarea>
+          </label>
           <div class="actions">
             <button class="primary" type="submit" data-testid="compare-button">开始对比</button>
           </div>
@@ -273,14 +331,39 @@ function renderFavorites(app) {
 }
 
 function renderCompareResult(result) {
+  const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
   return `
     <div class="section-title">
       <h2>对比结果</h2>
     </div>
     <p class="verdict">${escapeHtml(result.verdict)}</p>
+    ${targets.length > 1 ? renderCompareRanking(result.original, targets) : ''}
     <div class="compare-pair">
       ${result.original ? renderCompareNameResult('用户原名', result.original) : ''}
-      ${result.target ? renderCompareNameResult('当前推荐名', result.target) : ''}
+      ${targets
+        .map((target, index) => renderCompareNameResult(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, target))
+        .join('')}
+    </div>
+  `;
+}
+
+function renderCompareRanking(original, targets) {
+  const sorted = [...targets].sort((a, b) => b.score - a.score || a.fullName.localeCompare(b.fullName, 'zh-Hans-CN'));
+  return `
+    <div class="compare-ranking" data-testid="compare-ranking">
+      ${sorted.map((name, index) => {
+        const diff = original ? name.score - original.score : 0;
+        return `
+          <div class="rank-row">
+            <b>${index + 1}</b>
+            <strong>${escapeHtml(name.fullName)}</strong>
+            <span>${name.score}分</span>
+            <span>${diff >= 0 ? '+' : ''}${diff}</span>
+            <span class="inline-elements">${name.elements.map((element) => elementBadge(element)).join(' / ')}</span>
+            <span>${escapeHtml(name.sancai.text)}</span>
+          </div>
+        `;
+      }).join('')}
     </div>
   `;
 }
@@ -315,6 +398,7 @@ function renderCompareNameResult(label, name) {
       </div>
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
       ${renderWuge(name)}
+      ${renderAssessment(name)}
     </article>
   `;
 }
@@ -410,6 +494,7 @@ function renderElementBars(energy) {
 
 function renderNameCard(name, app, fromFavorite = false) {
   const fav = app.favorites.some((item) => item.name.fullName === name.fullName);
+  const selected = app.selectedNames.some((item) => item.fullName === name.fullName);
   return `
     <article class="name-card" data-name="${escapeAttr(name.fullName)}">
       <div class="name-head">
@@ -426,6 +511,7 @@ function renderNameCard(name, app, fromFavorite = false) {
       </div>
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
       ${renderWuge(name)}
+      ${renderAssessment(name)}
       <div class="metrics">
         ${metric('五行', name.breakdown.element)}
         ${metric('音律', name.breakdown.phonetic)}
@@ -433,6 +519,12 @@ function renderNameCard(name, app, fromFavorite = false) {
         ${metric('寓意', name.breakdown.meaning)}
       </div>
       <div class="card-actions">
+        ${fromFavorite ? '' : `
+          <label class="select-name">
+            <input type="checkbox" data-action="toggle-select-name" data-name="${escapeAttr(name.fullName)}" ${selected ? 'checked' : ''} />
+            <span>加入对比</span>
+          </label>
+        `}
         <button type="button" data-action="toggle-favorite" data-name="${escapeAttr(name.fullName)}">
           ${fav ? '已收藏' : '收藏'}
         </button>
@@ -446,12 +538,40 @@ function renderNameCard(name, app, fromFavorite = false) {
   `;
 }
 
-function renderSelectedCompareName(name) {
+function renderAssessment(name) {
+  if (!name.assessment) return '';
+  return `
+    <section class="assessment" data-testid="assessment">
+      <div class="assessment-head">
+        <strong>专业研判</strong>
+        <span>${escapeHtml(name.assessment.level)}</span>
+      </div>
+      <p>${colorElementsInText(name.assessment.focus)}</p>
+      <div class="assessment-grid">
+        ${name.assessment.strengths.map((item) => `<span>${colorElementsInText(item)}</span>`).join('')}
+      </div>
+      ${
+        name.assessment.cautions.length
+          ? `<div class="assessment-cautions">${name.assessment.cautions.map((item) => `<span>风险提示：${colorElementsInText(item)}</span>`).join('')}</div>`
+          : ''
+      }
+      <p class="assessment-advice">适用建议：${colorElementsInText(name.assessment.advice)}</p>
+    </section>
+  `;
+}
+
+function renderSelectedCompareNames(names) {
   return `
     <section class="selected-compare" data-testid="selected-compare">
       <span>待对比推荐名</span>
-      <strong>${escapeHtml(name.fullName)}</strong>
-      <p>${escapeHtml(name.note)}</p>
+      <div class="selected-name-list">
+        ${names.map((name) => `
+          <div>
+            <strong>${escapeHtml(name.fullName)}</strong>
+            <button type="button" data-action="remove-selected-name" data-name="${escapeAttr(name.fullName)}">移除</button>
+          </div>
+        `).join('')}
+      </div>
     </section>
   `;
 }
@@ -492,7 +612,7 @@ function renderWuge(name) {
           ${wugeRows.map(([label, value]) => `
             <div class="paper-line">
               <span>${label}</span>
-              <b>${value}</b>
+              <b class="grid-number">${value}</b>
               ${elementBadge(numberGridElement(value), 'em')}
             </div>
           `).join('')}
@@ -606,13 +726,17 @@ function bindEvents(root, app, setState, go) {
     compareForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const profile = readProfileForm(compareForm, app.profile);
+      const selectedNames = app.selectedNames.length ? app.selectedNames : app.selectedName ? [app.selectedName] : [];
+      const manualCompareNames = compareForm.elements.manualCompareNames?.value || '';
       const result = compareName({
         ...profile,
-        compareTargetName: app.selectedName?.fullName || ''
+        compareTargetNames: [...selectedNames.map((name) => name.fullName), manualCompareNames]
       });
       setState({
         profile,
-        selectedName: app.selectedName || result.target,
+        selectedName: selectedNames[0] || result.target,
+        selectedNames,
+        manualCompareNames,
         compareResult: result,
         analysis: result.analysis,
         toast: '对比完成'
@@ -638,7 +762,12 @@ function bindEvents(root, app, setState, go) {
       });
     }
     if (action === 'search') {
-      el.addEventListener('input', (event) => setState({ search: event.target.value }));
+      bindComposingInput(el, (value) => setState({ search: value }));
+    }
+    if (action === 'manual-compare-names') {
+      bindComposingInput(el, (value) => {
+        app.manualCompareNames = value;
+      });
     }
     if (action === 'set-count') {
       el.addEventListener('change', (event) => {
@@ -666,19 +795,67 @@ function bindEvents(root, app, setState, go) {
         });
       });
     }
+    if (action === 'toggle-select-name') {
+      el.addEventListener('change', () => {
+        const name = findName(app, el.dataset.name);
+        if (!name) return;
+        const exists = app.selectedNames.some((item) => item.fullName === name.fullName);
+        if (!exists && app.selectedNames.length >= 6) {
+          setState({ toast: '最多同时选择 6 个名字' });
+          return;
+        }
+        const selectedNames = exists
+          ? app.selectedNames.filter((item) => item.fullName !== name.fullName)
+          : [...app.selectedNames, name];
+        setState({
+          selectedName: selectedNames[0] || null,
+          selectedNames,
+          toast: selectedNames.length ? `已选择 ${selectedNames.length} 个名字` : '已清空待对比名字'
+        });
+      });
+    }
     if (action === 'use-compare') {
       el.addEventListener('click', () => {
         const name = findName(app, el.dataset.name);
+        const selectedNames = name ? [name] : [];
         setState({
           selectedName: name,
+          selectedNames,
           compareResult: null,
           toast: name ? `已选择 ${name.fullName} 作为推荐名` : ''
         });
         go('compare');
       });
     }
+    if (action === 'compare-selected') {
+      el.addEventListener('click', () => {
+        if (!app.selectedNames.length) return;
+        setState({
+          selectedName: app.selectedNames[0],
+          compareResult: null,
+          toast: `已带入 ${app.selectedNames.length} 个名字`
+        });
+        go('compare');
+      });
+    }
+    if (action === 'remove-selected-name') {
+      el.addEventListener('click', () => {
+        const selectedNames = app.selectedNames.filter((item) => item.fullName !== el.dataset.name);
+        setState({
+          selectedName: selectedNames[0] || null,
+          selectedNames,
+          compareResult: null,
+          toast: selectedNames.length ? '已移除待对比名字' : '已清空待对比名字'
+        });
+      });
+    }
     if (action === 'quick-compare') {
-      el.addEventListener('click', () => go('compare'));
+      el.addEventListener('click', () => {
+        const form = el.closest('form');
+        const profile = form ? readProfileForm(form, app.profile) : app.profile;
+        setState({ profile, compareResult: null });
+        go('compare');
+      });
     }
     if (action === 'load-recent') {
       el.addEventListener('click', () => {
@@ -714,10 +891,25 @@ function readProfileForm(form, base = {}) {
   });
 }
 
+function bindComposingInput(el, onCommit) {
+  el.addEventListener('compositionstart', () => {
+    el.dataset.composing = 'true';
+  });
+  el.addEventListener('compositionend', (event) => {
+    delete el.dataset.composing;
+    onCommit(event.target.value);
+  });
+  el.addEventListener('input', (event) => {
+    if (event.isComposing || el.dataset.composing === 'true') return;
+    onCommit(event.target.value);
+  });
+}
+
 function findName(app, fullName) {
   return app.names.find((item) => item.fullName === fullName) ||
     app.favorites.find((item) => item.name.fullName === fullName)?.name ||
     app.compareResult?.alternatives.find((item) => item.fullName === fullName) ||
+    app.compareResult?.targets?.find((item) => item.fullName === fullName) ||
     (app.compareResult?.target?.fullName === fullName ? app.compareResult.target : null) ||
     (app.compareResult?.original?.fullName === fullName ? app.compareResult.original : null);
 }
