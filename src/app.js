@@ -1,5 +1,6 @@
 import { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './data.js';
-import { analyzeProfile, compareName, generateNames, normalizeProfile } from './engine.js';
+import { PROVINCE_CITY_DATA } from './places.js';
+import { analyzeProfile, compareName, generateNames, normalizeProfile, numberElement } from './engine.js';
 import { createFavorite, loadState, saveState, upsertRecent } from './storage.js';
 
 export function createApp(root) {
@@ -14,6 +15,13 @@ export function createApp(root) {
     names: [],
     compareResult: null,
     search: '',
+    workshopSort: 'overall',
+    workshopGrade: 'all',
+    workshopNeed: 'all',
+    workshopSancai: 'all',
+    workshopEstimated: 'all',
+    workshopLength: 'all',
+    comparePreference: 'balanced',
     selectedName: null,
     selectedNames: [],
     manualCompareNames: '',
@@ -135,7 +143,7 @@ function renderRoute(app) {
 
 function renderHome(app) {
   const profile = app.profile;
-  const preview = analyzeProfile(profile);
+  const preview = safeAnalyzeProfile(profile);
   return `
     <section class="workspace home-workspace">
       <form class="panel form-panel" data-action="submit-profile">
@@ -157,13 +165,17 @@ function renderHome(app) {
           </label>
           <label>
             <span>出生日期</span>
-            <input name="birthDate" type="date" value="${escapeAttr(profile.birthDate)}" required />
+            <div class="date-selects">${renderBirthDateSelects(profile.birthDate)}</div>
           </label>
           <label>
             <span>出生时段</span>
             <select name="birthHour">
               ${hourOptions(profile.birthHour)}
             </select>
+          </label>
+          <label>
+            <span>出生地</span>
+            <div class="place-selects">${renderPlaceSelects(profile)}</div>
           </label>
           <label>
             <span>名字风格</span>
@@ -197,7 +209,7 @@ function renderHome(app) {
         <div class="section-title">
           <h2>命局概览</h2>
         </div>
-        ${renderAnalysis(preview)}
+        ${preview.error ? `<div class="empty">${escapeHtml(preview.error)}</div>` : renderAnalysis(preview.analysis)}
       </section>
     </section>
   `;
@@ -205,7 +217,7 @@ function renderHome(app) {
 
 function renderWorkshop(app) {
   const profile = app.profile;
-  const filtered = filterNames(app.names, app.search);
+  const filtered = getVisibleWorkshopNames(app);
   return `
     <section class="workspace">
       <div class="toolbar panel">
@@ -225,12 +237,39 @@ function renderWorkshop(app) {
             <span>筛选</span>
             <input class="search" data-action="search" value="${escapeAttr(app.search)}" placeholder="输入名字或寓意" />
           </label>
+          <label class="inline-control">
+            <span>排序视角</span>
+            <select data-action="set-workshop-sort" data-testid="workshop-sort">
+              ${option('overall', '综合优先', app.workshopSort)}
+              ${option('element', '五行补益', app.workshopSort)}
+              ${option('strokes', '数理稳度', app.workshopSort)}
+              ${option('phonetic', '音律顺口', app.workshopSort)}
+              ${option('shape', '字形书写', app.workshopSort)}
+              ${option('meaning', '寓意表达', app.workshopSort)}
+            </select>
+          </label>
+          <label class="inline-control">
+            <span>候选档位</span>
+            <select data-action="set-workshop-grade" data-testid="workshop-grade">
+              ${option('all', '全部', app.workshopGrade)}
+              ${option('top', '只看优选', app.workshopGrade)}
+              ${option('steady', '稳妥及以上', app.workshopGrade)}
+              ${option('usable', '可用及以上', app.workshopGrade)}
+            </select>
+          </label>
           <button type="button" data-action="compare-selected" data-testid="compare-selected" ${app.selectedNames.length ? '' : 'disabled'}>
             对比已选 ${app.selectedNames.length}
+          </button>
+          <button type="button" data-action="shortlist-visible" data-testid="shortlist-visible" ${filtered.length ? '' : 'disabled'}>
+            精选 6 个
+          </button>
+          <button type="button" data-action="export-visible" data-testid="export-visible" ${filtered.length ? '' : 'disabled'}>
+            导出结果
           </button>
           <button class="primary generate-button" type="button" data-action="generate" data-testid="generate">生成名字</button>
         </div>
       </div>
+      ${app.analysis ? renderWorkshopFilters(app.analysis, app) : ''}
       ${app.analysis ? renderAnalysisStrip(app.analysis) : ''}
       <div class="result-meta" data-testid="result-count">共 ${filtered.length} 个结果</div>
       ${
@@ -262,13 +301,17 @@ function renderCompare(app) {
             </label>
             <label>
               <span>出生日期</span>
-              <input name="birthDate" type="date" value="${escapeAttr(app.profile.birthDate)}" required />
+              <div class="date-selects">${renderBirthDateSelects(app.profile.birthDate)}</div>
             </label>
             <label>
               <span>出生时段</span>
               <select name="birthHour">
                 ${hourOptions(app.profile.birthHour)}
               </select>
+            </label>
+            <label>
+              <span>出生地</span>
+              <div class="place-selects">${renderPlaceSelects(app.profile)}</div>
             </label>
             <label>
               <span>性别偏向</span>
@@ -282,6 +325,16 @@ function renderCompare(app) {
               <span>名字风格</span>
               <select name="style">
                 ${Object.entries(STYLE_LABELS).map(([value, label]) => option(value, label, app.profile.style)).join('')}
+              </select>
+            </label>
+            <label>
+              <span>决策偏好</span>
+              <select name="comparePreference" data-action="set-compare-preference" data-testid="compare-preference">
+                ${option('balanced', '综合平衡', app.comparePreference)}
+                ${option('steady', '偏稳妥', app.comparePreference)}
+                ${option('element', '偏补命局', app.comparePreference)}
+                ${option('daily', '偏日常顺口', app.comparePreference)}
+                ${option('business', '偏商务正式', app.comparePreference)}
               </select>
             </label>
           </div>
@@ -302,12 +355,53 @@ function renderCompare(app) {
         <section class="panel compare-output" data-testid="compare-output">
           ${
             result
-              ? renderCompareResult(result)
+              ? renderCompareResult({ ...result, preference: app.comparePreference })
               : `<div class="empty">填写原名后开始对比。</div>`
           }
         </section>
       </div>
       ${result?.alternatives?.length ? renderCompareAlternatives(result.alternatives, app) : ''}
+    </section>
+  `;
+}
+
+function renderWorkshopFilters(analysis, app) {
+  const needOptions = [
+    ['all', '全部补益'],
+    ...analysis.needs.slice(0, 5).map((element, index) => [element, index < 2 ? `优先补${element}` : `兼看${element}`])
+  ];
+  return `
+    <section class="workshop-filters">
+      <label class="inline-control">
+        <span>命局补益</span>
+        <select data-action="set-workshop-need" data-testid="workshop-need">
+          ${needOptions.map(([value, label]) => option(value, label, app.workshopNeed)).join('')}
+        </select>
+      </label>
+      <label class="inline-control">
+        <span>三才等级</span>
+        <select data-action="set-workshop-sancai" data-testid="workshop-sancai">
+          ${option('all', '全部等级', app.workshopSancai)}
+          ${option('great', '大吉优先', app.workshopSancai)}
+          ${option('good', '吉及以上', app.workshopSancai)}
+          ${option('safe', '平及以上', app.workshopSancai)}
+        </select>
+      </label>
+      <label class="inline-control">
+        <span>估算字</span>
+        <select data-action="set-workshop-estimated" data-testid="workshop-estimated">
+          ${option('all', '全部保留', app.workshopEstimated)}
+          ${option('exclude', '排除估算字', app.workshopEstimated)}
+        </select>
+      </label>
+      <label class="inline-control">
+        <span>名字字数</span>
+        <select data-action="set-workshop-length" data-testid="workshop-length">
+          ${option('all', '单双都看', app.workshopLength)}
+          ${option('double', '只看双名', app.workshopLength)}
+          ${option('single', '只看单名', app.workshopLength)}
+        </select>
+      </label>
     </section>
   `;
 }
@@ -332,18 +426,90 @@ function renderFavorites(app) {
 
 function renderCompareResult(result) {
   const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
+  const summary = buildCompareSummary(result.original, targets, result.preference || 'balanced');
   return `
     <div class="section-title">
       <h2>对比结果</h2>
     </div>
     <p class="verdict">${escapeHtml(result.verdict)}</p>
+    ${summary ? renderCompareSummary(summary) : ''}
+    <div class="actions compare-actions">
+      <button type="button" data-action="export-compare" data-testid="export-compare">导出对比报告</button>
+      <button type="button" data-action="export-final-advice" data-testid="export-final-advice">导出最终建议</button>
+    </div>
     ${targets.length > 1 ? renderCompareRanking(result.original, targets) : ''}
     <div class="compare-pair">
-      ${result.original ? renderCompareNameResult('用户原名', result.original) : ''}
+      ${result.original ? renderCompareNameResult('用户原名', result.original, result.analysis) : ''}
       ${targets
-        .map((target, index) => renderCompareNameResult(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, target))
+        .map((target, index) => renderCompareNameResult(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, target, result.analysis))
         .join('')}
     </div>
+  `;
+}
+
+function renderCompareSummary(summary) {
+  return `
+    <section class="compare-summary" data-testid="compare-summary">
+      <div class="compare-summary-head">
+        <strong>决策总结</strong>
+        <span>当前按${escapeHtml(comparePreferenceLabel(summary.preference))}视角给出建议。${escapeHtml(summary.conclusion)}</span>
+      </div>
+      <div class="compare-summary-grid">
+        ${summary.highlights.map((item) => `
+          <article>
+            <span>${escapeHtml(item.label)}</span>
+            <strong>${escapeHtml(item.name.fullName)}</strong>
+            <p>${escapeHtml(item.reason)}</p>
+          </article>
+        `).join('')}
+      </div>
+      <div class="compare-summary-head scenario-head">
+        <strong>场景建议</strong>
+        <span>按不同使用侧重点给出更直接的选择建议。</span>
+      </div>
+      <div class="compare-summary-grid">
+        ${summary.scenarios.map((item) => `
+          <article>
+            <span>${escapeHtml(item.label)}</span>
+            <strong>${escapeHtml(item.name.fullName)}</strong>
+            <p>${escapeHtml(item.reason)}</p>
+          </article>
+        `).join('')}
+      </div>
+      <div class="compare-summary-head scenario-head">
+        <strong>最终建议</strong>
+        <span>把当前候选直接分成首选、次选和保留观察，方便最后拍板。</span>
+      </div>
+      ${renderFinalAdviceBoard(summary.finalAdvice)}
+    </section>
+  `;
+}
+
+function renderFinalAdviceBoard(finalAdvice) {
+  return `
+    <div class="final-advice-board" data-testid="final-advice-board">
+      ${renderFinalAdviceColumn('首选', finalAdvice.primary)}
+      ${renderFinalAdviceColumn('次选', finalAdvice.secondary)}
+      ${renderFinalAdviceColumn('保留观察', finalAdvice.watch)}
+    </div>
+  `;
+}
+
+function renderFinalAdviceColumn(label, items) {
+  return `
+    <section class="final-advice-column">
+      <strong>${label}</strong>
+      ${
+        items.length
+          ? items.map((item) => `
+            <article>
+              <h4>${escapeHtml(item.name.fullName)}</h4>
+              <p>${escapeHtml(item.reason)}</p>
+            </article>
+          `).join('')
+          : `<p class="muted">当前暂无建议。</p>`
+      }
+    </section>
   `;
 }
 
@@ -381,7 +547,7 @@ function renderCompareAlternatives(alternatives, app) {
   `;
 }
 
-function renderCompareNameResult(label, name) {
+function renderCompareNameResult(label, name, analysis) {
   return `
     <article class="compare-result-item">
       <div class="compare-name-head">
@@ -396,6 +562,7 @@ function renderCompareNameResult(label, name) {
         <span class="element-tag">${name.elements.map((element) => elementBadge(element)).join(' / ')}</span>
         <span>${name.strokes.given.join('+')}画</span>
       </div>
+      ${renderSelectionReasons(name, analysis)}
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
       ${renderWuge(name)}
       ${renderAssessment(name)}
@@ -403,7 +570,127 @@ function renderCompareNameResult(label, name) {
   `;
 }
 
+function renderSelectionReasons(name, analysis) {
+  const reasons = [];
+  const matched = analysis?.needs?.slice(0, 2).filter((element) => name.elements.includes(element)) || [];
+  const lucky = name.wugeLucky?.lucky || 0;
+  if (matched.length) reasons.push(`命局补${matched.join('、')}`);
+  if (name.sancaiEval?.label) reasons.push(`三才${name.sancaiEval.label}`);
+  reasons.push(`五格吉数${lucky}/${name.wugeLucky?.total || 5}`);
+  if (name.estimatedChars?.length) reasons.push(`含估算字${name.estimatedChars.join('、')}`);
+  return `<div class="reason-row">${reasons.map((item) => `<span class="reason-tag">${colorElementsInText(item)}</span>`).join('')}</div>`;
+}
+
+function buildCompareSummary(original, targets, preference = 'balanced') {
+  if (!targets?.length) return null;
+  const ranked = rankTargetsByPreference(targets, preference);
+  const topOverall = ranked[0];
+  const topElement = [...targets].sort((a, b) => b.breakdown.element - a.breakdown.element || b.score - a.score)[0];
+  const topPhonetic = [...targets].sort((a, b) => b.breakdown.phonetic - a.breakdown.phonetic || b.score - a.score)[0];
+  const topStable = [...targets].sort((a, b) => (b.breakdown.strokes + b.breakdown.shape) - (a.breakdown.strokes + a.breakdown.shape) || b.score - a.score)[0];
+  const highlights = dedupeHighlights([
+    { label: '综合最强', name: topOverall, reason: `${topOverall.score}分，综合维度最完整。` },
+    { label: '最补命局', name: topElement, reason: `五行补益 ${topElement.breakdown.element} 分，更贴近当前命局。` },
+    { label: '读感最顺', name: topPhonetic, reason: `音律 ${topPhonetic.breakdown.phonetic} 分，连读更顺。` },
+    { label: '数理更稳', name: topStable, reason: `数理与字形合计 ${topStable.breakdown.strokes + topStable.breakdown.shape} 分，落笔更稳。` }
+  ]);
+  const diff = original ? topOverall.score - original.score : null;
+  const conclusion = original
+    ? diff > 0
+      ? `${topOverall.fullName} 当前比原名高 ${diff} 分，可优先进入最终筛选。`
+      : diff === 0
+        ? `${topOverall.fullName} 与原名总分接近，建议结合使用场景再定。`
+        : `当前候选未明显超过原名，可继续保留原名或重新筛选。`
+    : `${topOverall.fullName} 当前最值得优先细看。`;
+  const scenarios = [
+    {
+      label: '日常使用',
+      name: [...targets].sort((a, b) => (b.breakdown.phonetic + b.breakdown.shape) - (a.breakdown.phonetic + a.breakdown.shape) || b.score - a.score)[0],
+      reason: '读感顺、字形稳，适合高频使用与口头称呼。'
+    },
+    {
+      label: '商务气质',
+      name: [...targets].sort((a, b) => (b.breakdown.strokes + b.breakdown.phonetic + b.score) - (a.breakdown.strokes + a.breakdown.phonetic + a.score) || a.fullName.localeCompare(b.fullName, 'zh-Hans-CN'))[0],
+      reason: '数理与读感都更端稳，适合正式场景与名片落款。'
+    },
+    {
+      label: '稳妥优先',
+      name: topStable,
+      reason: '笔画与结构更稳，整体容错高，适合保守选择。'
+    },
+    {
+      label: '补益优先',
+      name: topElement,
+      reason: '更贴近当前命局补益方向，适合重视命理补偏。'
+    }
+  ];
+  const finalAdvice = buildFinalAdviceGroups(original, ranked);
+  return { highlights, scenarios, conclusion, finalAdvice, preference };
+}
+
+function dedupeHighlights(items) {
+  const seen = new Set();
+  const result = [];
+  for (const item of items) {
+    if (!item?.name?.fullName || seen.has(item.name.fullName)) continue;
+    seen.add(item.name.fullName);
+    result.push(item);
+  }
+  return result;
+}
+
+function buildFinalAdviceGroups(original, ranked) {
+  const originalScore = original?.score ?? null;
+  const best = ranked[0];
+  const primary = best ? [{
+    name: best,
+    reason: buildFinalAdviceReason('首选', best, originalScore, ranked[1])
+  }] : [];
+  const secondary = ranked.slice(1, 3).map((name) => ({
+    name,
+    reason: buildFinalAdviceReason('次选', name, originalScore, best)
+  }));
+  const watch = ranked.slice(3, 6).map((name) => ({
+    name,
+    reason: buildFinalAdviceReason('保留观察', name, originalScore, best)
+  }));
+  return { primary, secondary, watch };
+}
+
+function rankTargetsByPreference(targets, preference) {
+  const scorer = (name) => {
+    if (preference === 'steady') return name.breakdown.strokes * 0.5 + name.breakdown.shape * 0.35 + name.score * 0.15;
+    if (preference === 'element') return name.breakdown.element * 0.6 + name.score * 0.25 + name.breakdown.strokes * 0.15;
+    if (preference === 'daily') return name.breakdown.phonetic * 0.55 + name.breakdown.shape * 0.25 + name.score * 0.2;
+    if (preference === 'business') return name.breakdown.strokes * 0.35 + name.breakdown.phonetic * 0.3 + name.breakdown.meaning * 0.15 + name.score * 0.2;
+    return name.score;
+  };
+  return [...targets].sort((a, b) =>
+    (scorer(b) - scorer(a)) ||
+    (b.score - a.score) ||
+    a.fullName.localeCompare(b.fullName, 'zh-Hans-CN')
+  );
+}
+
+function buildFinalAdviceReason(tier, name, originalScore, benchmark) {
+  const diffOriginal = originalScore == null ? null : name.score - originalScore;
+  const diffBest = benchmark ? benchmark.score - name.score : 0;
+  if (tier === '首选') {
+    if (diffOriginal != null && diffOriginal > 0) return `当前较原名高 ${diffOriginal} 分，综合表现最完整，可优先定稿。`;
+    if (diffOriginal === 0) return '与原名总分接近，但综合表现更均衡，可优先细看。';
+    return '当前综合维度最完整，适合作为第一备选。';
+  }
+  if (tier === '次选') {
+    if (diffOriginal != null && diffOriginal >= 0) return `与原名相比不弱，且仅比首选低 ${diffBest} 分，可作为第二梯队。`;
+    return `综合表现接近首选，保留作风格备选更合适。`;
+  }
+  return diffOriginal != null && diffOriginal >= 0
+    ? `虽然排序靠后，但仍不弱于原名，适合继续观察使用场景。`
+    : `当前分数略低，建议保留观察，不急于进入最终定稿。`;
+}
+
 function renderAnalysis(analysis) {
+  if (analysis.error) return `<div class="empty error">${escapeHtml(analysis.error)}</div>`;
   return `
     <div class="reading">
       <p>${escapeHtml(analysis.summary)}</p>
@@ -411,8 +698,21 @@ function renderAnalysis(analysis) {
         <span>生肖 ${analysis.bazi.zodiac}</span>
         <span>${analysis.bazi.hourBranch}时</span>
         <span>日主 ${analysis.bazi.dayMaster}</span>
+        <span>${escapeHtml(analysis.bazi.pattern?.pattern || '')}</span>
+        <span>旺衰 ${escapeHtml(analysis.bazi.dayStrength?.level || '未判')}</span>
         <span>需补 ${analysis.needs.slice(0, 2).join('、')}</span>
       </div>
+      ${analysis.bazi.pattern ? `
+        <div class="pattern-strip">
+          <p>${escapeHtml(analysis.bazi.pattern.detail)}</p>
+        </div>
+      ` : ''}
+      ${analysis.yongJi ? `
+        <div class="yongji-strip" data-testid="yongji-strip">
+          <p>${escapeHtml(analysis.bazi.dayStrength?.detail || '')}</p>
+          <p>${escapeHtml(analysis.yongJi.summary)}</p>
+        </div>
+      ` : ''}
       ${renderBaziChart(analysis)}
       ${renderElementBars(analysis.energy)}
     </div>
@@ -435,8 +735,24 @@ function renderAnalysisStrip(analysis) {
         <strong class="inline-elements">${colorElementsInText(analysis.bazi.dayMaster)}</strong>
       </div>
       <div>
+        <span>格局</span>
+        <strong>${escapeHtml(analysis.bazi.pattern?.pattern || '未判')}</strong>
+      </div>
+      <div>
+        <span>旺衰</span>
+        <strong>${escapeHtml(analysis.bazi.dayStrength?.level || '未判')}</strong>
+      </div>
+      <div>
         <span>四柱</span>
         <strong class="inline-elements">${['year', 'month', 'day', 'hour'].map((key) => renderPillarInline(analysis.bazi.pillars[key])).join(' ')}</strong>
+      </div>
+      <div>
+        <span>节令</span>
+        <strong>${escapeHtml(analysis.bazi.solarTerms.prevJie.name)} → ${escapeHtml(analysis.bazi.solarTerms.nextJie.name)}</strong>
+      </div>
+      <div>
+        <span>纳音</span>
+        <strong>${['year', 'month', 'day', 'hour'].map((key) => escapeHtml(analysis.bazi.pillars[key].naYin)).join(' · ')}</strong>
       </div>
       <div>
         <span>优先补益</span>
@@ -454,14 +770,89 @@ function renderBaziChart(analysis) {
         <h3>四柱命盘</h3>
         <span>${escapeHtml(analysis.bazi.calculationNote)}</span>
       </div>
+      <div class="solar-term-strip">
+        <span>上一节：${escapeHtml(analysis.bazi.solarTerms.prevJie.name)} ${escapeHtml(analysis.bazi.solarTerms.prevJie.at)}</span>
+        <span>下一节：${escapeHtml(analysis.bazi.solarTerms.nextJie.name)} ${escapeHtml(analysis.bazi.solarTerms.nextJie.at)}</span>
+        ${analysis.bazi.solarTerms.current ? `<span>当日节气：${escapeHtml(analysis.bazi.solarTerms.current)}</span>` : ''}
+      </div>
       <div class="pillar-grid">
         ${pillars.map((pillar) => `
           <article class="pillar-card">
             <span>${pillar.label}</span>
             <strong>${coloredText(pillar.stem, pillar.stemElement)}${coloredText(pillar.branch, pillar.branchElement)}</strong>
             <p>${elementBadge(pillar.stemElement)}干 · ${elementBadge(pillar.branchElement)}支</p>
-            <small>${pillar.tenGod} · 藏干${pillar.hiddenStems.map((hidden) => `${hidden.stem}${hidden.tenGod}`).join('、')}</small>
+            <small>纳音${escapeHtml(pillar.naYin)} · ${pillar.tenGod} · 空亡${escapeHtml(pillar.xunKong?.join('') || '')} · 藏干${pillar.hiddenStems.map((hidden) => `${hidden.stem}${hidden.tenGod}`).join('、')}</small>
           </article>
+        `).join('')}
+      </div>
+      ${renderShenSha(analysis.bazi.shenSha)}
+      ${renderFortunePanel(analysis.bazi.fortunes)}
+    </section>
+  `;
+}
+
+function renderFortunePanel(fortunes) {
+  if (!fortunes?.profiles?.length) return '';
+  return `
+    <section class="fortune-panel" data-testid="fortune-panel">
+      <button type="button" class="fortune-toggle" data-action="toggle-fortune" aria-expanded="false">
+        <div class="fortune-title">
+          <h4>大运流年</h4>
+          <span>${fortunes.mode === 'dual' ? '当前为中性偏向，暂列男命/女命两套参考。' : '按当前性别偏向排布。'}</span>
+        </div>
+        <span class="fortune-arrow" aria-hidden="true">▶</span>
+      </button>
+      <div class="fortune-body" hidden>
+        <div class="fortune-grid">
+          ${fortunes.profiles.map((profile) => renderFortuneProfile(profile)).join('')}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderFortuneProfile(profile) {
+  return `
+    <article class="fortune-card">
+      <div class="fortune-card-head">
+        <strong>${escapeHtml(profile.label)}</strong>
+        <span>${profile.forward ? '顺行' : '逆行'} · 起运 ${escapeHtml(profile.startAgeText)}</span>
+      </div>
+      <p>起运时间：${escapeHtml(profile.startAt)}</p>
+      ${profile.currentFlow ? `<p>当前流年：${profile.currentFlow.year} ${renderGanZhi(profile.currentFlow)}</p>` : ''}
+      <div class="dayun-list">
+        ${profile.daYun.slice(0, 4).map((item) => `
+          <div>
+            <span>${item.startAge}-${item.endAge}岁</span>
+            <strong>${renderGanZhi(item)}</strong>
+            <em>${item.startYear}-${item.endYear}</em>
+            <small>纳音${escapeHtml(item.naYin)}</small>
+          </div>
+        `).join('')}
+      </div>
+      <div class="flow-year-list">
+        ${profile.nextFlowYears.map((item) => `<span>${item.year} ${renderGanZhi(item)}</span>`).join('')}
+      </div>
+    </article>
+  `;
+}
+
+function renderGanZhi(item) {
+  return `${coloredText(item.stem, item.stemElement)}${coloredText(item.branch, item.branchElement)}`;
+}
+
+function renderShenSha(shenSha) {
+  if (!shenSha?.length) return '';
+  return `
+    <section class="shensha-panel" data-testid="shensha-panel">
+      <div class="shensha-title"><h4>神煞</h4></div>
+      <div class="shensha-grid">
+        ${shenSha.map(item => `
+          <div class="shensha-card shensha-${item.type}">
+            <strong>${escapeHtml(item.name)}</strong>
+            <em>${escapeHtml(item.branch)}</em>
+            <span>${escapeHtml(item.detail)}</span>
+          </div>
         `).join('')}
       </div>
     </section>
@@ -613,13 +1004,14 @@ function renderWuge(name) {
             <div class="paper-line">
               <span>${label}</span>
               <b class="grid-number">${value}</b>
-              ${elementBadge(numberGridElement(value), 'em')}
+              ${elementBadge(numberElement(value), 'em')}
             </div>
           `).join('')}
         </div>
         <div class="paper-block sancai-block">
           <strong>三才</strong>
           <div class="sancai-large">${renderSancaiText(name.sancai)}</div>
+          ${name.sancaiEval ? `<div class="sancai-eval"><b>${escapeHtml(name.sancaiEval.label)}</b><span>${escapeHtml(name.sancaiEval.detail)}</span></div>` : ''}
           <div class="paper-line"><span>天</span>${elementBadge(name.sancai?.tiange || '未', 'b')}<em>${name.wuge.tiange}</em></div>
           <div class="paper-line"><span>人</span>${elementBadge(name.sancai?.renge || '未', 'b')}<em>${name.wuge.renge}</em></div>
           <div class="paper-line"><span>地</span>${elementBadge(name.sancai?.dige || '未', 'b')}<em>${name.wuge.dige}</em></div>
@@ -628,7 +1020,7 @@ function renderWuge(name) {
       <div class="paper-summary">
         <span>命五行：${name.elements.map((element) => elementBadge(element)).join('')}</span>
         <span>五格吉数：${lucky.lucky}/${lucky.total}</span>
-        <span>总格${name.wuge.zongge}属${elementBadge(numberGridElement(name.wuge.zongge))}</span>
+        <span>总格${name.wuge.zongge}属${elementBadge(numberElement(name.wuge.zongge))}</span>
       </div>
       <p>结论：${colorElementsInText(name.note)}</p>
     </div>
@@ -663,24 +1055,15 @@ function buildNameParts(name) {
       role: '姓',
       char: name.surname,
       strokes: name.strokes.surname,
-      element: numberGridElement(name.strokes.surname)
+      element: numberElement(name.strokes.surname)
     },
     ...[...name.givenName].map((char, index) => ({
       role: index === 0 ? '名一' : '名二',
       char,
       strokes: name.strokes.given[index] || 1,
-      element: name.elements[index] || numberGridElement(name.strokes.given[index] || 1)
+      element: name.elements[index] || numberElement(name.strokes.given[index] || 1)
     }))
   ];
-}
-
-function numberGridElement(value) {
-  const digit = value % 10;
-  if (digit === 1 || digit === 2) return '木';
-  if (digit === 3 || digit === 4) return '火';
-  if (digit === 5 || digit === 6) return '土';
-  if (digit === 7 || digit === 8) return '金';
-  return '水';
 }
 
 function renderRecent(recent) {
@@ -706,7 +1089,13 @@ function bindEvents(root, app, setState, go) {
   if (profileForm) {
     profileForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const profile = readProfileForm(profileForm);
+      let profile;
+      try {
+        profile = validateProfile(readProfileForm(profileForm));
+      } catch (error) {
+        setState({ toast: error instanceof Error ? error.message : '出生日期无效，请重新选择。' });
+        return;
+      }
       const result = generateNames(profile);
       const nextState = upsertRecent(app, profile);
       setState({
@@ -725,15 +1114,23 @@ function bindEvents(root, app, setState, go) {
   if (compareForm) {
     compareForm.addEventListener('submit', (event) => {
       event.preventDefault();
-      const profile = readProfileForm(compareForm, app.profile);
+      let profile;
+      try {
+        profile = validateProfile(readProfileForm(compareForm, app.profile));
+      } catch (error) {
+        setState({ toast: error instanceof Error ? error.message : '出生日期无效，请重新选择。' });
+        return;
+      }
       const selectedNames = app.selectedNames.length ? app.selectedNames : app.selectedName ? [app.selectedName] : [];
       const manualCompareNames = compareForm.elements.manualCompareNames?.value || '';
+      const comparePreference = compareForm.elements.comparePreference?.value || app.comparePreference;
       const result = compareName({
         ...profile,
         compareTargetNames: [...selectedNames.map((name) => name.fullName), manualCompareNames]
       });
       setState({
         profile,
+        comparePreference,
         selectedName: selectedNames[0] || result.target,
         selectedNames,
         manualCompareNames,
@@ -748,7 +1145,13 @@ function bindEvents(root, app, setState, go) {
     const action = el.dataset.action;
     if (action === 'generate') {
       el.addEventListener('click', () => {
-        const profile = normalizeProfile(app.profile);
+        let profile;
+        try {
+          profile = validateProfile(normalizeProfile(app.profile));
+        } catch (error) {
+          setState({ toast: error instanceof Error ? error.message : '出生日期无效，请重新选择。' });
+          return;
+        }
         const result = generateNames(profile);
         const nextState = upsertRecent(app, profile);
         setState({
@@ -771,9 +1174,50 @@ function bindEvents(root, app, setState, go) {
     }
     if (action === 'set-count') {
       el.addEventListener('change', (event) => {
-        const profile = normalizeProfile({ ...app.profile, count: event.target.value });
+        let profile;
+        try {
+          profile = validateProfile(normalizeProfile({ ...app.profile, count: event.target.value }));
+        } catch (error) {
+          setState({ toast: error instanceof Error ? error.message : '出生日期无效，请重新选择。' });
+          return;
+        }
         const result = generateNames(profile);
         setState({ profile, analysis: result.analysis, names: result.names, search: '' });
+      });
+    }
+    if (action === 'set-workshop-sort') {
+      el.addEventListener('change', (event) => {
+        setState({ workshopSort: event.target.value });
+      });
+    }
+    if (action === 'set-workshop-grade') {
+      el.addEventListener('change', (event) => {
+        setState({ workshopGrade: event.target.value });
+      });
+    }
+    if (action === 'set-workshop-need') {
+      el.addEventListener('change', (event) => {
+        setState({ workshopNeed: event.target.value });
+      });
+    }
+    if (action === 'set-workshop-sancai') {
+      el.addEventListener('change', (event) => {
+        setState({ workshopSancai: event.target.value });
+      });
+    }
+    if (action === 'set-workshop-estimated') {
+      el.addEventListener('change', (event) => {
+        setState({ workshopEstimated: event.target.value });
+      });
+    }
+    if (action === 'set-workshop-length') {
+      el.addEventListener('change', (event) => {
+        setState({ workshopLength: event.target.value });
+      });
+    }
+    if (action === 'set-compare-preference') {
+      el.addEventListener('change', (event) => {
+        setState({ comparePreference: event.target.value });
       });
     }
     if (action === 'toggle-favorite') {
@@ -838,6 +1282,47 @@ function bindEvents(root, app, setState, go) {
         go('compare');
       });
     }
+    if (action === 'shortlist-visible') {
+      el.addEventListener('click', () => {
+        const selectedNames = getVisibleWorkshopNames(app).slice(0, 6);
+        setState({
+          selectedName: selectedNames[0] || null,
+          selectedNames,
+          toast: selectedNames.length ? `已精选 ${selectedNames.length} 个名字` : '当前没有可精选的名字'
+        });
+      });
+    }
+    if (action === 'export-visible') {
+      el.addEventListener('click', () => {
+        const visible = getVisibleWorkshopNames(app);
+        if (!visible.length) {
+          setState({ toast: '当前没有可导出的名字' });
+          return;
+        }
+        exportWorkshopNames(app, visible);
+        setState({ toast: `已导出 ${visible.length} 个候选名` });
+      });
+    }
+    if (action === 'export-compare') {
+      el.addEventListener('click', () => {
+        if (!app.compareResult) {
+          setState({ toast: '当前还没有可导出的对比结果' });
+          return;
+        }
+        exportCompareReport(app, app.compareResult);
+        setState({ toast: '已导出对比报告' });
+      });
+    }
+    if (action === 'export-final-advice') {
+      el.addEventListener('click', () => {
+        if (!app.compareResult) {
+          setState({ toast: '当前还没有可导出的最终建议' });
+          return;
+        }
+        exportFinalAdvice(app, app.compareResult);
+        setState({ toast: '已导出最终建议单' });
+      });
+    }
     if (action === 'remove-selected-name') {
       el.addEventListener('click', () => {
         const selectedNames = app.selectedNames.filter((item) => item.fullName !== el.dataset.name);
@@ -852,7 +1337,13 @@ function bindEvents(root, app, setState, go) {
     if (action === 'quick-compare') {
       el.addEventListener('click', () => {
         const form = el.closest('form');
-        const profile = form ? readProfileForm(form, app.profile) : app.profile;
+        let profile;
+        try {
+          profile = form ? validateProfile(readProfileForm(form, app.profile)) : validateProfile(app.profile);
+        } catch (error) {
+          setState({ toast: error instanceof Error ? error.message : '出生日期无效，请重新选择。' });
+          return;
+        }
         setState({ profile, compareResult: null });
         go('compare');
       });
@@ -861,7 +1352,13 @@ function bindEvents(root, app, setState, go) {
       el.addEventListener('click', () => {
         const recent = app.recent.find((item) => item.key === el.dataset.key);
         if (!recent) return;
-        const profile = normalizeProfile(recent.profile);
+        let profile;
+        try {
+          profile = validateProfile(normalizeProfile(recent.profile));
+        } catch (error) {
+          setState({ toast: error instanceof Error ? error.message : '最近记录中的日期无效。' });
+          return;
+        }
         const result = generateNames(profile);
         setState({ profile, analysis: result.analysis, names: result.names, search: '', toast: '已载入最近推演' });
         go('workshop');
@@ -873,22 +1370,76 @@ function bindEvents(root, app, setState, go) {
     if (action === 'clear-recent') {
       el.addEventListener('click', () => setState({ recent: [], toast: '最近推演已清除' }));
     }
+    if (action === 'toggle-fortune') {
+      el.addEventListener('click', () => {
+        const body = el.nextElementSibling;
+        const expanded = el.getAttribute('aria-expanded') === 'true';
+        el.setAttribute('aria-expanded', String(!expanded));
+        if (body) body.hidden = !body.hidden;
+      });
+    }
+    if (action === 'change-province') {
+      el.addEventListener('change', () => {
+        const provinceName = el.value;
+        const province = PROVINCE_CITY_DATA.find(p => p.name === provinceName);
+        const cities = province ? province.cities : [];
+        const citySelect = el.parentElement.querySelector('select[name="birthCity"]');
+        if (citySelect) {
+          citySelect.innerHTML = '<option value="">选择城市</option>' +
+            cities.map(c => `<option value="${escapeAttr(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+        }
+      });
+    }
+    if (action === 'sync-birth-date') {
+      el.addEventListener('change', () => {
+        const form = el.closest('form');
+        if (!form) return;
+        const yearSelect = form.querySelector('select[name="birthYear"]');
+        const monthSelect = form.querySelector('select[name="birthMonth"]');
+        const daySelect = form.querySelector('select[name="birthDay"]');
+        if (!yearSelect || !monthSelect || !daySelect) return;
+        const previousDay = daySelect.value;
+        daySelect.innerHTML = renderDayOptions(yearSelect.value, monthSelect.value, previousDay);
+      });
+    }
   });
 }
 
 function readProfileForm(form, base = {}) {
   const data = new FormData(form);
+  const year = data.get('birthYear') || '2024';
+  const month = String(data.get('birthMonth') || '5').padStart(2, '0');
+  const day = String(data.get('birthDay') || '20').padStart(2, '0');
   return normalizeProfile({
     ...base,
     surname: data.get('surname'),
     gender: data.get('gender'),
-    birthDate: data.get('birthDate'),
+    birthDate: `${year}-${month}-${day}`,
     birthHour: data.get('birthHour'),
+    birthProvince: data.get('birthProvince') || base.birthProvince || '',
+    birthCity: data.get('birthCity') || base.birthCity || '',
     style: data.get('style'),
     generationChar: data.get('generationChar'),
     count: data.get('count') || base.count || 20,
     originalName: data.get('originalName') || base.originalName || ''
   });
+}
+
+function safeAnalyzeProfile(profile) {
+  try {
+    return { analysis: analyzeProfile(profile), error: '' };
+  } catch (error) {
+    return {
+      analysis: null,
+      error: error instanceof Error ? error.message : '命局信息暂时无法解析。'
+    };
+  }
+}
+
+function validateProfile(profile) {
+  const analysis = analyzeProfile(profile);
+  if (analysis?.error) throw new RangeError(analysis.error);
+  return profile;
 }
 
 function bindComposingInput(el, onCommit) {
@@ -918,6 +1469,276 @@ function filterNames(names, keyword) {
   const value = keyword.trim();
   if (!value) return names;
   return names.filter((item) => item.fullName.includes(value) || item.meaning.includes(value) || item.elements.includes(value));
+}
+
+function getVisibleWorkshopNames(app) {
+  return getWorkshopNames(app.names, {
+    keyword: app.search,
+    sortMode: app.workshopSort,
+    gradeFilter: app.workshopGrade,
+    needFilter: app.workshopNeed,
+    sancaiFilter: app.workshopSancai,
+    estimatedFilter: app.workshopEstimated,
+    lengthFilter: app.workshopLength
+  });
+}
+
+function getWorkshopNames(names, filters) {
+  const filtered = filterNames(names, filters.keyword)
+    .filter((item) => matchGradeFilter(item, filters.gradeFilter))
+    .filter((item) => matchNeedFilter(item, filters.needFilter))
+    .filter((item) => matchSancaiFilter(item, filters.sancaiFilter))
+    .filter((item) => matchEstimatedFilter(item, filters.estimatedFilter))
+    .filter((item) => matchLengthFilter(item, filters.lengthFilter));
+  if (filters.sortMode === 'overall') return filtered;
+  const keyMap = {
+    element: 'element',
+    strokes: 'strokes',
+    phonetic: 'phonetic',
+    shape: 'shape',
+    meaning: 'meaning'
+  };
+  const key = keyMap[filters.sortMode];
+  if (!key) return filtered;
+  return [...filtered].sort((a, b) =>
+    (b.breakdown[key] - a.breakdown[key]) ||
+    (b.score - a.score) ||
+    a.fullName.localeCompare(b.fullName, 'zh-Hans-CN')
+  );
+}
+
+function matchGradeFilter(item, gradeFilter) {
+  if (gradeFilter === 'top') return item.grade === '优选';
+  if (gradeFilter === 'steady') return item.grade === '优选' || item.grade === '稳妥';
+  if (gradeFilter === 'usable') return item.grade !== '备选';
+  return true;
+}
+
+function matchNeedFilter(item, needFilter) {
+  if (!needFilter || needFilter === 'all') return true;
+  return item.elements.includes(needFilter);
+}
+
+function matchSancaiFilter(item, sancaiFilter) {
+  const label = item.sancaiEval?.label || '';
+  if (!sancaiFilter || sancaiFilter === 'all') return true;
+  if (sancaiFilter === 'great') return label === '大吉';
+  if (sancaiFilter === 'good') return label === '大吉' || label === '吉';
+  if (sancaiFilter === 'safe') return ['大吉', '吉', '半吉', '平'].includes(label);
+  return true;
+}
+
+function matchEstimatedFilter(item, estimatedFilter) {
+  if (!estimatedFilter || estimatedFilter === 'all') return true;
+  if (estimatedFilter === 'exclude') return !item.estimatedChars?.length;
+  return true;
+}
+
+function matchLengthFilter(item, lengthFilter) {
+  const length = [...item.givenName].length;
+  if (!lengthFilter || lengthFilter === 'all') return true;
+  if (lengthFilter === 'double') return length === 2;
+  if (lengthFilter === 'single') return length === 1;
+  return true;
+}
+
+function exportWorkshopNames(app, names) {
+  const text = buildWorkshopExportText(app, names);
+  const filename = `${app.profile.surname}-${app.profile.birthDate}-候选名.txt`;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function buildWorkshopExportText(app, names) {
+  const filters = [
+    `排序视角：${workshopSortLabel(app.workshopSort)}`,
+    `候选档位：${workshopGradeLabel(app.workshopGrade)}`,
+    `命局补益：${workshopNeedLabel(app.workshopNeed)}`,
+    `三才等级：${workshopSancaiLabel(app.workshopSancai)}`,
+    `估算字：${workshopEstimatedLabel(app.workshopEstimated)}`,
+    `名字字数：${workshopLengthLabel(app.workshopLength)}`
+  ];
+  const lines = names.map((name, index) => {
+    const reasons = stripHtml(renderSelectionReasons(name, app.analysis)).replace(/\s+/g, ' ').trim();
+    return [
+      `${index + 1}. ${name.fullName}  ${name.score}分  ${name.grade}`,
+      `   五行：${name.elements.join(' / ')}   三才：${name.sancaiEval?.label || '未定'}   五格吉数：${name.wugeLucky?.lucky || 0}/${name.wugeLucky?.total || 5}`,
+      `   维度：五行${name.breakdown.element} / 音律${name.breakdown.phonetic} / 数理${name.breakdown.strokes} / 寓意${name.breakdown.meaning} / 字形${name.breakdown.shape}`,
+      `   结论：${name.note}`,
+      `   入选依据：${reasons}`
+    ].join('\n');
+  });
+  return [
+    '明理起名工作台候选导出',
+    `姓氏：${app.profile.surname}`,
+    `出生：${app.profile.birthDate} ${app.profile.birthHour}时`,
+    `风格：${STYLE_LABELS[app.profile.style] || app.profile.style}`,
+    `当前筛选：${filters.join(' ｜ ')}`,
+    `结果数量：${names.length}`,
+    '',
+    ...lines
+  ].join('\n');
+}
+
+function exportCompareReport(app, result) {
+  const text = buildCompareReportText(app, result);
+  const filename = `${app.profile.surname}-${app.profile.birthDate}-对比报告.txt`;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function buildCompareReportText(app, result) {
+  const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
+  const summary = buildCompareSummary(result.original, targets, app.comparePreference);
+  const nameBlock = (title, name) => [
+    `${title}：${name.fullName}  ${name.score}分  ${name.grade}`,
+    `五行：${name.elements.join(' / ')}   三才：${name.sancaiEval?.label || '未定'}   五格吉数：${name.wugeLucky?.lucky || 0}/${name.wugeLucky?.total || 5}`,
+    `维度：五行${name.breakdown.element} / 音律${name.breakdown.phonetic} / 数理${name.breakdown.strokes} / 寓意${name.breakdown.meaning} / 字形${name.breakdown.shape}`,
+    `结论：${name.note}`,
+    `适用建议：${name.assessment?.advice || '未提供'}`
+  ].join('\n');
+  const summaryLines = summary ? summary.highlights.map((item) => `${item.label}：${item.name.fullName}｜${item.reason}`) : [];
+  const scenarioLines = summary ? summary.scenarios.map((item) => `${item.label}：${item.name.fullName}｜${item.reason}`) : [];
+  return [
+    '明理起名工作台对比报告',
+    `姓氏：${app.profile.surname}`,
+    `出生：${app.profile.birthDate} ${app.profile.birthHour}时`,
+    `风格：${STYLE_LABELS[app.profile.style] || app.profile.style}`,
+    `决策偏好：${comparePreferenceLabel(app.comparePreference)}`,
+    '',
+    `总评：${result.verdict}`,
+    summary ? `决策总结：${summary.conclusion}` : '',
+    ...summaryLines,
+    ...scenarioLines,
+    '',
+    result.original ? nameBlock('用户原名', result.original) : '',
+    ...targets.map((name, index) => nameBlock(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, name))
+  ].filter(Boolean).join('\n\n');
+}
+
+function exportFinalAdvice(app, result) {
+  const text = buildFinalAdviceText(app, result);
+  const filename = `${app.profile.surname}-${app.profile.birthDate}-最终建议单.txt`;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function buildFinalAdviceText(app, result) {
+  const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
+  const summary = buildCompareSummary(result.original, targets, app.comparePreference);
+  if (!summary) return '当前没有可导出的最终建议。';
+  return [
+    '明理起名工作台最终建议单',
+    `姓氏：${app.profile.surname}`,
+    `出生：${app.profile.birthDate} ${app.profile.birthHour}时`,
+    `风格：${STYLE_LABELS[app.profile.style] || app.profile.style}`,
+    `决策偏好：${comparePreferenceLabel(app.comparePreference)}`,
+    '',
+    `总建议：${summary.conclusion}`,
+    '',
+    ...summary.highlights.map((item) => `${item.label}\n${item.name.fullName}\n${item.reason}`),
+    '',
+    ...summary.scenarios.map((item) => `${item.label}\n${item.name.fullName}\n${item.reason}`),
+    '',
+    '首选',
+    ...summary.finalAdvice.primary.map((item) => `${item.name.fullName}\n${item.reason}`),
+    '',
+    '次选',
+    ...(summary.finalAdvice.secondary.length
+      ? summary.finalAdvice.secondary.map((item) => `${item.name.fullName}\n${item.reason}`)
+      : ['当前暂无建议。']),
+    '',
+    '保留观察',
+    ...(summary.finalAdvice.watch.length
+      ? summary.finalAdvice.watch.map((item) => `${item.name.fullName}\n${item.reason}`)
+      : ['当前暂无建议。'])
+  ].filter(Boolean).join('\n\n');
+}
+
+function workshopSortLabel(value) {
+  return {
+    overall: '综合优先',
+    element: '五行补益',
+    strokes: '数理稳度',
+    phonetic: '音律顺口',
+    shape: '字形书写',
+    meaning: '寓意表达'
+  }[value] || '综合优先';
+}
+
+function workshopGradeLabel(value) {
+  return {
+    all: '全部',
+    top: '只看优选',
+    steady: '稳妥及以上',
+    usable: '可用及以上'
+  }[value] || '全部';
+}
+
+function workshopNeedLabel(value) {
+  if (!value || value === 'all') return '全部补益';
+  return value;
+}
+
+function workshopSancaiLabel(value) {
+  return {
+    all: '全部等级',
+    great: '大吉优先',
+    good: '吉及以上',
+    safe: '平及以上'
+  }[value] || '全部等级';
+}
+
+function workshopEstimatedLabel(value) {
+  return {
+    all: '全部保留',
+    exclude: '排除估算字'
+  }[value] || '全部保留';
+}
+
+function workshopLengthLabel(value) {
+  return {
+    all: '单双都看',
+    double: '只看双名',
+    single: '只看单名'
+  }[value] || '单双都看';
+}
+
+function comparePreferenceLabel(value) {
+  return {
+    balanced: '综合平衡',
+    steady: '偏稳妥',
+    element: '偏补命局',
+    daily: '偏日常顺口',
+    business: '偏商务正式'
+  }[value] || '综合平衡';
+}
+
+function stripHtml(html) {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  return div.textContent || '';
 }
 
 function persist(app) {
@@ -967,6 +1788,52 @@ function hourOptions(selected) {
     [21, '亥时 21:00-22:59']
   ];
   return hours.map(([value, label]) => option(String(value), label, String(selected))).join('');
+}
+
+function renderBirthDateSelects(dateStr) {
+  const [y, m, d] = String(dateStr || '').split('-').map(Number);
+  const year = y || 2024;
+  const month = String(m || 5).padStart(2, '0');
+  const day = String(d || 20).padStart(2, '0');
+  const years = [];
+  for (let i = 2100; i >= 1900; i--) years.push(i);
+  const months = [];
+  for (let i = 1; i <= 12; i++) months.push(String(i).padStart(2, '0'));
+
+  return `
+    <select name="birthYear" aria-label="年" data-action="sync-birth-date">${years.map((v) => option(String(v), `${v}年`, String(year))).join('')}</select>
+    <select name="birthMonth" aria-label="月" data-action="sync-birth-date">${months.map((v) => option(v, `${parseInt(v, 10)}月`, month)).join('')}</select>
+    <select name="birthDay" aria-label="日">${renderDayOptions(year, month, day)}</select>
+  `;
+}
+
+function renderDayOptions(year, month, selectedDay) {
+  const maxDay = daysInMonth(year, month);
+  const day = Math.min(Number(selectedDay) || 1, maxDay);
+  const days = [];
+  for (let i = 1; i <= maxDay; i++) days.push(String(i).padStart(2, '0'));
+  return days.map((value) => option(value, `${parseInt(value, 10)}日`, String(day).padStart(2, '0'))).join('');
+}
+
+function daysInMonth(year, month) {
+  return new Date(Number(year), Number(month), 0).getDate();
+}
+
+function renderPlaceSelects(profile) {
+  const prov = profile.birthProvince || '北京市';
+  const city = profile.birthCity || '';
+  const selectedProvince = PROVINCE_CITY_DATA.find(p => p.name === prov) || PROVINCE_CITY_DATA[0];
+  const cities = selectedProvince.cities || [];
+
+  return `
+    <select name="birthProvince" aria-label="省份" data-action="change-province">
+      ${PROVINCE_CITY_DATA.map(p => option(p.name, p.name, prov)).join('')}
+    </select>
+    <select name="birthCity" aria-label="城市">
+      <option value="">选择城市</option>
+      ${cities.map(c => option(c.name, c.name, city)).join('')}
+    </select>
+  `;
 }
 
 function metric(label, value) {

@@ -6,6 +6,8 @@ const DEFAULT_STATE = {
     gender: 'neutral',
     birthDate: '2024-05-20',
     birthHour: 9,
+    birthProvince: '',
+    birthCity: '',
     style: 'balanced',
     generationChar: '',
     count: 20,
@@ -39,7 +41,7 @@ export function createFavorite(name) {
 }
 
 export function upsertRecent(state, profile) {
-  const key = [profile.surname, profile.birthDate, profile.birthHour, profile.gender, profile.style, profile.generationChar].join('|');
+  const key = [profile.surname, profile.birthDate, profile.birthHour, profile.birthCity, profile.gender, profile.style, profile.generationChar].join('|');
   const entry = { key, profile: { ...profile }, at: new Date().toISOString() };
   return {
     ...state,

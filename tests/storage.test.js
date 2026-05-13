@@ -24,9 +24,9 @@ describe('storage', () => {
 
   it('deduplicates recent profiles by meaningful fields', () => {
     let state = loadState(memoryStorage());
-    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, gender: 'neutral', style: 'balanced', generationChar: '' });
-    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, gender: 'neutral', style: 'balanced', generationChar: '' });
-    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 11, gender: 'neutral', style: 'balanced', generationChar: '' });
+    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
+    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
+    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 11, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
 
     expect(state.recent).toHaveLength(2);
   });

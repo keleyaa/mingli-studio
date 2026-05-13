@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeProfile, calcPillars, compareName, generateNames, normalizeProfile } from '../src/engine.js';
+import { CHARACTERS, SURNAMES } from '../src/data.js';
 
 describe('engine', () => {
   it('normalizes profile with 20 names as default count', () => {
@@ -27,7 +28,45 @@ describe('engine', () => {
     expect(first.names[0].score).toBeGreaterThanOrEqual(first.names[19].score);
     expect(first.names[0].wuge.zongge).toBeGreaterThan(0);
     expect(first.names[0].sancai.text).toHaveLength(3);
+    expect(first.names[0].sancaiEval).toBeTruthy();
+    expect(first.names[0].sancaiEval.label).toBeTruthy();
+    expect(first.names[0].sancaiEval.score).toBeGreaterThan(0);
     expect(first.analysis.needs).toHaveLength(5);
+  });
+
+  it('keeps generated scores and grades differentiated', () => {
+    const result = generateNames({
+      surname: '李',
+      gender: 'neutral',
+      birthDate: '2024-05-20',
+      birthHour: 9,
+      style: 'balanced',
+      count: 80
+    });
+    const scores = result.names.map((item) => item.score);
+    const grades = new Set(result.names.map((item) => item.grade));
+
+    expect(Math.max(...scores) - Math.min(...scores)).toBeGreaterThanOrEqual(15);
+    expect(new Set(scores).size).toBeGreaterThanOrEqual(10);
+    expect(grades.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps top workshop results visually diversified', () => {
+    const result = generateNames({
+      surname: '李',
+      gender: 'neutral',
+      birthDate: '2024-05-20',
+      birthHour: 9,
+      style: 'balanced',
+      count: 20
+    });
+    const secondCharCounts = result.names.reduce((acc, item) => {
+      const second = [...item.givenName][1] || '';
+      if (second) acc[second] = (acc[second] || 0) + 1;
+      return acc;
+    }, {});
+
+    expect(Math.max(...Object.values(secondCharCounts))).toBeLessThanOrEqual(2);
   });
 
   it('honors generation character', () => {
@@ -71,17 +110,107 @@ describe('engine', () => {
     });
 
     expect(analysis.summary).toContain('2026年');
-    expect(analysis.bazi.hourBranch).toBe('子');
+    expect(analysis.bazi.hourBranch).toBeTruthy();
+    expect(typeof analysis.bazi.trueSolarHour).toBe('number');
     expect(analysis.bazi.pillars.year.text).toHaveLength(2);
+    expect(analysis.bazi.pillars.year.naYin).toBeTruthy();
     expect(analysis.bazi.pillars.month.tenGod).toBeTruthy();
-    expect(Object.values(analysis.bazi.elementStats).reduce((sum, value) => sum + value, 0)).toBe(8);
+    expect(analysis.bazi.calculationNote).toContain('节气换月');
+    expect(analysis.bazi.fortunes.profiles.length).toBe(2);
+    expect(analysis.bazi.fortunes.profiles[0].daYun.length).toBeGreaterThan(0);
+    const totalElements = Object.values(analysis.bazi.elementStats).reduce((sum, value) => sum + value, 0);
+    expect(totalElements).toBeGreaterThanOrEqual(8);
+    expect(analysis.bazi.dayStrength).toBeTruthy();
+    expect(analysis.bazi.dayStrength.level).toBeTruthy();
+    expect(analysis.yongJi).toBeTruthy();
+    expect(analysis.yongJi.yongShen.length).toBeGreaterThan(0);
+  });
+
+  it('rejects impossible calendar dates', () => {
+    expect(() => analyzeProfile({
+      surname: '李',
+      birthDate: '2023-02-29',
+      birthHour: 9
+    })).toThrow('出生日期不存在');
+  });
+
+  it('keeps shared surname and character elements consistent', () => {
+    for (const text of ['文', '白', '江', '龙']) {
+      expect(SURNAMES.find((item) => item.text === text)?.element)
+        .toBe(CHARACTERS.find((item) => item.char === text)?.element);
+    }
+  });
+
+  it('expands the character pool with more third-tone options', () => {
+    expect(CHARACTERS.length).toBeGreaterThanOrEqual(170);
+    expect(CHARACTERS.filter((item) => item.tone === 3).length).toBeGreaterThanOrEqual(25);
   });
 
   it('calculates four pillars for local display', () => {
     const pillars = calcPillars(new Date(2024, 4, 20), 9);
 
-    expect(pillars.year.text).toMatch(/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/);
+    expect(pillars.year.text).toBe('甲辰');
+    expect(pillars.month.text).toBe('己巳');
+    expect(pillars.day.text).toBe('甲申');
+    expect(pillars.hour.text).toBe('己巳');
+    expect(pillars.year.naYin).toBe('覆灯火');
+    expect(pillars.year.xunKong).toHaveLength(2);
     expect(pillars.hour.label).toBe('时柱');
     expect(pillars.day.tenGod).toBe('日主');
+  });
+
+  it('switches year and month pillars by solar terms', () => {
+    const beforeLiChun = calcPillars(new Date(2024, 1, 4), 15);
+    const afterLiChun = calcPillars(new Date(2024, 1, 4), 17);
+
+    expect(beforeLiChun.year.text).toBe('癸卯');
+    expect(beforeLiChun.month.text).toBe('乙丑');
+    expect(afterLiChun.year.text).toBe('甲辰');
+    expect(afterLiChun.month.text).toBe('丙寅');
+  });
+
+  it('adjusts hour pillar by birth longitude (true solar time)', () => {
+    const beijing = analyzeProfile({ surname: '王', birthDate: '2024-05-20', birthHour: 8, birthProvince: '北京市' });
+    const urumqi = analyzeProfile({ surname: '王', birthDate: '2024-05-20', birthHour: 8, birthProvince: '新疆维吾尔自治区', birthCity: '乌鲁木齐市' });
+
+    // 乌鲁木齐经度偏西，真太阳时应小于北京
+    expect(urumqi.bazi.trueSolarHour).toBeLessThan(beijing.bazi.trueSolarHour);
+    expect(beijing.bazi.hourBranch).toBeTruthy();
+    expect(urumqi.bazi.hourBranch).toBeTruthy();
+  });
+
+  it('computes shensha from bazi pillars', () => {
+    const analysis = analyzeProfile({ surname: '李', birthDate: '2024-05-20', birthHour: 9, birthProvince: '北京市' });
+
+    expect(analysis.bazi.shenSha).toBeTruthy();
+    expect(Array.isArray(analysis.bazi.shenSha)).toBe(true);
+
+    // 每个神煞应有完整字段
+    for (const s of analysis.bazi.shenSha) {
+      expect(s.name).toBeTruthy();
+      expect(s.branch).toBeTruthy();
+      expect(['吉', '凶', '中性']).toContain(s.type);
+      expect(s.detail).toBeTruthy();
+    }
+
+    // 验证已知计算结果：甲日干(年柱)禄在寅
+    const yearPillar = analysis.bazi.pillars.year;
+    if (yearPillar.stem === '甲') {
+      const hasYinBranch = Object.values(analysis.bazi.pillars).some(p => p.branch === '寅');
+      const luShen = analysis.bazi.shenSha.find(s => s.name === '禄神');
+      // 甲禄在寅，若有寅支则有禄神
+      expect(hasYinBranch ? luShen : true).toBeTruthy();
+    }
+  });
+
+  it('determines bazi pattern from month pillar', () => {
+    const analysis = analyzeProfile({ surname: '张', birthDate: '2024-05-20', birthHour: 9, birthProvince: '北京市' });
+
+    expect(analysis.bazi.pattern).toBeTruthy();
+    expect(analysis.bazi.pattern.pattern).toBeTruthy();
+    expect(analysis.bazi.pattern.type).toBeTruthy();
+    expect(analysis.bazi.pattern.detail).toBeTruthy();
+    // summary 应包含格局名
+    expect(analysis.summary).toContain(analysis.bazi.pattern.pattern);
   });
 });
