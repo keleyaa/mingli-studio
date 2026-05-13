@@ -19,6 +19,7 @@ describe('storage', () => {
     const state = loadState(storage);
 
     expect(state.profile.count).toBe(20);
+    expect(state.profile.useTrueSolarTime).toBe(true);
     expect(state.favorites[0].name.fullName).toBe('李清言');
   });
 
@@ -27,6 +28,14 @@ describe('storage', () => {
     state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
     state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
     state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 11, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
+
+    expect(state.recent).toHaveLength(2);
+  });
+
+  it('treats different time modes as different recent records', () => {
+    let state = loadState(memoryStorage());
+    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, useTrueSolarTime: true, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
+    state = upsertRecent(state, { surname: '李', birthDate: '2024-05-20', birthHour: 9, useTrueSolarTime: false, birthCity: '', gender: 'neutral', style: 'balanced', generationChar: '' });
 
     expect(state.recent).toHaveLength(2);
   });

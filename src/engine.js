@@ -1,4 +1,4 @@
-import { LunarUtil, Solar } from 'lunar-javascript';
+import { Lunar, LunarUtil, Solar } from 'lunar-javascript';
 import { BAD_WORDS, CHARACTERS, ELEMENTS, SURNAMES, STYLE_LABELS } from './data.js';
 import { getCityLongitude } from './places.js';
 import { STROKES } from './strokes.js';
@@ -74,9 +74,18 @@ const ELEMENT_RESTRAINT = {
   金: '木',
   水: '火'
 };
+const NAME_SCORE_WEIGHTS = {
+  element: 0.28,
+  phonetic: 0.14,
+  strokes: 0.28,
+  meaning: 0.12,
+  shape: 0.08,
+  sancai: 0.1
+};
 
 export function normalizeProfile(input = {}) {
-  const today = new Date().toISOString().slice(0, 10);
+  const todayLunar = Solar.fromDate(new Date()).getLunar();
+  const today = formatLunarInput(todayLunar.getYear(), todayLunar.getMonth(), todayLunar.getDay());
   const surname = String(input.surname || '李').trim().slice(0, 2) || '李';
   const birthProvince = String(input.birthProvince || '').trim();
   const birthCity = String(input.birthCity || '').trim();
@@ -88,6 +97,7 @@ export function normalizeProfile(input = {}) {
     gender: ['male', 'female', 'neutral'].includes(input.gender) ? input.gender : 'neutral',
     birthDate: input.birthDate || today,
     birthHour: Number.isFinite(Number(input.birthHour)) ? Number(input.birthHour) : 9,
+    useTrueSolarTime: input.useTrueSolarTime !== false && String(input.useTrueSolarTime) !== 'false',
     birthProvince,
     birthCity,
     birthLongitude,
@@ -100,60 +110,67 @@ export function normalizeProfile(input = {}) {
 
 export function analyzeProfile(rawInput = {}) {
   const input = normalizeProfile(rawInput);
-  const date = parseLocalDate(input.birthDate);
-  if (isNaN(date.getTime()) || date.getFullYear() < 1900 || date.getFullYear() > 2100) {
-    return { error: '出生日期不可用，请输入 1900–2100 年之间的日期', input, bazi: null, energy: null, needs: [], yongJi: null, summary: '日期无效，无法排盘。' };
+  const lunarInput = parseLunarInput(input.birthDate);
+  if (lunarInput.year < 1900 || lunarInput.year > 2100) {
+    return { error: '出生日期不可用，请输入 1900–2100 年之间的农历日期', input, bazi: null, energy: null, needs: [], yongJi: null, summary: '日期无效，无法排盘。' };
   }
   try {
-    const year = date.getFullYear();
-    const month = date.getMonth() + 1;
-    const day = date.getDate();
-  const trueSolarHour = calcTrueSolarHour(date, input.birthHour, input.birthLongitude);
-  const pillars = calcPillars(date, trueSolarHour);
-  const solarTerms = calcSolarTermContext(date, trueSolarHour);
-  const seasonElement = pillars.month.branchElement;
-  const dayElement = pillars.day.stemElement;
-  const hourElement = pillars.hour.branchElement;
-  const zodiac = getZodiacByBranch(pillars.year.branch);
-  const energy = buildEnergy(seasonElement, dayElement, hourElement, zodiac, pillars);
-  const needs = rankElementNeeds(energy);
-  const elementStats = countBaziElements(pillars);
-  const fortunes = calcFortunes(date, trueSolarHour, input.gender);
-  const shenSha = calcShenSha(pillars);
-  const dayStrength = analyzeDayStrength(pillars);
-  const pattern = determinePattern(pillars);
-  const yongJi = deriveYongJi(dayStrength, energy, pillars);
+    const date = lunarInput.solarDate;
+    const trueSolarHour = calcTrueSolarHour(date, input.birthHour, input.birthLongitude);
+    const effectiveHour = input.useTrueSolarTime ? trueSolarHour : input.birthHour;
+    const pillars = calcPillars(date, effectiveHour);
+    const solarTerms = calcSolarTermContext(date, effectiveHour);
+    const seasonElement = pillars.month.branchElement;
+    const dayElement = pillars.day.stemElement;
+    const hourElement = pillars.hour.branchElement;
+    const zodiac = getZodiacByBranch(pillars.year.branch);
+    const energy = buildEnergy(seasonElement, dayElement, hourElement, zodiac, pillars);
+    const needs = rankElementNeeds(energy);
+    const elementStats = countBaziElements(pillars);
+    const fortunes = calcFortunes(date, effectiveHour, input.gender);
+    const shenSha = calcShenSha(pillars);
+    const dayStrength = analyzeDayStrength(pillars);
+    const pattern = determinePattern(pillars);
+    const yongJi = deriveYongJi(dayStrength, energy, pillars);
+    const lunar = getLunar(date, effectiveHour);
+    const lunarDateLabel = formatLunarDateLabel(lunar);
 
-  return {
-    input,
-    bazi: {
-      year,
-      month,
-      day,
-      hour: input.birthHour,
-      trueSolarHour,
-      zodiac,
-      hourBranch: pillars.hour.branch,
-      seasonElement,
-      dayElement,
-      hourElement,
-      pillars,
-      solarTerms,
-      dayMaster: `${pillars.day.stem}${pillars.day.stemElement}`,
-      dayStem: pillars.day.stem,
-      baziText: PILLAR_LABELS.map((label) => `${label}${pillars[labelToKey(label)].text}`).join(' · '),
-      elementStats,
-      fortunes,
-      dayStrength,
-      pattern,
-      shenSha,
-      calculationNote: `年柱以立春换年，月柱以节气换月；当前处于${solarTerms.prevJie.name}后、${solarTerms.nextJie.name}前。`
-    },
-    energy,
-    needs,
-    yongJi,
-    summary: `${year}年${month}月${day}日 ${pillars.hour.branch}时，日主为${pillars.day.stem}${dayElement}，${pattern.pattern}，日主${dayStrength.level}，局势偏向${seasonElement}。`
-  };
+    return {
+      input,
+      bazi: {
+        year: date.getFullYear(),
+        month: date.getMonth() + 1,
+        day: date.getDate(),
+        solarDateLabel: date.toISOString().slice(0, 10),
+        lunarDateLabel,
+        hour: input.birthHour,
+        useTrueSolarTime: input.useTrueSolarTime,
+        timeModeLabel: input.useTrueSolarTime ? '真太阳时' : '标准时',
+        trueSolarHour,
+        effectiveHour,
+        inputHourBranch: branchByHour(input.birthHour),
+        zodiac,
+        hourBranch: pillars.hour.branch,
+        seasonElement,
+        dayElement,
+        hourElement,
+        pillars,
+        solarTerms,
+        dayMaster: `${pillars.day.stem}${pillars.day.stemElement}`,
+        dayStem: pillars.day.stem,
+        baziText: PILLAR_LABELS.map((label) => `${label}${pillars[labelToKey(label)].text}`).join(' · '),
+        elementStats,
+        fortunes,
+        dayStrength,
+        pattern,
+        shenSha,
+        calculationNote: `年柱以立春换年，月柱以节气换月；当前按${input.useTrueSolarTime ? '真太阳时' : '标准时'}排盘，处于${solarTerms.prevJie.name}后、${solarTerms.nextJie.name}前。`
+      },
+      energy,
+      needs,
+      yongJi,
+      summary: `${lunarDateLabel} ${pillars.hour.branch}时，日主为${pillars.day.stem}${dayElement}，${pattern.pattern}，日主${dayStrength.level}，局势偏向${seasonElement}。`
+    };
   } catch (e) {
     return { error: '排盘计算出错：' + (e.message || '未知错误'), input, bazi: null, energy: null, needs: [], yongJi: null, summary: '排盘失败，请检查输入信息。' };
   }
@@ -179,7 +196,8 @@ export function generateNames(rawInput = {}) {
   const analysis = analyzeProfile(rawInput);
   const { input } = analysis;
   const surname = getSurname(input.surname);
-  const chars = getCandidateChars(input);
+  const allChars = getCandidateChars(input);
+  const chars = selectTopCandidates(allChars, analysis.needs, 300);
   const pairs = [];
 
   if (input.generationChar) {
@@ -211,6 +229,30 @@ export function generateNames(rawInput = {}) {
     analysis,
     names: diversifyTopNames(scored, input.count)
   };
+}
+
+function selectTopCandidates(chars, needs, limit) {
+  if (chars.length <= limit) return chars;
+  const scored = chars.map(c => {
+    let score = 0;
+    const idx = needs.indexOf(c.element);
+    if (idx === 0) score = 5;
+    else if (idx === 1) score = 3;
+    else if (idx === 2) score = 1;
+    if (c.strokes >= 5 && c.strokes <= 22) score += 1;
+    return { char: c, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  // Top 85% by element match, plus 15% systematic sample from rest for diversity
+  const eliteCount = Math.floor(limit * 0.85);
+  const elite = scored.slice(0, eliteCount).map(s => s.char);
+  const rest = scored.slice(eliteCount);
+  const step = Math.max(1, Math.floor(rest.length / (limit - eliteCount)));
+  const diverse = [];
+  for (let i = 0; i < rest.length && diverse.length < limit - eliteCount; i += step) {
+    diverse.push(rest[i].char);
+  }
+  return [...elite, ...diverse];
 }
 
 export function compareName(rawInput = {}) {
@@ -260,19 +302,31 @@ export function scoreName(surname, givenChars, analysis) {
     shape: scoreShape(strokes.given)
   };
   const weighted =
-    breakdown.element * 0.28 +
-    breakdown.phonetic * 0.14 +
-    breakdown.strokes * 0.28 +
-    breakdown.meaning * 0.12 +
-    breakdown.shape * 0.08 +
-    sancaiEval.score * 0.1;
-  const score = clampInt(50 + (weighted - 70) * 2.1, 0, 30, 99);
+    breakdown.element * NAME_SCORE_WEIGHTS.element +
+    breakdown.phonetic * NAME_SCORE_WEIGHTS.phonetic +
+    breakdown.strokes * NAME_SCORE_WEIGHTS.strokes +
+    breakdown.meaning * NAME_SCORE_WEIGHTS.meaning +
+    breakdown.shape * NAME_SCORE_WEIGHTS.shape +
+    sancaiEval.score * NAME_SCORE_WEIGHTS.sancai;
+  const baseScore = clampInt(50 + (weighted - 70) * 2.1, 0, 30, 99);
+  const confidence = calcNameConfidence(givenChars);
+  const confidencePenalty = Math.round((100 - confidence) / 6);
+  const score = clampInt(baseScore - confidencePenalty, 0, 30, 99);
+  const scoringModel = {
+    weights: NAME_SCORE_WEIGHTS,
+    weightedRaw: Math.round(weighted),
+    confidencePenalty,
+    note: `评分口径：五行28% + 音律14% + 数理28% + 寓意12% + 字形8% + 三才10%；置信扣分${confidencePenalty}。`
+  };
 
   return {
     fullName,
     surname: surname.text,
     givenName,
+    baseScore,
     score,
+    confidence,
+    confidencePenalty,
     grade: getGrade(score),
     elements,
     strokes,
@@ -281,6 +335,7 @@ export function scoreName(surname, givenChars, analysis) {
     sancaiEval,
     wugeLucky: countLuckyWuge(wuge),
     breakdown,
+    scoringModel,
     assessment: buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score),
     estimatedChars: givenChars.filter((item) => item.source === 'estimated').map((item) => item.char),
     meaning: givenChars.map((item) => `${item.char}：${item.meaning}`).join('；'),
@@ -288,14 +343,23 @@ export function scoreName(surname, givenChars, analysis) {
   };
 }
 
+function calcNameConfidence(givenChars) {
+  const estimatedCount = givenChars.filter((item) => item.source === 'estimated').length;
+  if (!estimatedCount) return 100;
+  const singlePenalty = givenChars.length === 1 ? 8 : 0;
+  const confidence = 100 - estimatedCount * 14 - singlePenalty;
+  return clampInt(confidence, 100, 68, 100);
+}
+
 export function calcWuge(surnameStrokes, givenStrokes) {
   const first = givenStrokes[0] || 1;
   const second = givenStrokes[1] || 1;
+  const isSingleGiven = givenStrokes.length < 2;
   return {
     tiange: surnameStrokes + 1,
     renge: surnameStrokes + first,
     dige: first + second,
-    waige: second + 1,
+    waige: isSingleGiven ? first + 1 : second + 1,
     zongge: surnameStrokes + first + (givenStrokes[1] || 0)
   };
 }
@@ -841,9 +905,66 @@ function getLunar(date, hour) {
   return Solar.fromYmdHms(date.getFullYear(), date.getMonth() + 1, date.getDate(), Number(hour) || 0, 0, 0).getLunar();
 }
 
+function formatLunarDateLabel(lunar) {
+  return `${lunar.getYearInGanZhiExact()}年${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+}
+
+function formatLunarInput(year, month, day) {
+  const monthText = month < 0 ? `L${String(Math.abs(month)).padStart(2, '0')}` : String(month).padStart(2, '0');
+  return `${year}-${monthText}-${String(day).padStart(2, '0')}`;
+}
+
+function parseLunarInput(value) {
+  const text = String(value || '').trim().toUpperCase();
+  const match = text.match(/^(\d{4})-(L?\d{2})-(\d{2})$/);
+  if (!match) {
+    throw new RangeError('出生日期格式无效，请重新选择农历日期。');
+  }
+  const year = Number(match[1]);
+  const monthToken = match[2];
+  const day = Number(match[3]);
+  const monthRaw = Number(monthToken.replace('L', ''));
+  const month = monthToken.startsWith('L') ? -monthRaw : monthRaw;
+  if (!Number.isInteger(monthRaw) || monthRaw < 1 || monthRaw > 12) {
+    throw new RangeError('农历月份无效，请重新选择。');
+  }
+  if (!Number.isInteger(day) || day < 1 || day > 30) {
+    throw new RangeError('农历日期无效，请重新选择。');
+  }
+  let lunar;
+  try {
+    lunar = Lunar.fromYmd(year, month, day);
+  } catch {
+    throw new RangeError('农历日期不存在，请重新选择。');
+  }
+  return {
+    year,
+    month,
+    day,
+    lunar,
+    solarDate: parseLocalDate(lunar.getSolar().toYmd())
+  };
+}
+
 function getZodiacByBranch(branch) {
   const index = BRANCHES.indexOf(branch);
   return ZODIACS[positiveMod(index, 12)] || ZODIACS[0];
+}
+
+function branchByHour(hour) {
+  const h = ((Number(hour) % 24) + 24) % 24;
+  if (h >= 23 || h < 1) return '子';
+  if (h < 3) return '丑';
+  if (h < 5) return '寅';
+  if (h < 7) return '卯';
+  if (h < 9) return '辰';
+  if (h < 11) return '巳';
+  if (h < 13) return '午';
+  if (h < 15) return '未';
+  if (h < 17) return '申';
+  if (h < 19) return '酉';
+  if (h < 21) return '戌';
+  return '亥';
 }
 
 function calcTenGod(dayStem, targetStem) {
@@ -987,12 +1108,6 @@ function stripSurname(name, surname) {
   return text;
 }
 
-// Kangxi radical-based stroke corrections for characters where
-// the breezyreeds/kangxi-strokecount CSV gives simplified strokes
-const KANGXI_CORRECTIONS = {
-  '王': 5   // 玉 radical = 5, CSV gives 4 (modern)
-};
-
 function resolveElementForText(text, fallback) {
   const knownChar = CHARACTERS.find((item) => item.char === text);
   if (knownChar) return knownChar.element;
@@ -1008,13 +1123,7 @@ function estimateElement(strokes) {
 function kangxiStrokes(text) {
   let total = 0;
   for (const char of String(text || '')) {
-    // 1. Check manual corrections
-    let strokes = KANGXI_CORRECTIONS[char];
-    // 2. Check Kangxi CSV (63,696 chars, radical-based for trad chars)
-    if (!strokes) strokes = STROKES[char];
-    // 3. Fallback estimation
-    if (!strokes) strokes = estimateStrokesRaw(char);
-    total += strokes;
+    total += STROKES[char] || estimateStrokesRaw(char);
   }
   return total || 8;
 }
@@ -1074,15 +1183,35 @@ function buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score) {
   ];
   if (daYunCompatibility.caution) cautions.push(daYunCompatibility.caution);
 
+  const quantModel = buildAssessmentQuantModel(matchedNeeds, needs, breakdown, score);
   return {
     level: getAssessmentLevel(score, cautions.length),
     focus: matchedNeeds.length
       ? `命局优先补${needs.join('、')}，名中已取${matchedNeeds.join('、')}。`
       : `命局优先补${needs.join('、')}，名中补益不够直接。`,
+    quantModel,
+    quantHint: formatAssessmentQuantHint(quantModel),
     strengths,
     cautions,
     advice: buildAdvice(score, matchedNeeds, needs, breakdown, sancai, daYunCompatibility)
   };
+}
+
+function buildAssessmentQuantModel(matchedNeeds, needs, breakdown, score) {
+  const needCount = Math.max(1, needs.length);
+  const elementHit = Math.round((matchedNeeds.length / needCount) * 100);
+  const math = Math.round((breakdown.strokes + breakdown.shape) / 2);
+  return {
+    elementHit,
+    math,
+    phonetic: breakdown.phonetic,
+    meaning: breakdown.meaning,
+    score
+  };
+}
+
+function formatAssessmentQuantHint(model) {
+  return `量化口径：命局命中${model.elementHit}% / 数理${model.math} / 音律${model.phonetic} / 寓意${model.meaning} / 综合${model.score}`;
 }
 
 function scoreDaYunCompatibility(nameElements, fortunes) {

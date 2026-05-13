@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeProfile, calcPillars, compareName, generateNames, normalizeProfile } from '../src/engine.js';
+import { analyzeProfile, calcPillars, calcWuge, compareName, generateNames, normalizeProfile } from '../src/engine.js';
 import { CHARACTERS, SURNAMES } from '../src/data.js';
 
 describe('engine', () => {
@@ -8,6 +8,7 @@ describe('engine', () => {
 
     expect(profile.count).toBe(20);
     expect(profile.surname).toBe('李');
+    expect(profile.useTrueSolarTime).toBe(true);
   });
 
   it('generates deterministic visible name candidates', () => {
@@ -95,6 +96,10 @@ describe('engine', () => {
     expect(result.original.fullName).toBe('李若曦');
     expect(result.target.fullName).toBe('李清言');
     expect(result.targets.map((item) => item.fullName)).toEqual(['李清言', '李安修', '李建华', '李俊玗', '李俊玙']);
+    const externalVariant = result.targets.find((item) => item.fullName === '李俊玗');
+    expect(externalVariant?.estimatedChars?.length).toBeGreaterThan(0);
+    expect(externalVariant?.confidence).toBeLessThan(100);
+    expect(externalVariant?.score).toBeLessThanOrEqual(externalVariant?.baseScore || 100);
     expect(result.targets[0].assessment.focus).toContain('命局优先补');
     expect(result.targets[0].assessment.strengths.length).toBeGreaterThanOrEqual(4);
     expect(result.alternatives.length).toBeGreaterThan(0);
@@ -109,7 +114,9 @@ describe('engine', () => {
       birthHour: 23
     });
 
-    expect(analysis.summary).toContain('2026年');
+    expect(analysis.summary).toMatch(/年.*月/);
+    expect(analysis.summary).toContain('时');
+    expect(analysis.bazi.lunarDateLabel).toMatch(/年.*月/);
     expect(analysis.bazi.hourBranch).toBeTruthy();
     expect(typeof analysis.bazi.trueSolarHour).toBe('number');
     expect(analysis.bazi.pillars.year.text).toHaveLength(2);
@@ -129,9 +136,20 @@ describe('engine', () => {
   it('rejects impossible calendar dates', () => {
     expect(() => analyzeProfile({
       surname: '李',
-      birthDate: '2023-02-29',
+      birthDate: '2023-02-31',
       birthHour: 9
-    })).toThrow('出生日期不存在');
+    })).toThrow('农历日期无效');
+  });
+
+  it('returns readable error for out-of-range years', () => {
+    const analysis = analyzeProfile({
+      surname: '李',
+      birthDate: '1899-12-01',
+      birthHour: 9
+    });
+
+    expect(analysis.error).toContain('1900–2100');
+    expect(analysis.bazi).toBeNull();
   });
 
   it('keeps shared surname and character elements consistent', () => {
@@ -159,6 +177,15 @@ describe('engine', () => {
     expect(pillars.day.tenGod).toBe('日主');
   });
 
+  it('calculates waige correctly for single given names', () => {
+    const singleGiven = calcWuge(7, [6]);
+    const doubleGiven = calcWuge(7, [6, 9]);
+
+    expect(singleGiven.dige).toBe(7);
+    expect(singleGiven.waige).toBe(7);
+    expect(doubleGiven.waige).toBe(10);
+  });
+
   it('switches year and month pillars by solar terms', () => {
     const beforeLiChun = calcPillars(new Date(2024, 1, 4), 15);
     const afterLiChun = calcPillars(new Date(2024, 1, 4), 17);
@@ -177,6 +204,31 @@ describe('engine', () => {
     expect(urumqi.bazi.trueSolarHour).toBeLessThan(beijing.bazi.trueSolarHour);
     expect(beijing.bazi.hourBranch).toBeTruthy();
     expect(urumqi.bazi.hourBranch).toBeTruthy();
+  });
+
+  it('supports switching between true solar time and standard time', () => {
+    const trueSolar = analyzeProfile({
+      surname: '王',
+      birthDate: '2024-05-20',
+      birthHour: 8,
+      birthProvince: '新疆维吾尔自治区',
+      birthCity: '乌鲁木齐市',
+      useTrueSolarTime: true
+    });
+    const standard = analyzeProfile({
+      surname: '王',
+      birthDate: '2024-05-20',
+      birthHour: 8,
+      birthProvince: '新疆维吾尔自治区',
+      birthCity: '乌鲁木齐市',
+      useTrueSolarTime: false
+    });
+
+    expect(trueSolar.bazi.timeModeLabel).toBe('真太阳时');
+    expect(standard.bazi.timeModeLabel).toBe('标准时');
+    expect(standard.bazi.effectiveHour).toBe(8);
+    expect(trueSolar.bazi.effectiveHour).not.toBe(standard.bazi.effectiveHour);
+    expect(trueSolar.bazi.hourBranch).not.toBe(standard.bazi.hourBranch);
   });
 
   it('computes shensha from bazi pillars', () => {

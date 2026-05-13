@@ -2,6 +2,7 @@ import { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './data.js';
 import { PROVINCE_CITY_DATA } from './places.js';
 import { analyzeProfile, compareName, generateNames, normalizeProfile, numberElement } from './engine.js';
 import { createFavorite, loadState, saveState, upsertRecent } from './storage.js';
+import { LunarYear } from 'lunar-javascript';
 
 export function createApp(root) {
   const persisted = loadState();
@@ -22,6 +23,8 @@ export function createApp(root) {
     workshopEstimated: 'all',
     workshopLength: 'all',
     comparePreference: 'balanced',
+    compareSecondaryPreference: 'none',
+    comparePreferenceMix: 70,
     selectedName: null,
     selectedNames: [],
     manualCompareNames: '',
@@ -164,13 +167,19 @@ function renderHome(app) {
             </select>
           </label>
           <label>
-            <span>出生日期</span>
+            <span>出生日期（农历）</span>
             <div class="date-selects">${renderBirthDateSelects(profile.birthDate)}</div>
           </label>
           <label>
             <span>出生时段</span>
             <select name="birthHour">
               ${hourOptions(profile.birthHour)}
+            </select>
+          </label>
+          <label>
+            <span>排盘时制</span>
+            <select name="useTrueSolarTime">
+              ${timeModeOptions(profile.useTrueSolarTime)}
             </select>
           </label>
           <label>
@@ -300,13 +309,19 @@ function renderCompare(app) {
               <input name="originalName" value="${escapeAttr(app.profile.originalName)}" placeholder="填写当前使用名" required />
             </label>
             <label>
-              <span>出生日期</span>
+              <span>出生日期（农历）</span>
               <div class="date-selects">${renderBirthDateSelects(app.profile.birthDate)}</div>
             </label>
             <label>
               <span>出生时段</span>
               <select name="birthHour">
                 ${hourOptions(app.profile.birthHour)}
+              </select>
+            </label>
+            <label>
+              <span>排盘时制</span>
+              <select name="useTrueSolarTime">
+                ${timeModeOptions(app.profile.useTrueSolarTime)}
               </select>
             </label>
             <label>
@@ -337,6 +352,32 @@ function renderCompare(app) {
                 ${option('business', '偏商务正式', app.comparePreference)}
               </select>
             </label>
+            <label>
+              <span>次偏好</span>
+              <select name="compareSecondaryPreference" data-action="set-compare-secondary-preference" data-testid="compare-secondary-preference">
+                ${option('none', '不叠加', app.compareSecondaryPreference)}
+                ${option('steady', '偏稳妥', app.compareSecondaryPreference)}
+                ${option('element', '偏补命局', app.compareSecondaryPreference)}
+                ${option('daily', '偏日常顺口', app.compareSecondaryPreference)}
+                ${option('business', '偏商务正式', app.compareSecondaryPreference)}
+              </select>
+            </label>
+            <label>
+              <span>偏好权重</span>
+              <div class="mix-control">
+                <strong data-testid="compare-preference-mix-label">${renderMixLabel(app.comparePreferenceMix)}</strong>
+                <input
+                  type="range"
+                  min="50"
+                  max="90"
+                  step="10"
+                  name="comparePreferenceMix"
+                  value="${escapeAttr(String(app.comparePreferenceMix))}"
+                  data-action="set-compare-preference-mix"
+                  data-testid="compare-preference-mix"
+                />
+              </div>
+            </label>
           </div>
           ${app.selectedNames.length ? renderSelectedCompareNames(app.selectedNames) : ''}
           <label class="manual-compare">
@@ -355,7 +396,12 @@ function renderCompare(app) {
         <section class="panel compare-output" data-testid="compare-output">
           ${
             result
-              ? renderCompareResult({ ...result, preference: app.comparePreference })
+              ? renderCompareResult({
+                ...result,
+                preference: app.comparePreference,
+                secondaryPreference: app.compareSecondaryPreference,
+                preferenceMix: app.comparePreferenceMix
+              })
               : `<div class="empty">填写原名后开始对比。</div>`
           }
         </section>
@@ -426,7 +472,13 @@ function renderFavorites(app) {
 
 function renderCompareResult(result) {
   const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
-  const summary = buildCompareSummary(result.original, targets, result.preference || 'balanced');
+  const summary = buildCompareSummary(
+    result.original,
+    targets,
+    result.preference || 'balanced',
+    result.secondaryPreference || 'none',
+    Number.isFinite(Number(result.preferenceMix)) ? Number(result.preferenceMix) : 70
+  );
   return `
     <div class="section-title">
       <h2>对比结果</h2>
@@ -439,21 +491,23 @@ function renderCompareResult(result) {
     </div>
     ${targets.length > 1 ? renderCompareRanking(result.original, targets) : ''}
     <div class="compare-pair">
-      ${result.original ? renderCompareNameResult('用户原名', result.original, result.analysis) : ''}
+      ${result.original ? renderCompareNameResult('用户原名', result.original, result.analysis, null) : ''}
       ${targets
-        .map((target, index) => renderCompareNameResult(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, target, result.analysis))
+        .map((target, index) => renderCompareNameResult(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, target, result.analysis, result.original))
         .join('')}
     </div>
   `;
 }
 
 function renderCompareSummary(summary) {
+  const showScenarios = Boolean(summary.showScenarios);
   return `
     <section class="compare-summary" data-testid="compare-summary">
       <div class="compare-summary-head">
         <strong>决策总结</strong>
-        <span>当前按${escapeHtml(comparePreferenceLabel(summary.preference))}视角给出建议。${escapeHtml(summary.conclusion)}</span>
+        <span>当前按${escapeHtml(comparePreferenceComboLabel(summary.preference, summary.secondaryPreference, summary.preferenceMix))}视角给出建议。${escapeHtml(summary.conclusion)}</span>
       </div>
+      ${renderPreferenceWeights(summary.weightModel, summary.weightHint)}
       <div class="compare-summary-grid">
         ${summary.highlights.map((item) => `
           <article>
@@ -463,19 +517,21 @@ function renderCompareSummary(summary) {
           </article>
         `).join('')}
       </div>
-      <div class="compare-summary-head scenario-head">
-        <strong>场景建议</strong>
-        <span>按不同使用侧重点给出更直接的选择建议。</span>
-      </div>
-      <div class="compare-summary-grid">
-        ${summary.scenarios.map((item) => `
-          <article>
-            <span>${escapeHtml(item.label)}</span>
-            <strong>${escapeHtml(item.name.fullName)}</strong>
-            <p>${escapeHtml(item.reason)}</p>
-          </article>
-        `).join('')}
-      </div>
+      ${showScenarios ? `
+        <div class="compare-summary-head scenario-head">
+          <strong>场景建议</strong>
+          <span>按不同使用侧重点给出更直接的选择建议。</span>
+        </div>
+        <div class="compare-summary-grid">
+          ${summary.scenarios.map((item) => `
+            <article>
+              <span>${escapeHtml(item.label)}</span>
+              <strong>${escapeHtml(item.name.fullName)}</strong>
+              <p>${escapeHtml(item.reason)}</p>
+            </article>
+          `).join('')}
+        </div>
+      ` : ''}
       <div class="compare-summary-head scenario-head">
         <strong>最终建议</strong>
         <span>把当前候选直接分成首选、次选和保留观察，方便最后拍板。</span>
@@ -504,6 +560,10 @@ function renderFinalAdviceColumn(label, items) {
           ? items.map((item) => `
             <article>
               <h4>${escapeHtml(item.name.fullName)}</h4>
+              <div class="fit-row">
+                <span>偏好命中 ${item.fit}%</span>
+                <i><b style="width:${item.fit}%"></b></i>
+              </div>
               <p>${escapeHtml(item.reason)}</p>
             </article>
           `).join('')
@@ -547,7 +607,7 @@ function renderCompareAlternatives(alternatives, app) {
   `;
 }
 
-function renderCompareNameResult(label, name, analysis) {
+function renderCompareNameResult(label, name, analysis, baselineName = null) {
   return `
     <article class="compare-result-item">
       <div class="compare-name-head">
@@ -561,12 +621,34 @@ function renderCompareNameResult(label, name, analysis) {
         <span>${name.grade}</span>
         <span class="element-tag">${name.elements.map((element) => elementBadge(element)).join(' / ')}</span>
         <span>${name.strokes.given.join('+')}画</span>
+        ${renderConfidenceTag(name)}
       </div>
       ${renderSelectionReasons(name, analysis)}
+      ${baselineName ? renderCompareDelta(name, baselineName) : ''}
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
       ${renderWuge(name)}
       ${renderAssessment(name)}
     </article>
+  `;
+}
+
+function renderCompareDelta(name, baseline) {
+  const rows = [
+    ['总分', name.score - baseline.score],
+    ['五行', name.breakdown.element - baseline.breakdown.element],
+    ['音律', name.breakdown.phonetic - baseline.breakdown.phonetic],
+    ['数理', name.breakdown.strokes - baseline.breakdown.strokes],
+    ['寓意', name.breakdown.meaning - baseline.breakdown.meaning],
+    ['字形', name.breakdown.shape - baseline.breakdown.shape]
+  ];
+  const sign = (value) => value > 0 ? `+${value}` : `${value}`;
+  return `
+    <div class="compare-delta">
+      <span>维度差值（相对原名）</span>
+      <div class="compare-delta-grid">
+        ${rows.map(([label, value]) => `<b>${label}${sign(value)}</b>`).join('')}
+      </div>
+    </div>
   `;
 }
 
@@ -577,22 +659,35 @@ function renderSelectionReasons(name, analysis) {
   if (matched.length) reasons.push(`命局补${matched.join('、')}`);
   if (name.sancaiEval?.label) reasons.push(`三才${name.sancaiEval.label}`);
   reasons.push(`五格吉数${lucky}/${name.wugeLucky?.total || 5}`);
+  if (name.confidence < 100) reasons.push(`字库置信${name.confidence}%`);
   if (name.estimatedChars?.length) reasons.push(`含估算字${name.estimatedChars.join('、')}`);
   return `<div class="reason-row">${reasons.map((item) => `<span class="reason-tag">${colorElementsInText(item)}</span>`).join('')}</div>`;
 }
 
-function buildCompareSummary(original, targets, preference = 'balanced') {
+function buildCompareSummary(original, targets, preference = 'balanced', secondaryPreference = 'none', preferenceMix = 70) {
   if (!targets?.length) return null;
-  const ranked = rankTargetsByPreference(targets, preference);
+  const showScenarios = targets.length > 4;
+  const ranked = rankTargetsByPreference(targets, preference, secondaryPreference, preferenceMix);
+  const preferenceModel = buildPreferenceModel(preference, secondaryPreference, preferenceMix);
+  const preferenceScores = targets.map((name) => ({ name, value: preferenceModel.scorer(name) }));
+  const maxPreferenceScore = Math.max(...preferenceScores.map((item) => item.value), 1);
+  const fitByName = new Map(
+    preferenceScores.map((item) => [item.name.fullName, Math.round((item.value / maxPreferenceScore) * 100)])
+  );
+  const fitDetailsByName = new Map(
+    targets.map((name) => [name.fullName, buildPreferenceHitText(name, preferenceModel.merged)])
+  );
   const topOverall = ranked[0];
   const topElement = [...targets].sort((a, b) => b.breakdown.element - a.breakdown.element || b.score - a.score)[0];
   const topPhonetic = [...targets].sort((a, b) => b.breakdown.phonetic - a.breakdown.phonetic || b.score - a.score)[0];
   const topStable = [...targets].sort((a, b) => (b.breakdown.strokes + b.breakdown.shape) - (a.breakdown.strokes + a.breakdown.shape) || b.score - a.score)[0];
+  const dailyName = [...targets].sort((a, b) => (b.breakdown.phonetic + b.breakdown.shape) - (a.breakdown.phonetic + a.breakdown.shape) || b.score - a.score)[0];
+  const businessName = [...targets].sort((a, b) => (b.breakdown.strokes + b.breakdown.phonetic + b.score) - (a.breakdown.strokes + a.breakdown.phonetic + a.score) || a.fullName.localeCompare(b.fullName, 'zh-Hans-CN'))[0];
   const highlights = dedupeHighlights([
-    { label: '综合最强', name: topOverall, reason: `${topOverall.score}分，综合维度最完整。` },
-    { label: '最补命局', name: topElement, reason: `五行补益 ${topElement.breakdown.element} 分，更贴近当前命局。` },
-    { label: '读感最顺', name: topPhonetic, reason: `音律 ${topPhonetic.breakdown.phonetic} 分，连读更顺。` },
-    { label: '数理更稳', name: topStable, reason: `数理与字形合计 ${topStable.breakdown.strokes + topStable.breakdown.shape} 分，落笔更稳。` }
+    { label: '综合最强', name: topOverall, reason: `${topOverall.score}分，综合维度最完整。${fitDetailsByName.get(topOverall.fullName) || ''}` },
+    { label: '最补命局', name: topElement, reason: `五行补益 ${topElement.breakdown.element} 分，更贴近当前命局。${fitDetailsByName.get(topElement.fullName) || ''}` },
+    { label: '读感最顺', name: topPhonetic, reason: `音律 ${topPhonetic.breakdown.phonetic} 分，连读更顺。${fitDetailsByName.get(topPhonetic.fullName) || ''}` },
+    { label: '数理更稳', name: topStable, reason: `数理与字形合计 ${topStable.breakdown.strokes + topStable.breakdown.shape} 分，落笔更稳。${fitDetailsByName.get(topStable.fullName) || ''}` }
   ]);
   const diff = original ? topOverall.score - original.score : null;
   const conclusion = original
@@ -605,27 +700,28 @@ function buildCompareSummary(original, targets, preference = 'balanced') {
   const scenarios = [
     {
       label: '日常使用',
-      name: [...targets].sort((a, b) => (b.breakdown.phonetic + b.breakdown.shape) - (a.breakdown.phonetic + a.breakdown.shape) || b.score - a.score)[0],
-      reason: '读感顺、字形稳，适合高频使用与口头称呼。'
+      name: dailyName,
+      reason: `读感顺、字形稳，适合高频使用与口头称呼。${fitDetailsByName.get(dailyName.fullName) || ''}`
     },
     {
       label: '商务气质',
-      name: [...targets].sort((a, b) => (b.breakdown.strokes + b.breakdown.phonetic + b.score) - (a.breakdown.strokes + a.breakdown.phonetic + a.score) || a.fullName.localeCompare(b.fullName, 'zh-Hans-CN'))[0],
-      reason: '数理与读感都更端稳，适合正式场景与名片落款。'
+      name: businessName,
+      reason: `数理与读感都更端稳，适合正式场景与名片落款。${fitDetailsByName.get(businessName.fullName) || ''}`
     },
     {
       label: '稳妥优先',
       name: topStable,
-      reason: '笔画与结构更稳，整体容错高，适合保守选择。'
+      reason: `笔画与结构更稳，整体容错高，适合保守选择。${fitDetailsByName.get(topStable.fullName) || ''}`
     },
     {
       label: '补益优先',
       name: topElement,
-      reason: '更贴近当前命局补益方向，适合重视命理补偏。'
+      reason: `更贴近当前命局补益方向，适合重视命理补偏。${fitDetailsByName.get(topElement.fullName) || ''}`
     }
   ];
-  const finalAdvice = buildFinalAdviceGroups(original, ranked);
-  return { highlights, scenarios, conclusion, finalAdvice, preference };
+  const finalAdvice = buildFinalAdviceGroups(original, ranked, fitByName, fitDetailsByName);
+  const weightModel = buildPreferenceWeightModel(preferenceModel.merged);
+  return { highlights, scenarios, showScenarios, conclusion, finalAdvice, weightModel, weightHint: weightModel.text, preference, secondaryPreference, preferenceMix };
 }
 
 function dedupeHighlights(items) {
@@ -639,37 +735,142 @@ function dedupeHighlights(items) {
   return result;
 }
 
-function buildFinalAdviceGroups(original, ranked) {
+function buildFinalAdviceGroups(original, ranked, fitByName, fitDetailsByName) {
   const originalScore = original?.score ?? null;
   const best = ranked[0];
   const primary = best ? [{
     name: best,
-    reason: buildFinalAdviceReason('首选', best, originalScore, ranked[1])
+    fit: fitByName.get(best.fullName) || 0,
+    reason: `${buildFinalAdviceReason('首选', best, originalScore, ranked[1])}${fitDetailsByName.get(best.fullName) || ''}`
   }] : [];
   const secondary = ranked.slice(1, 3).map((name) => ({
     name,
-    reason: buildFinalAdviceReason('次选', name, originalScore, best)
+    fit: fitByName.get(name.fullName) || 0,
+    reason: `${buildFinalAdviceReason('次选', name, originalScore, best)}${fitDetailsByName.get(name.fullName) || ''}`
   }));
   const watch = ranked.slice(3, 6).map((name) => ({
     name,
-    reason: buildFinalAdviceReason('保留观察', name, originalScore, best)
+    fit: fitByName.get(name.fullName) || 0,
+    reason: `${buildFinalAdviceReason('保留观察', name, originalScore, best)}${fitDetailsByName.get(name.fullName) || ''}`
   }));
   return { primary, secondary, watch };
 }
 
-function rankTargetsByPreference(targets, preference) {
-  const scorer = (name) => {
-    if (preference === 'steady') return name.breakdown.strokes * 0.5 + name.breakdown.shape * 0.35 + name.score * 0.15;
-    if (preference === 'element') return name.breakdown.element * 0.6 + name.score * 0.25 + name.breakdown.strokes * 0.15;
-    if (preference === 'daily') return name.breakdown.phonetic * 0.55 + name.breakdown.shape * 0.25 + name.score * 0.2;
-    if (preference === 'business') return name.breakdown.strokes * 0.35 + name.breakdown.phonetic * 0.3 + name.breakdown.meaning * 0.15 + name.score * 0.2;
-    return name.score;
+function buildPreferenceHitText(name, merged) {
+  const weights = {
+    element: merged.element || 0,
+    phonetic: merged.phonetic || 0,
+    math: (merged.strokes || 0) + (merged.shape || 0),
+    meaning: merged.meaning || 0
   };
+  const weighted = {
+    element: name.breakdown.element * weights.element,
+    phonetic: name.breakdown.phonetic * weights.phonetic,
+    math: name.breakdown.strokes * (merged.strokes || 0) + name.breakdown.shape * (merged.shape || 0),
+    meaning: name.breakdown.meaning * weights.meaning
+  };
+  const total = Object.values(weighted).reduce((sum, value) => sum + value, 0);
+  if (!total) return '';
+  const pct = (value) => Math.round((value / total) * 100);
+  return ` 命中占比：命局${pct(weighted.element)}% / 数理${pct(weighted.math)}% / 音律${pct(weighted.phonetic)}% / 寓意${pct(weighted.meaning)}%。`;
+}
+
+function buildPreferenceWeightModel(merged) {
+  const weights = {
+    total: merged.score || 0,
+    element: merged.element || 0,
+    math: (merged.strokes || 0) + (merged.shape || 0),
+    phonetic: merged.phonetic || 0,
+    meaning: merged.meaning || 0
+  };
+  const totalWeight = Object.values(weights).reduce((sum, value) => sum + value, 0) || 1;
+  const pct = (value) => Math.round((value / totalWeight) * 100);
+  const model = {
+    total: pct(weights.total),
+    element: pct(weights.element),
+    math: pct(weights.math),
+    phonetic: pct(weights.phonetic),
+    meaning: pct(weights.meaning)
+  };
+  return {
+    ...model,
+    text: `综合分${model.total}% / 命局${model.element}% / 数理${model.math}% / 音律${model.phonetic}% / 寓意${model.meaning}%`
+  };
+}
+
+function renderPreferenceWeights(model, text) {
+  if (!model) return `<p class="preference-weights">权重口径：${escapeHtml(text || '')}</p>`;
+  const chips = [
+    ['综合分', model.total, '当前偏好下，最终总分在排序中的权重占比'],
+    ['命局', model.element, '五行补益在排序中的权重占比'],
+    ['数理', model.math, '数理与字形在排序中的合并权重占比'],
+    ['音律', model.phonetic, '音律读感在排序中的权重占比'],
+    ['寓意', model.meaning, '寓意表达在排序中的权重占比']
+  ];
+  return `
+    <div class="preference-weights">
+      <span>权重口径：</span>
+      <div class="weight-chip-row">
+        ${chips.map(([label, value, tip]) => `<span class="weight-chip" title="${escapeAttr(tip)}">${label}${value}%</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function rankTargetsByPreference(targets, preference, secondaryPreference = 'none', preferenceMix = 70) {
+  const model = buildPreferenceModel(preference, secondaryPreference, preferenceMix);
+  const scorer = model.scorer;
   return [...targets].sort((a, b) =>
     (scorer(b) - scorer(a)) ||
     (b.score - a.score) ||
     a.fullName.localeCompare(b.fullName, 'zh-Hans-CN')
   );
+}
+
+function buildPreferenceModel(preference, secondaryPreference = 'none', preferenceMix = 70) {
+  const weightMaps = {
+    balanced: { score: 0.5, element: 0.2, phonetic: 0.1, strokes: 0.1, shape: 0.05, meaning: 0.05 },
+    steady: { score: 0.15, element: 0.05, phonetic: 0.05, strokes: 0.5, shape: 0.2, meaning: 0.05 },
+    element: { score: 0.15, element: 0.6, phonetic: 0.05, strokes: 0.15, shape: 0.03, meaning: 0.02 },
+    daily: { score: 0.2, element: 0.05, phonetic: 0.55, strokes: 0.05, shape: 0.15, meaning: 0.0 },
+    business: { score: 0.2, element: 0.05, phonetic: 0.3, strokes: 0.3, shape: 0.1, meaning: 0.05 }
+  };
+  const primary = weightMaps[preference] || weightMaps.balanced;
+  const secondaryKey = secondaryPreference && secondaryPreference !== preference ? secondaryPreference : 'none';
+  const secondary = secondaryKey !== 'none' ? (weightMaps[secondaryKey] || null) : null;
+  const ratio = normalizePreferenceMix(preferenceMix);
+  const primaryWeight = ratio / 100;
+  const secondaryWeight = (100 - ratio) / 100;
+  const merged = secondary ? mergeWeightMaps(primary, secondary, primaryWeight, secondaryWeight) : primary;
+  return {
+    merged,
+    ratio,
+    scorer: (name) => (
+    name.score * merged.score +
+    name.breakdown.element * merged.element +
+    name.breakdown.phonetic * merged.phonetic +
+    name.breakdown.strokes * merged.strokes +
+    name.breakdown.shape * merged.shape +
+    name.breakdown.meaning * merged.meaning
+    )
+  };
+}
+
+function normalizePreferenceMix(value) {
+  const mix = Number(value);
+  if (!Number.isFinite(mix)) return 70;
+  if (mix < 50) return 50;
+  if (mix > 90) return 90;
+  return Math.round(mix / 10) * 10;
+}
+
+function mergeWeightMaps(primary, secondary, primaryWeight, secondaryWeight) {
+  const keys = ['score', 'element', 'phonetic', 'strokes', 'shape', 'meaning'];
+  const merged = {};
+  for (const key of keys) {
+    merged[key] = (primary[key] || 0) * primaryWeight + (secondary[key] || 0) * secondaryWeight;
+  }
+  return merged;
 }
 
 function buildFinalAdviceReason(tier, name, originalScore, benchmark) {
@@ -691,26 +892,30 @@ function buildFinalAdviceReason(tier, name, originalScore, benchmark) {
 
 function renderAnalysis(analysis) {
   if (analysis.error) return `<div class="empty error">${escapeHtml(analysis.error)}</div>`;
+  const hourBasis = renderHourBasis(analysis);
   return `
     <div class="reading">
-      <p>${escapeHtml(analysis.summary)}</p>
+      <p>${colorElementsInText(analysis.summary, analysis)}</p>
+      ${hourBasis ? `<p class="hour-basis">${hourBasis}</p>` : ''}
       <div class="pill-row">
         <span>生肖 ${analysis.bazi.zodiac}</span>
-        <span>${analysis.bazi.hourBranch}时</span>
-        <span>日主 ${analysis.bazi.dayMaster}</span>
+        <span>输入${coloredText(analysis.bazi.inputHourBranch, branchElement(analysis.bazi.inputHourBranch))}时</span>
+        <span>${coloredText(analysis.bazi.hourBranch, analysis.bazi.hourElement)}时</span>
+        <span>${analysis.bazi.timeModeLabel}</span>
+        <span>日主 ${renderDayMaster(analysis)}</span>
         <span>${escapeHtml(analysis.bazi.pattern?.pattern || '')}</span>
         <span>旺衰 ${escapeHtml(analysis.bazi.dayStrength?.level || '未判')}</span>
-        <span>需补 ${analysis.needs.slice(0, 2).join('、')}</span>
+        <span>需补 ${analysis.needs.slice(0, 2).map((element) => elementBadge(element)).join('、')}</span>
       </div>
       ${analysis.bazi.pattern ? `
         <div class="pattern-strip">
-          <p>${escapeHtml(analysis.bazi.pattern.detail)}</p>
+          <p>${colorElementsInText(analysis.bazi.pattern.detail, analysis)}</p>
         </div>
       ` : ''}
       ${analysis.yongJi ? `
         <div class="yongji-strip" data-testid="yongji-strip">
-          <p>${escapeHtml(analysis.bazi.dayStrength?.detail || '')}</p>
-          <p>${escapeHtml(analysis.yongJi.summary)}</p>
+          <p>${colorElementsInText(analysis.bazi.dayStrength?.detail || '', analysis)}</p>
+          <p>${colorElementsInText(analysis.yongJi.summary, analysis)}</p>
         </div>
       ` : ''}
       ${renderBaziChart(analysis)}
@@ -723,16 +928,32 @@ function renderAnalysisStrip(analysis) {
   return `
     <section class="analysis-strip panel">
       <div>
+        <span>农历</span>
+        <strong>${escapeHtml(analysis.bazi.lunarDateLabel)}</strong>
+      </div>
+      <div>
+        <span>换算公历</span>
+        <strong>${escapeHtml(analysis.bazi.solarDateLabel || '')}</strong>
+      </div>
+      <div>
         <span>生肖</span>
         <strong>${analysis.bazi.zodiac}</strong>
       </div>
       <div>
+        <span>输入时辰</span>
+        <strong class="inline-elements">${coloredText(analysis.bazi.inputHourBranch, branchElement(analysis.bazi.inputHourBranch))}</strong>
+      </div>
+      <div>
         <span>时辰</span>
-        <strong>${analysis.bazi.hourBranch}</strong>
+        <strong class="inline-elements">${coloredText(analysis.bazi.hourBranch, analysis.bazi.hourElement)}</strong>
+      </div>
+      <div>
+        <span>时制</span>
+        <strong>${escapeHtml(analysis.bazi.timeModeLabel)}</strong>
       </div>
       <div>
         <span>日元</span>
-        <strong class="inline-elements">${colorElementsInText(analysis.bazi.dayMaster)}</strong>
+        <strong class="inline-elements">${renderDayMaster(analysis)}</strong>
       </div>
       <div>
         <span>格局</span>
@@ -752,7 +973,7 @@ function renderAnalysisStrip(analysis) {
       </div>
       <div>
         <span>纳音</span>
-        <strong>${['year', 'month', 'day', 'hour'].map((key) => escapeHtml(analysis.bazi.pillars[key].naYin)).join(' · ')}</strong>
+        <strong class="inline-elements">${['year', 'month', 'day', 'hour'].map((key) => renderNaYin(analysis.bazi.pillars[key].naYin)).join(' · ')}</strong>
       </div>
       <div>
         <span>优先补益</span>
@@ -760,6 +981,21 @@ function renderAnalysisStrip(analysis) {
       </div>
     </section>
   `;
+}
+
+function renderHourBasis(analysis) {
+  const inputBranch = analysis?.bazi?.inputHourBranch;
+  const computedBranch = analysis?.bazi?.hourBranch;
+  if (!inputBranch || !computedBranch) return '';
+  if (analysis?.bazi?.useTrueSolarTime) {
+    const solarHour = Number(analysis?.bazi?.trueSolarHour);
+    const timeText = Number.isFinite(solarHour) ? `${solarHour.toFixed(2)}时` : '已校正时刻';
+    if (inputBranch !== computedBranch) {
+      return `按真太阳时校正：输入${inputBranch}时，换算${timeText}，时柱按${computedBranch}时起。`;
+    }
+    return `按真太阳时校正：输入${inputBranch}时，换算${timeText}，时柱与输入一致。`;
+  }
+  return `按标准时排盘：时柱按输入${inputBranch}时起。`;
 }
 
 function renderBaziChart(analysis) {
@@ -781,7 +1017,7 @@ function renderBaziChart(analysis) {
             <span>${pillar.label}</span>
             <strong>${coloredText(pillar.stem, pillar.stemElement)}${coloredText(pillar.branch, pillar.branchElement)}</strong>
             <p>${elementBadge(pillar.stemElement)}干 · ${elementBadge(pillar.branchElement)}支</p>
-            <small>纳音${escapeHtml(pillar.naYin)} · ${pillar.tenGod} · 空亡${escapeHtml(pillar.xunKong?.join('') || '')} · 藏干${pillar.hiddenStems.map((hidden) => `${hidden.stem}${hidden.tenGod}`).join('、')}</small>
+            <small>纳音${renderNaYin(pillar.naYin)} · ${pillar.tenGod} · 空亡${escapeHtml(pillar.xunKong?.join('') || '')} · 藏干${pillar.hiddenStems.map((hidden) => `${coloredText(hidden.stem, hidden.element)}${hidden.tenGod}`).join('、')}</small>
           </article>
         `).join('')}
       </div>
@@ -819,14 +1055,14 @@ function renderFortuneProfile(profile) {
         <span>${profile.forward ? '顺行' : '逆行'} · 起运 ${escapeHtml(profile.startAgeText)}</span>
       </div>
       <p>起运时间：${escapeHtml(profile.startAt)}</p>
-      ${profile.currentFlow ? `<p>当前流年：${profile.currentFlow.year} ${renderGanZhi(profile.currentFlow)}</p>` : ''}
+      ${profile.currentFlow ? `<p>当前流年：${profile.currentFlow.year} ${renderGanZhi(profile.currentFlow)}（${renderNaYin(profile.currentFlow.naYin)}）</p>` : ''}
       <div class="dayun-list">
         ${profile.daYun.slice(0, 4).map((item) => `
           <div>
             <span>${item.startAge}-${item.endAge}岁</span>
             <strong>${renderGanZhi(item)}</strong>
             <em>${item.startYear}-${item.endYear}</em>
-            <small>纳音${escapeHtml(item.naYin)}</small>
+            <small>纳音${renderNaYin(item.naYin)}</small>
           </div>
         `).join('')}
       </div>
@@ -891,7 +1127,7 @@ function renderNameCard(name, app, fromFavorite = false) {
       <div class="name-head">
         <div>
           <h2>${escapeHtml(name.fullName)}</h2>
-          <p>${escapeHtml(name.note)}</p>
+          <p>${colorElementsInText(name.note)}</p>
         </div>
         <strong class="score">${name.score}</strong>
       </div>
@@ -899,6 +1135,7 @@ function renderNameCard(name, app, fromFavorite = false) {
         <span>${name.grade}</span>
         <span class="element-tag">${name.elements.map((element) => elementBadge(element)).join(' / ')}</span>
         <span>${name.strokes.given.join('+')}画</span>
+        ${renderConfidenceTag(name)}
       </div>
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
       ${renderWuge(name)}
@@ -909,6 +1146,7 @@ function renderNameCard(name, app, fromFavorite = false) {
         ${metric('数理', name.breakdown.strokes)}
         ${metric('寓意', name.breakdown.meaning)}
       </div>
+      ${name.scoringModel?.note ? `<p class="score-model">${escapeHtml(name.scoringModel.note)}</p>` : ''}
       <div class="card-actions">
         ${fromFavorite ? '' : `
           <label class="select-name">
@@ -938,6 +1176,7 @@ function renderAssessment(name) {
         <span>${escapeHtml(name.assessment.level)}</span>
       </div>
       <p>${colorElementsInText(name.assessment.focus)}</p>
+      ${renderAssessmentQuant(name.assessment.quantModel, name.assessment.quantHint)}
       <div class="assessment-grid">
         ${name.assessment.strengths.map((item) => `<span>${colorElementsInText(item)}</span>`).join('')}
       </div>
@@ -948,6 +1187,25 @@ function renderAssessment(name) {
       }
       <p class="assessment-advice">适用建议：${colorElementsInText(name.assessment.advice)}</p>
     </section>
+  `;
+}
+
+function renderAssessmentQuant(model, hint) {
+  if (!model) return hint ? `<p class="assessment-quant">${escapeHtml(hint)}</p>` : '';
+  const chips = [
+    ['命局', `${model.elementHit}%`, '当前名字对命局优先补益的命中比例'],
+    ['数理', model.math, '数理与字形的综合稳度'],
+    ['音律', model.phonetic, '名字连读与声调节奏评分'],
+    ['寓意', model.meaning, '字义和风格匹配评分'],
+    ['综合', model.score, '该名字最终综合评分']
+  ];
+  return `
+    <div class="assessment-quant">
+      <span>量化口径：</span>
+      <div class="weight-chip-row">
+        ${chips.map(([label, value, tip]) => `<span class="weight-chip" title="${escapeAttr(tip)}">${label}${escapeHtml(String(value))}</span>`).join('')}
+      </div>
+    </div>
   `;
 }
 
@@ -1011,7 +1269,7 @@ function renderWuge(name) {
         <div class="paper-block sancai-block">
           <strong>三才</strong>
           <div class="sancai-large">${renderSancaiText(name.sancai)}</div>
-          ${name.sancaiEval ? `<div class="sancai-eval"><b>${escapeHtml(name.sancaiEval.label)}</b><span>${escapeHtml(name.sancaiEval.detail)}</span></div>` : ''}
+          ${name.sancaiEval ? `<div class="sancai-eval"><b>${escapeHtml(name.sancaiEval.label)}</b></div>` : ''}
           <div class="paper-line"><span>天</span>${elementBadge(name.sancai?.tiange || '未', 'b')}<em>${name.wuge.tiange}</em></div>
           <div class="paper-line"><span>人</span>${elementBadge(name.sancai?.renge || '未', 'b')}<em>${name.wuge.renge}</em></div>
           <div class="paper-line"><span>地</span>${elementBadge(name.sancai?.dige || '未', 'b')}<em>${name.wuge.dige}</em></div>
@@ -1022,6 +1280,7 @@ function renderWuge(name) {
         <span>五格吉数：${lucky.lucky}/${lucky.total}</span>
         <span>总格${name.wuge.zongge}属${elementBadge(numberElement(name.wuge.zongge))}</span>
       </div>
+      ${name.sancaiEval?.detail ? `<div class="sancai-brief"><b>三才解读：</b><span>${escapeHtml(summarizeSancaiDetail(name.sancaiEval.detail))}</span></div>` : ''}
       <p>结论：${colorElementsInText(name.note)}</p>
     </div>
   `;
@@ -1030,6 +1289,14 @@ function renderWuge(name) {
 function renderSancaiText(sancai) {
   if (!sancai?.text) return '未定';
   return [...sancai.text].map((element) => elementBadge(element)).join('');
+}
+
+function summarizeSancaiDetail(detail) {
+  const text = String(detail || '').trim();
+  if (!text) return '';
+  const parts = text.split('。').map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return text;
+  return `${parts.slice(0, 2).join('。')}。`;
 }
 
 function elementBadge(element, tag = 'span') {
@@ -1045,8 +1312,170 @@ function renderPillarInline(pillar) {
   return `${coloredText(pillar.stem, pillar.stemElement)}${coloredText(pillar.branch, pillar.branchElement)}`;
 }
 
-function colorElementsInText(text) {
-  return escapeHtml(text).replace(/[木火土金水]/g, (element) => elementBadge(element));
+function renderDayMaster(analysis) {
+  const stem = analysis?.bazi?.dayStem || '';
+  const element = analysis?.bazi?.pillars?.day?.stemElement || '';
+  if (!stem || !element) return escapeHtml(analysis?.bazi?.dayMaster || '');
+  return `${coloredText(stem, element)}${elementBadge(element)}`;
+}
+
+function renderNaYin(text) {
+  const naYin = String(text || '').trim();
+  const element = detectElementFromNaYin(naYin);
+  if (!element) return escapeHtml(naYin);
+  return coloredText(naYin, element);
+}
+
+function detectElementFromNaYin(text) {
+  const value = String(text || '');
+  const match = value.match(/[木火土金水](?!.*[木火土金水])/);
+  return match ? match[0] : '';
+}
+
+const STEM_ELEMENT_MAP = {
+  甲: '木', 乙: '木',
+  丙: '火', 丁: '火',
+  戊: '土', 己: '土',
+  庚: '金', 辛: '金',
+  壬: '水', 癸: '水'
+};
+
+const BRANCH_ELEMENT_MAP = {
+  子: '水', 丑: '土', 寅: '木', 卯: '木', 辰: '土', 巳: '火',
+  午: '火', 未: '土', 申: '金', 酉: '金', 戌: '土', 亥: '水'
+};
+
+function branchElement(branch) {
+  return BRANCH_ELEMENT_MAP[String(branch || '')] || '';
+}
+
+const ELEMENT_CYCLE_MAP = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
+const ELEMENT_RESTRAINT_MAP = { 木: '土', 火: '金', 土: '水', 金: '木', 水: '火' };
+
+const TEN_GOD_TERMS = [
+  '正印', '偏印', '印绶', '印星', '枭印', '枭神',
+  '正官', '七杀', '官杀', '官星',
+  '正财', '偏财', '财星',
+  '食神', '伤官', '食伤',
+  '比肩', '劫财', '比劫'
+];
+
+function findElementByProduces(target) {
+  return Object.keys(ELEMENT_CYCLE_MAP).find((element) => ELEMENT_CYCLE_MAP[element] === target) || '';
+}
+
+function findElementByRestrains(target) {
+  return Object.keys(ELEMENT_RESTRAINT_MAP).find((element) => ELEMENT_RESTRAINT_MAP[element] === target) || '';
+}
+
+function elementForTenGod(term, dayElement) {
+  if (!dayElement) return '';
+  if (['比肩', '劫财', '比劫'].includes(term)) return dayElement;
+  if (['食神', '伤官', '食伤'].includes(term)) return ELEMENT_CYCLE_MAP[dayElement] || '';
+  if (['正印', '偏印', '印绶', '印星', '枭印', '枭神'].includes(term)) return findElementByProduces(dayElement);
+  if (['正财', '偏财', '财星'].includes(term)) return ELEMENT_RESTRAINT_MAP[dayElement] || '';
+  if (['正官', '七杀', '官杀', '官星'].includes(term)) return findElementByRestrains(dayElement);
+  return '';
+}
+
+function colorElementsInText(text, analysis = null) {
+  const NA_YIN_TERMS = [
+    '海中金', '炉中火', '大林木', '路旁土', '剑锋金', '山头火', '涧下水', '城头土', '白蜡金', '杨柳木',
+    '泉中水', '屋上土', '霹雳火', '松柏木', '长流水', '砂中金', '山下火', '平地木', '壁上土', '金箔金',
+    '覆灯火', '天河水', '大驿土', '钗钏金', '桑柘木', '大溪水', '沙中土', '天上火', '石榴木', '大海水'
+  ];
+  const dayElement = analysis?.bazi?.dayElement || '';
+  const tenGodPattern = [...TEN_GOD_TERMS].sort((a, b) => b.length - a.length).join('|');
+  const source = String(text ?? '');
+  if (!source) return '';
+  const terms = [...NA_YIN_TERMS].sort((a, b) => b.length - a.length);
+  const placeholders = [];
+  const mark = (html) => {
+    const token = `@@C${placeholders.length}@@`;
+    placeholders.push({ token, html });
+    return token;
+  };
+
+  let transformed = source;
+
+  // 1) 纳音整词优先
+  for (const term of terms) {
+    const element = detectElementFromNaYin(term);
+    if (!element) continue;
+    transformed = transformed.replaceAll(term, mark(coloredText(term, element)));
+  }
+
+  // 2) 干支+五行组合（如 戊土）
+  transformed = transformed.replace(/([甲乙丙丁戊己庚辛壬癸])([金木水火土])/g, (_, stem, element) => (
+    mark(coloredText(`${stem}${element}`, element))
+  ));
+
+  // 3) 时辰（如 申时）统一着色
+  transformed = transformed.replace(/([子丑寅卯辰巳午未申酉戌亥])时/g, (_, branch) => {
+    const element = BRANCH_ELEMENT_MAP[branch];
+    if (!element) return `${branch}时`;
+    return mark(coloredText(`${branch}时`, element));
+  });
+
+  // 4) 支位术语（如 月支酉）
+  transformed = transformed.replace(/(年支|月支|日支|时支)([子丑寅卯辰巳午未申酉戌亥])/g, (_, prefix, branch) => {
+    const element = BRANCH_ELEMENT_MAP[branch];
+    if (!element) return `${prefix}${branch}`;
+    return `${prefix}${mark(coloredText(branch, element))}`;
+  });
+
+  // 5) 命理语境中的天干序列（如 宜取丙、癸）
+  transformed = transformed.replace(
+    /(宜取|调候宜取)(\s*)([甲乙丙丁戊己庚辛壬癸](?:[、，\/+＋\s]+[甲乙丙丁戊己庚辛壬癸])+)/g,
+    (_, prefix, space, sequence) => {
+      const html = [...sequence].map((char) => {
+        const element = STEM_ELEMENT_MAP[char];
+        return element ? coloredText(char, element) : escapeHtml(char);
+      }).join('');
+      return `${prefix}${space}${mark(`<span class="element-seq">${html}</span>`)}`;
+    }
+  );
+
+  // 6) 命理语境中的天干着色
+  transformed = transformed.replace(
+    /(日干|日主为|日主|年干|月干|时干|主气|宜取|调候宜取)(\s*)([甲乙丙丁戊己庚辛壬癸])/g,
+    (_, prefix, space, stem) => {
+      const element = STEM_ELEMENT_MAP[stem];
+      if (!element) return `${prefix}${space}${stem}`;
+      return `${prefix}${space}${mark(coloredText(stem, element))}`;
+    }
+  );
+
+  // 7) 五行组合段（如 金、水 或 木/火）
+  transformed = transformed.replace(/[金木水火土](?:[、，\/+＋\s]+[金木水火土])+/g, (segment) => {
+    const html = [...segment].map((char) => (
+      '金木水火土'.includes(char) ? elementBadge(char) : escapeHtml(char)
+    )).join('');
+    return mark(`<span class="element-seq">${html}</span>`);
+  });
+
+  // 8) 十神术语按日主五行统一着色（如 伤官/印星/财星/官星）
+  if (dayElement) {
+    transformed = transformed.replace(new RegExp(`(${tenGodPattern})`, 'g'), (term) => {
+      const element = elementForTenGod(term, dayElement);
+      return element ? mark(coloredText(term, element)) : term;
+    });
+  }
+
+  // 9) 语义上下文中的单个五行
+  transformed = transformed.replace(
+    /(局势偏向|偏向|需补|喜|忌|用神取|用神|调候宜取|调候取|已取|属|优先补益)(\s*)([金木水火土])(?=[，。、；：,\s]|$)/g,
+    (_, prefix, space, element) => {
+      const phrase = `${prefix}${space}${element}`;
+      return mark(coloredText(phrase, element));
+    }
+  );
+
+  let result = escapeHtml(transformed);
+  for (const { token, html } of placeholders) {
+    result = result.replaceAll(token, html);
+  }
+  return result;
 }
 
 function buildNameParts(name) {
@@ -1073,7 +1502,7 @@ function renderRecent(recent) {
       ${recent.map((item) => `
         <button type="button" data-action="load-recent" data-key="${escapeAttr(item.key)}">
           <span>${escapeHtml(item.profile.surname)} · ${escapeHtml(STYLE_LABELS[item.profile.style])}</span>
-          <small>${escapeHtml(item.profile.birthDate)}</small>
+          <small>${escapeHtml(formatLunarInputDisplay(item.profile.birthDate))}</small>
         </button>
       `).join('')}
     </div>
@@ -1124,6 +1553,8 @@ function bindEvents(root, app, setState, go) {
       const selectedNames = app.selectedNames.length ? app.selectedNames : app.selectedName ? [app.selectedName] : [];
       const manualCompareNames = compareForm.elements.manualCompareNames?.value || '';
       const comparePreference = compareForm.elements.comparePreference?.value || app.comparePreference;
+      const compareSecondaryPreference = compareForm.elements.compareSecondaryPreference?.value || app.compareSecondaryPreference;
+      const comparePreferenceMix = Number(compareForm.elements.comparePreferenceMix?.value || app.comparePreferenceMix || 70);
       const result = compareName({
         ...profile,
         compareTargetNames: [...selectedNames.map((name) => name.fullName), manualCompareNames]
@@ -1131,6 +1562,8 @@ function bindEvents(root, app, setState, go) {
       setState({
         profile,
         comparePreference,
+        compareSecondaryPreference,
+        comparePreferenceMix: normalizePreferenceMix(comparePreferenceMix),
         selectedName: selectedNames[0] || result.target,
         selectedNames,
         manualCompareNames,
@@ -1219,6 +1652,18 @@ function bindEvents(root, app, setState, go) {
       el.addEventListener('change', (event) => {
         setState({ comparePreference: event.target.value });
       });
+    }
+    if (action === 'set-compare-secondary-preference') {
+      el.addEventListener('change', (event) => {
+        setState({ compareSecondaryPreference: event.target.value });
+      });
+    }
+    if (action === 'set-compare-preference-mix') {
+      const apply = (event) => {
+        setState({ comparePreferenceMix: normalizePreferenceMix(event.target.value) });
+      };
+      el.addEventListener('input', apply);
+      el.addEventListener('change', apply);
     }
     if (action === 'toggle-favorite') {
       el.addEventListener('click', () => {
@@ -1398,6 +1843,12 @@ function bindEvents(root, app, setState, go) {
         const monthSelect = form.querySelector('select[name="birthMonth"]');
         const daySelect = form.querySelector('select[name="birthDay"]');
         if (!yearSelect || !monthSelect || !daySelect) return;
+        if (el.name === 'birthYear') {
+          const previousMonth = monthSelect.value;
+          const monthOptions = getLunarMonthOptions(yearSelect.value);
+          monthSelect.innerHTML = monthOptions.map((item) => option(item.value, item.label, previousMonth)).join('');
+          if (!monthSelect.value) monthSelect.value = monthOptions[0]?.value || '01';
+        }
         const previousDay = daySelect.value;
         daySelect.innerHTML = renderDayOptions(yearSelect.value, monthSelect.value, previousDay);
       });
@@ -1408,7 +1859,8 @@ function bindEvents(root, app, setState, go) {
 function readProfileForm(form, base = {}) {
   const data = new FormData(form);
   const year = data.get('birthYear') || '2024';
-  const month = String(data.get('birthMonth') || '5').padStart(2, '0');
+  const monthRaw = String(data.get('birthMonth') || '05').toUpperCase();
+  const month = monthRaw.startsWith('L') ? `L${monthRaw.slice(1).padStart(2, '0')}` : monthRaw.padStart(2, '0');
   const day = String(data.get('birthDay') || '20').padStart(2, '0');
   return normalizeProfile({
     ...base,
@@ -1416,6 +1868,7 @@ function readProfileForm(form, base = {}) {
     gender: data.get('gender'),
     birthDate: `${year}-${month}-${day}`,
     birthHour: data.get('birthHour'),
+    useTrueSolarTime: data.get('useTrueSolarTime') !== 'false',
     birthProvince: data.get('birthProvince') || base.birthProvince || '',
     birthCity: data.get('birthCity') || base.birthCity || '',
     style: data.get('style'),
@@ -1557,6 +2010,7 @@ function exportWorkshopNames(app, names) {
 }
 
 function buildWorkshopExportText(app, names) {
+  const baziLines = buildExportBaziMetaLines(app.profile, app.analysis);
   const filters = [
     `排序视角：${workshopSortLabel(app.workshopSort)}`,
     `候选档位：${workshopGradeLabel(app.workshopGrade)}`,
@@ -1571,6 +2025,8 @@ function buildWorkshopExportText(app, names) {
       `${index + 1}. ${name.fullName}  ${name.score}分  ${name.grade}`,
       `   五行：${name.elements.join(' / ')}   三才：${name.sancaiEval?.label || '未定'}   五格吉数：${name.wugeLucky?.lucky || 0}/${name.wugeLucky?.total || 5}`,
       `   维度：五行${name.breakdown.element} / 音律${name.breakdown.phonetic} / 数理${name.breakdown.strokes} / 寓意${name.breakdown.meaning} / 字形${name.breakdown.shape}`,
+      `   ${name.scoringModel?.note || ''}`,
+      `   ${name.assessment?.quantHint || ''}`,
       `   结论：${name.note}`,
       `   入选依据：${reasons}`
     ].join('\n');
@@ -1578,7 +2034,7 @@ function buildWorkshopExportText(app, names) {
   return [
     '明理起名工作台候选导出',
     `姓氏：${app.profile.surname}`,
-    `出生：${app.profile.birthDate} ${app.profile.birthHour}时`,
+    ...baziLines,
     `风格：${STYLE_LABELS[app.profile.style] || app.profile.style}`,
     `当前筛选：${filters.join(' ｜ ')}`,
     `结果数量：${names.length}`,
@@ -1602,23 +2058,34 @@ function exportCompareReport(app, result) {
 }
 
 function buildCompareReportText(app, result) {
+  const baziLines = buildExportBaziMetaLines(app.profile, result.analysis || app.analysis);
   const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
-  const summary = buildCompareSummary(result.original, targets, app.comparePreference);
-  const nameBlock = (title, name) => [
+  const summary = buildCompareSummary(
+    result.original,
+    targets,
+    app.comparePreference,
+    app.compareSecondaryPreference,
+    app.comparePreferenceMix
+  );
+  const nameBlock = (title, name, baseline = null) => [
     `${title}：${name.fullName}  ${name.score}分  ${name.grade}`,
     `五行：${name.elements.join(' / ')}   三才：${name.sancaiEval?.label || '未定'}   五格吉数：${name.wugeLucky?.lucky || 0}/${name.wugeLucky?.total || 5}`,
     `维度：五行${name.breakdown.element} / 音律${name.breakdown.phonetic} / 数理${name.breakdown.strokes} / 寓意${name.breakdown.meaning} / 字形${name.breakdown.shape}`,
+    baseline ? `维度差值（相对原名）：总分${signed(name.score - baseline.score)} / 五行${signed(name.breakdown.element - baseline.breakdown.element)} / 音律${signed(name.breakdown.phonetic - baseline.breakdown.phonetic)} / 数理${signed(name.breakdown.strokes - baseline.breakdown.strokes)} / 寓意${signed(name.breakdown.meaning - baseline.breakdown.meaning)} / 字形${signed(name.breakdown.shape - baseline.breakdown.shape)}` : '',
+    `${name.scoringModel?.note || ''}`,
+    `${name.assessment?.quantHint || ''}`,
     `结论：${name.note}`,
     `适用建议：${name.assessment?.advice || '未提供'}`
   ].join('\n');
   const summaryLines = summary ? summary.highlights.map((item) => `${item.label}：${item.name.fullName}｜${item.reason}`) : [];
-  const scenarioLines = summary ? summary.scenarios.map((item) => `${item.label}：${item.name.fullName}｜${item.reason}`) : [];
+  const scenarioLines = summary?.showScenarios ? summary.scenarios.map((item) => `${item.label}：${item.name.fullName}｜${item.reason}`) : [];
   return [
     '明理起名工作台对比报告',
     `姓氏：${app.profile.surname}`,
-    `出生：${app.profile.birthDate} ${app.profile.birthHour}时`,
+    ...baziLines,
     `风格：${STYLE_LABELS[app.profile.style] || app.profile.style}`,
-    `决策偏好：${comparePreferenceLabel(app.comparePreference)}`,
+    `决策偏好：${comparePreferenceComboLabel(app.comparePreference, app.compareSecondaryPreference, app.comparePreferenceMix)}`,
+    summary?.weightHint ? `权重口径：${summary.weightHint}` : '',
     '',
     `总评：${result.verdict}`,
     summary ? `决策总结：${summary.conclusion}` : '',
@@ -1626,8 +2093,12 @@ function buildCompareReportText(app, result) {
     ...scenarioLines,
     '',
     result.original ? nameBlock('用户原名', result.original) : '',
-    ...targets.map((name, index) => nameBlock(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, name))
+    ...targets.map((name, index) => nameBlock(index === 0 ? '当前推荐名' : `推荐名 ${index + 1}`, name, result.original))
   ].filter(Boolean).join('\n\n');
+}
+
+function signed(value) {
+  return value > 0 ? `+${value}` : `${value}`;
 }
 
 function exportFinalAdvice(app, result) {
@@ -1645,21 +2116,29 @@ function exportFinalAdvice(app, result) {
 }
 
 function buildFinalAdviceText(app, result) {
+  const baziLines = buildExportBaziMetaLines(app.profile, result.analysis || app.analysis);
   const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
-  const summary = buildCompareSummary(result.original, targets, app.comparePreference);
+  const summary = buildCompareSummary(
+    result.original,
+    targets,
+    app.comparePreference,
+    app.compareSecondaryPreference,
+    app.comparePreferenceMix
+  );
   if (!summary) return '当前没有可导出的最终建议。';
   return [
     '明理起名工作台最终建议单',
     `姓氏：${app.profile.surname}`,
-    `出生：${app.profile.birthDate} ${app.profile.birthHour}时`,
+    ...baziLines,
     `风格：${STYLE_LABELS[app.profile.style] || app.profile.style}`,
-    `决策偏好：${comparePreferenceLabel(app.comparePreference)}`,
+    `决策偏好：${comparePreferenceComboLabel(app.comparePreference, app.compareSecondaryPreference, app.comparePreferenceMix)}`,
+    `权重口径：${summary.weightHint}`,
     '',
     `总建议：${summary.conclusion}`,
     '',
     ...summary.highlights.map((item) => `${item.label}\n${item.name.fullName}\n${item.reason}`),
     '',
-    ...summary.scenarios.map((item) => `${item.label}\n${item.name.fullName}\n${item.reason}`),
+    ...(summary.showScenarios ? summary.scenarios.map((item) => `${item.label}\n${item.name.fullName}\n${item.reason}`) : []),
     '',
     '首选',
     ...summary.finalAdvice.primary.map((item) => `${item.name.fullName}\n${item.reason}`),
@@ -1674,6 +2153,25 @@ function buildFinalAdviceText(app, result) {
       ? summary.finalAdvice.watch.map((item) => `${item.name.fullName}\n${item.reason}`)
       : ['当前暂无建议。'])
   ].filter(Boolean).join('\n\n');
+}
+
+function buildExportBaziMetaLines(profile, analysis) {
+  const lines = [
+    `出生（农历输入）：${formatLunarInputDisplay(profile.birthDate)} ${profile.birthHour}时`
+  ];
+  if (!analysis?.bazi) {
+    lines.push(`时制：${timeModeLabel(profile.useTrueSolarTime)}`);
+    return lines;
+  }
+  if (analysis.bazi.lunarDateLabel) lines.push(`排盘农历：${analysis.bazi.lunarDateLabel}`);
+  if (analysis.bazi.solarDateLabel) lines.push(`换算公历：${analysis.bazi.solarDateLabel}`);
+  const inputHour = analysis.bazi.inputHourBranch ? `${analysis.bazi.inputHourBranch}时` : '';
+  const calculatedHour = analysis.bazi.hourBranch ? `${analysis.bazi.hourBranch}时` : '';
+  if (inputHour || calculatedHour) {
+    lines.push(`时辰：输入${inputHour || '未定'} / 排盘${calculatedHour || '未定'}`);
+  }
+  lines.push(`时制：${analysis.bazi.timeModeLabel || timeModeLabel(profile.useTrueSolarTime)}`);
+  return lines;
 }
 
 function workshopSortLabel(value) {
@@ -1727,12 +2225,24 @@ function workshopLengthLabel(value) {
 
 function comparePreferenceLabel(value) {
   return {
+    none: '不叠加',
     balanced: '综合平衡',
     steady: '偏稳妥',
     element: '偏补命局',
     daily: '偏日常顺口',
     business: '偏商务正式'
   }[value] || '综合平衡';
+}
+
+function comparePreferenceComboLabel(primary, secondary, mix = 70) {
+  const normalizedMix = normalizePreferenceMix(mix);
+  if (!secondary || secondary === 'none' || secondary === primary) return comparePreferenceLabel(primary);
+  return `${comparePreferenceLabel(primary)} + ${comparePreferenceLabel(secondary)}（${normalizedMix}/${100 - normalizedMix}）`;
+}
+
+function renderMixLabel(mix) {
+  const normalized = normalizePreferenceMix(mix);
+  return `主/次 ${normalized}/${100 - normalized}`;
 }
 
 function stripHtml(html) {
@@ -1790,33 +2300,90 @@ function hourOptions(selected) {
   return hours.map(([value, label]) => option(String(value), label, String(selected))).join('');
 }
 
+function timeModeOptions(useTrueSolarTime) {
+  const selected = useTrueSolarTime === false ? 'false' : 'true';
+  return [
+    option('true', '真太阳时（按经度校正）', selected),
+    option('false', '标准时（按输入时段）', selected)
+  ].join('');
+}
+
+function timeModeLabel(useTrueSolarTime) {
+  return useTrueSolarTime === false ? '标准时' : '真太阳时';
+}
+
 function renderBirthDateSelects(dateStr) {
-  const [y, m, d] = String(dateStr || '').split('-').map(Number);
-  const year = y || 2024;
-  const month = String(m || 5).padStart(2, '0');
-  const day = String(d || 20).padStart(2, '0');
+  const { year, month, day } = parseLunarInputDate(dateStr);
+  const monthOptions = getLunarMonthOptions(year);
+  const monthValue = formatLunarMonthValue(month);
   const years = [];
   for (let i = 2100; i >= 1900; i--) years.push(i);
-  const months = [];
-  for (let i = 1; i <= 12; i++) months.push(String(i).padStart(2, '0'));
 
   return `
     <select name="birthYear" aria-label="年" data-action="sync-birth-date">${years.map((v) => option(String(v), `${v}年`, String(year))).join('')}</select>
-    <select name="birthMonth" aria-label="月" data-action="sync-birth-date">${months.map((v) => option(v, `${parseInt(v, 10)}月`, month)).join('')}</select>
-    <select name="birthDay" aria-label="日">${renderDayOptions(year, month, day)}</select>
+    <select name="birthMonth" aria-label="月" data-action="sync-birth-date">${monthOptions.map((item) => option(item.value, item.label, monthValue)).join('')}</select>
+    <select name="birthDay" aria-label="日">${renderDayOptions(year, monthValue, day)}</select>
   `;
 }
 
 function renderDayOptions(year, month, selectedDay) {
-  const maxDay = daysInMonth(year, month);
+  const maxDay = daysInLunarMonth(year, month);
   const day = Math.min(Number(selectedDay) || 1, maxDay);
   const days = [];
   for (let i = 1; i <= maxDay; i++) days.push(String(i).padStart(2, '0'));
   return days.map((value) => option(value, `${parseInt(value, 10)}日`, String(day).padStart(2, '0'))).join('');
 }
 
-function daysInMonth(year, month) {
-  return new Date(Number(year), Number(month), 0).getDate();
+function daysInLunarMonth(year, monthValue) {
+  const month = parseLunarMonthValue(monthValue);
+  const lunarYear = LunarYear.fromYear(Number(year));
+  const monthInfo = lunarYear.getMonth(month);
+  return monthInfo ? monthInfo.getDayCount() : 30;
+}
+
+function getLunarMonthOptions(year) {
+  const lunarYear = LunarYear.fromYear(Number(year));
+  const leapMonth = lunarYear.getLeapMonth();
+  const options = [];
+  for (let month = 1; month <= 12; month++) {
+    options.push({ value: formatLunarMonthValue(month), label: `${month}月` });
+    if (leapMonth === month) {
+      options.push({ value: formatLunarMonthValue(-month), label: `闰${month}月` });
+    }
+  }
+  return options;
+}
+
+function formatLunarMonthValue(month) {
+  const value = Number(month);
+  if (value < 0) return `L${String(Math.abs(value)).padStart(2, '0')}`;
+  return String(value || 1).padStart(2, '0');
+}
+
+function parseLunarMonthValue(monthValue) {
+  const value = String(monthValue || '01').toUpperCase();
+  if (value.startsWith('L')) return -Number(value.slice(1));
+  return Number(value);
+}
+
+function parseLunarInputDate(dateStr) {
+  const text = String(dateStr || '').trim().toUpperCase();
+  const match = text.match(/^(\d{4})-(L?\d{2})-(\d{2})$/);
+  if (!match) {
+    return { year: 2024, month: 5, day: 20 };
+  }
+  const year = Number(match[1]);
+  const monthToken = match[2];
+  const day = Number(match[3]);
+  const month = monthToken.startsWith('L') ? -Number(monthToken.slice(1)) : Number(monthToken);
+  return { year, month, day };
+}
+
+function formatLunarInputDisplay(dateStr) {
+  const { year, month, day } = parseLunarInputDate(dateStr);
+  if (!year || !month || !day) return String(dateStr || '');
+  const prefix = month < 0 ? `闰${Math.abs(month)}` : String(month);
+  return `${year}年${prefix}月${day}日`;
 }
 
 function renderPlaceSelects(profile) {
@@ -1843,6 +2410,13 @@ function metric(label, value) {
       <b>${value}</b>
     </div>
   `;
+}
+
+function renderConfidenceTag(name) {
+  const value = Number(name?.confidence);
+  if (!Number.isFinite(value)) return '';
+  if (value >= 100) return `<span class="confidence-tag">字库置信高</span>`;
+  return `<span class="confidence-tag">字库置信${value}%</span>`;
 }
 
 function escapeHtml(value) {
