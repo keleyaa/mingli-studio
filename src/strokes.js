@@ -10,7 +10,7 @@ const BUCKET_STROKES = [8, 10, 9, 12, 11, 11, 11, 12, 13, 12, 12, 13, 12, 15, 13
 
 export function estimateStrokesRaw(char) {
   const cp = char.codePointAt(0);
-  if (cp < 0x4E00 || cp > 0x9FFF) return 8;
+  if (cp == null || cp < 0x4E00 || cp > 0x9FFF) return 8;
   const bucket = Math.min(31, Math.floor((cp - 0x4E00) / ((0x9FFF - 0x4E00) / 32)));
   return BUCKET_STROKES[bucket];
 }
