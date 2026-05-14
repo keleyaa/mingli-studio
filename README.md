@@ -7,7 +7,7 @@
 ```bash
 npm install
 npm run dev          # 开发服务器 (localhost:5173)
-npm test             # 单元测试 (vitest, 41项)
+npm test             # 单元测试 (vitest, 69项)
 npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
 npm run build-data   # 从康熙CSV重建字库和笔画数据
@@ -67,6 +67,7 @@ npm run build:full   # 重建数据 + 生产构建
 src/
   app.js         # 页面渲染和交互 (2,700行)
   engine.js      # 公共API桶文件
+  compare-engine.js # 对比偏好加权引擎
   constants.js   # 共享常量和查找表
   profile.js     # 用户输入规范化
   bazi.js        # 八字排盘、格局、用神 (600行)
@@ -92,18 +93,22 @@ scripts/
   enrich-v2.cjs         # 字库语义增强工具
   curated-meanings.json # 手工精选字义字典
 tests/
-  engine.test.js   # 引擎核心测试 (19项)
-  scoring.test.js  # 评分测试 (8项)
-  shensha.test.js  # 神煞/用神/格局测试 (8项)
-  strategy.test.js # 策略测试 (3项)
-  storage.test.js  # 持久化测试 (3项)
-  e2e/app.spec.js  # E2E测试
+  engine.test.js     # 引擎核心测试 (19项)
+  wuge.test.js       # 五格三才测试 (9项)
+  scoring.test.js    # 评分测试 (8项)
+  shensha.test.js    # 神煞/用神/格局测试 (8项)
+  glyph.test.js      # 字形分析测试 (7项)
+  zodiac.test.js     # 生肖喜忌测试 (7项)
+  hexagram.test.js   # 六十四卦测试 (5项)
+  strategy.test.js   # 策略测试 (3项)
+  storage.test.js    # 持久化测试 (3项)
+  e2e/app.spec.js    # E2E测试 (3项)
 ```
 
 ## 技术栈
 
 - Vite 8 + Rolldown
-- Vitest 4（41项单元测试）
+- Vitest 4（69项单元测试）
 - Playwright 1.60（E2E测试）
 - lunar-javascript 1.7.7（农历计算）
 - cnchar 系列（构建时数据生成）
