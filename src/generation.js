@@ -83,7 +83,7 @@ export function generateNames(rawInput = {}) {
   // to the requested output so common 20-name runs do not score tens of
   // thousands of low-value combinations.
   const candidateLimit = clampInt(input.count * 8, 160, 120, 240);
-  const chars = selectTopCandidates(allChars, analysis.needs, candidateLimit);
+  const chars = selectTopCandidates(allChars, analysis.needs, candidateLimit, input.style);
 
   const pairs = [];
 
@@ -222,13 +222,11 @@ function getCandidateChars(input) {
   return CHARACTERS.filter((item) => {
     const genderOk = input.gender === 'neutral' || item.gender === 'neutral' || item.gender === input.gender;
     const styleOk = input.style === 'balanced' || item.tags.includes(input.style) || item.tags.includes('balanced');
-    // Only chars with curated style tags (not auto-generated 'kangxi')
-    const hasStyleTag = item.tags.some(t => t !== 'kangxi');
-    return genderOk && styleOk && hasStyleTag;
+    return genderOk && styleOk;
   });
 }
 
-function selectTopCandidates(chars, needs, limit) {
+function selectTopCandidates(chars, needs, limit, style) {
   if (chars.length <= limit) return chars;
   const scored = chars.map(c => {
     let score = 0;
@@ -237,6 +235,11 @@ function selectTopCandidates(chars, needs, limit) {
     else if (idx === 1) score = 3;
     else if (idx === 2) score = 1;
     if (c.strokes >= 5 && c.strokes <= 22) score += 1;
+    // Quality tier: style-match (+8) > balanced (+4) > curated (+2) > kangxi-only (+0)
+    const hasStyleTag = c.tags.some(t => t !== 'kangxi');
+    if (c.tags.includes(style)) score += 8;
+    else if (c.tags.includes('balanced')) score += 4;
+    else if (hasStyleTag) score += 2;
     return { char: c, score };
   });
   scored.sort((a, b) => b.score - a.score);
