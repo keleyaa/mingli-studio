@@ -83,7 +83,7 @@ export function generateNames(rawInput = {}) {
   // to the requested output so common 20-name runs do not score tens of
   // thousands of low-value combinations.
   const candidateLimit = clampInt(input.count * 8, 160, 120, 240);
-  const chars = selectTopCandidates(allChars, analysis.needs, candidateLimit, input.style);
+  const chars = selectTopCandidates(allChars, analysis.needs, candidateLimit, input.style, analysis.yongJi);
 
   const pairs = [];
 
@@ -228,7 +228,7 @@ function getCandidateChars(input) {
   });
 }
 
-function selectTopCandidates(chars, needs, limit, style) {
+function selectTopCandidates(chars, needs, limit, style, yongJi) {
   if (chars.length <= limit) return chars;
   const scored = chars.map(c => {
     let score = 0;
@@ -237,7 +237,11 @@ function selectTopCandidates(chars, needs, limit, style) {
     else if (idx === 1) score = 3;
     else if (idx === 2) score = 1;
     if (c.strokes >= 5 && c.strokes <= 22) score += 1;
-    // Quality tier: style-match (+8) > balanced (+4) > curated (+2) > kangxi-only (+0)
+    // YongShen priority: yongShen match (+10) > xiShen (+6) > neutral (+0) > jiShen (-8)
+    if (yongJi?.yongShen?.includes(c.element)) score += 10;
+    else if (yongJi?.xiShen?.includes(c.element)) score += 6;
+    else if (yongJi?.jiShen?.includes(c.element)) score -= 8;
+    // Quality tier: style-match (+8) > balanced (+4) > curated (+2)
     const hasStyleTag = c.tags.some(t => t !== 'kangxi');
     if (c.tags.includes(style)) score += 8;
     else if (c.tags.includes('balanced')) score += 4;

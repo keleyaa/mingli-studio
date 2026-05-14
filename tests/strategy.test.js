@@ -24,7 +24,7 @@ describe('naming strategy', () => {
   it('名字评分包含用神和大运加权', () => {
     const result = generateNames({ surname: '李', birthDate: '2024-05-20', birthHour: 9 });
     const name = result.names[0];
-    expect(typeof name.yongJiBonus).toBe('number');
+    expect(typeof name.breakdown.yongJi).toBe('number');
     expect(typeof name.daYunBonus).toBe('number');
     expect(name.yongJiHit).toBeTruthy();
   });

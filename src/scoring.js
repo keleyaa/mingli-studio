@@ -17,45 +17,58 @@ export function scoreName(surname, givenChars, analysis) {
   const hexagram = getHexagram(wuge.zongge);
   const sancai = calcSancai(wuge);
   const sancaiEval = evaluateSancai(sancai);
+
+  // 10-dimension unified breakdown (Bazi-core 80% + quality 20%)
   const breakdown = {
-    element: scoreElement(elements, analysis.needs),
+    yongJi:   scoreYongJiCore(elements, analysis.yongJi),
+    element:  scoreElement(elements, analysis.needs),
+    pattern:  scorePatternAlignment(elements, analysis.bazi),
+    bridge:   scoreBridgeContribution(elements, analysis.energy, analysis.yongJi),
+    climate:  scoreClimateAlignment(elements, analysis.yongJi?.climate, analysis.bazi?.pillars),
+    wuge:     scoreWuge(wuge, sancaiEval),
     phonetic: scorePhonetic(surname.text, givenChars),
-    strokes: scoreWuge(wuge, sancaiEval),
-    meaning: scoreMeaning(givenChars, analysis.input.style),
-    shape: scoreShape(strokes.given, givenChars)
+    sancai:   sancaiEval.score,
+    meaning:  scoreMeaning(givenChars, analysis.input.style),
+    shape:    scoreShape(strokes.given, givenChars)
   };
-  const yongJiBonus = scoreYongJi(elements, analysis.yongJi);
-  const tenGodBonus = scoreTenGodCompatibility(elements, analysis.bazi?.dayStem, analysis.bazi?.dayElement, analysis.bazi?.pattern);
-  const daYunBonus = scoreDaYunBonus(elements, analysis.bazi?.fortunes);
-  const hexagramBonus = getHexagramFortune(hexagram);
-  // Core weighted: 6 main dimensions × their weights
-  const coreWeighted =
-    breakdown.element * NAME_SCORE_WEIGHTS.element +
+
+  // Unified weighted sum (no core/bonus split)
+  const weighted =
+    breakdown.yongJi   * NAME_SCORE_WEIGHTS.yongJi +
+    breakdown.element  * NAME_SCORE_WEIGHTS.element +
+    breakdown.pattern  * NAME_SCORE_WEIGHTS.pattern +
+    breakdown.bridge   * NAME_SCORE_WEIGHTS.bridge +
+    breakdown.climate  * NAME_SCORE_WEIGHTS.climate +
+    breakdown.wuge     * NAME_SCORE_WEIGHTS.wuge +
     breakdown.phonetic * NAME_SCORE_WEIGHTS.phonetic +
-    breakdown.strokes * NAME_SCORE_WEIGHTS.strokes +
-    breakdown.meaning * NAME_SCORE_WEIGHTS.meaning +
-    breakdown.shape * NAME_SCORE_WEIGHTS.shape +
-    sancaiEval.score * NAME_SCORE_WEIGHTS.sancai;
-  // Base score from core dimensions only (0-99 range)
-  const baseScore = clampInt(50 + (coreWeighted - 70) * 1.6, 0, 30, 88);
-  // Bonuses added AFTER the multiplier (avoid score inflation)
-  const bonusTotal = yongJiBonus + tenGodBonus + daYunBonus + hexagramBonus;
+    breakdown.sancai   * NAME_SCORE_WEIGHTS.sancai +
+    breakdown.meaning  * NAME_SCORE_WEIGHTS.meaning +
+    breakdown.shape    * NAME_SCORE_WEIGHTS.shape;
+
+  const baseScore = clampInt(30 + weighted * 0.7, 0, 30, 88);
+
+  // Small bonuses: shensha + hexagram + daYun + zodiac (cap ±3 each)
+  const shenShaBonus = scoreShenShaBonus(elements, analysis.bazi?.extendedShenSha);
+  const hexagramBonus = getHexagramFortune(hexagram);
+  const daYunBonus = scoreDaYunBonus(elements, analysis.bazi?.fortunes);
+  const zodiacBonus = scoreZodiacBonus(elements, analysis.bazi?.zodiac);
+  const bonusTotal = shenShaBonus + hexagramBonus + daYunBonus + zodiacBonus;
+
   const confidence = calcNameConfidence(givenChars);
   const confidencePenalty = Math.round((100 - confidence) / 6);
-  // Diminishing returns: bonuses contribute less as baseScore rises
-  const bonusFactor = Math.max(0.4, 1 - baseScore / 150);
-  const score = clampInt(baseScore + Math.round(bonusTotal * bonusFactor) - confidencePenalty, 0, 30, 99);
-  const weighted = coreWeighted + bonusTotal;
+
+  const score = clampInt(baseScore + bonusTotal - confidencePenalty, 0, 30, 99);
+
   const scoringModel = {
     weights: NAME_SCORE_WEIGHTS,
-    weightedRaw: Math.round(coreWeighted),
+    weightedRaw: Math.round(weighted),
     bonusTotal,
-    yongJiBonus,
-    tenGodBonus,
-    daYunBonus,
+    shenShaBonus,
     hexagramBonus,
+    daYunBonus,
+    zodiacBonus,
     confidencePenalty,
-    note: `评分口径：五行${(NAME_SCORE_WEIGHTS.element*100)|0}% + 音律${(NAME_SCORE_WEIGHTS.phonetic*100)|0}% + 数理${(NAME_SCORE_WEIGHTS.strokes*100)|0}% + 寓意${(NAME_SCORE_WEIGHTS.meaning*100)|0}% + 字形${(NAME_SCORE_WEIGHTS.shape*100)|0}% + 三才${(NAME_SCORE_WEIGHTS.sancai*100)|0}% = 基础${baseScore} + 加成${bonusTotal >= 0 ? '+' : ''}${bonusTotal}；置信扣分${confidencePenalty}。`
+    note: `评分口径：用神${(NAME_SCORE_WEIGHTS.yongJi*100)|0}% + 五行${(NAME_SCORE_WEIGHTS.element*100)|0}% + 格局${(NAME_SCORE_WEIGHTS.pattern*100)|0}% + 通关${(NAME_SCORE_WEIGHTS.bridge*100)|0}% + 调候${(NAME_SCORE_WEIGHTS.climate*100)|0}% + 五格${(NAME_SCORE_WEIGHTS.wuge*100)|0}% + 音律${(NAME_SCORE_WEIGHTS.phonetic*100)|0}% + 三才${(NAME_SCORE_WEIGHTS.sancai*100)|0}% + 寓意${(NAME_SCORE_WEIGHTS.meaning*100)|0}% + 字形${(NAME_SCORE_WEIGHTS.shape*100)|0}% = 基础${baseScore}；置信扣分${confidencePenalty}。`
   };
 
   return {
@@ -74,9 +87,10 @@ export function scoreName(surname, givenChars, analysis) {
     sancaiEval,
     wugeLucky: countLuckyWuge(wuge),
     breakdown,
-    yongJiBonus,
-    tenGodBonus,
+    shenShaBonus,
+    hexagramBonus,
     daYunBonus,
+    zodiacBonus,
     hexagram,
     yongJiHit: buildYongJiHit(elements, analysis.yongJi),
     scoringModel,
@@ -128,16 +142,103 @@ function scoreElement(elements, needs) {
   return clampInt(score, 0, 18, 100);
 }
 
-// 用神 bonus as standalone contribution to weighted score
-function scoreYongJi(elements, yongJi) {
-  if (!yongJi) return 0;
-  let score = 0;
+// ── Bazi-core scoring (用神/格局/通关/调候) ──
+
+// 用神契合度: yongShen/xiShen/jiShen alignment → 0-100
+function scoreYongJiCore(elements, yongJi) {
+  if (!yongJi) return 40;
+  let score = 34;
   for (const element of elements) {
-    if (yongJi.yongShen?.includes(element)) score += 6;
-    if (yongJi.xiShen?.includes(element)) score += 4;
-    if (yongJi.jiShen?.includes(element)) score -= 14;
+    if (yongJi.yongShen?.includes(element)) score += 28;
+    else if (yongJi.xiShen?.includes(element)) score += 16;
+    else if (yongJi.jiShen?.includes(element)) score -= 24;
   }
-  return clampInt(score, 0, -12, 12);
+  // Bonus for hitting all yongShen elements
+  const hits = elements.filter(e => yongJi.yongShen?.includes(e)).length;
+  if (hits >= 2) score += 12;
+  // Penalty for hitting any jiShen
+  const jiHits = elements.filter(e => yongJi.jiShen?.includes(e)).length;
+  if (jiHits >= 2) score -= 16;
+  return clampInt(score, 0, 10, 100);
+}
+
+// 格局顺应: pattern-tenGod alignment → 0-100
+function scorePatternAlignment(elements, bazi) {
+  if (!bazi?.dayStem || !bazi?.dayElement || !bazi?.pattern) return 50;
+  let score = 40;
+  for (const e of elements) {
+    const tg = getTenGod(bazi.dayElement, e, bazi.dayStem);
+    const favorable = getFavorableTenGods(bazi.pattern.pattern);
+    if (favorable.includes(tg)) score += 28;
+    else if (tg === '比劫' && favorable.includes('比劫')) score += 20;
+    else if (tg) score += 4;
+  }
+  return clampInt(score, 0, 20, 100);
+}
+
+// 通关调和: bridge element contribution → 0-100
+function scoreBridgeContribution(elements, energy, yongJi) {
+  if (!energy) return 50;
+  const sorted = Object.entries(energy).sort(([,a], [,b]) => b - a);
+  const strongest = sorted[0][0];
+  const weakest = sorted[sorted.length - 1][0];
+  // Check if strongest restrains weakest
+  if (ELEMENT_RESTRAINT[strongest] !== weakest) return 50; // no clash, neutral
+  const bridge = ELEMENT_CYCLE[strongest]; // strongest → bridge
+  let score = 30;
+  for (const e of elements) {
+    if (e === bridge) score += 35; // direct bridge match
+    else if (e === ELEMENT_CYCLE[bridge]) score += 15; // bridge generates
+    else if (e === weakest) score -= 12; // adding to the weak side
+  }
+  return clampInt(score, 0, 15, 100);
+}
+
+// 调候修正: climate alignment → 0-100
+function scoreClimateAlignment(elements, climate, pillars) {
+  if (!climate?.elements?.length) return 50;
+  // Urgency: winter (亥子丑) and summer (巳午未) months need more climate adjustment
+  const monthBranch = pillars?.month?.branch || '';
+  const urgentMonths = new Set(['巳','午','未','亥','子','丑']);
+  const urgencyBonus = urgentMonths.has(monthBranch) ? 15 : 0;
+  let score = 40 + urgencyBonus;
+  for (const e of elements) {
+    if (climate.elements.includes(e)) score += 30;
+    else if (ELEMENT_CYCLE[e] && climate.elements.includes(ELEMENT_CYCLE[e])) score += 10;
+  }
+  return clampInt(score, 0, 20, 100);
+}
+
+// ── Small bonuses (±3 max each) ──
+
+function scoreShenShaBonus(elements, extendedShenSha) {
+  if (!extendedShenSha?.length) return 0;
+  let score = 0;
+  const auspiciousTypes = new Set(['大吉','吉']);
+  for (const ss of extendedShenSha) {
+    const elem = ss.branch ? (['申','酉'].includes(ss.branch) ? '金' : ['亥','子'].includes(ss.branch) ? '水' : ['寅','卯'].includes(ss.branch) ? '木' : ['巳','午'].includes(ss.branch) ? '火' : '土') : null;
+    if (!elem) continue;
+    const hasElem = elements.includes(elem);
+    const generates = elements.some(e => ELEMENT_CYCLE[e] === elem);
+    if (auspiciousTypes.has(ss.type)) {
+      if (hasElem) score += 1;   // same element as auspicious shensha
+      if (generates) score += 1; // generates the shensha element
+    } else if (ss.type === '凶') {
+      if (elements.some(e => ELEMENT_RESTRAINT[e] === elem)) score += 1; // restrains the inauspicious
+    }
+  }
+  return clampInt(score, -3, -3, 3);
+}
+
+function scoreZodiacBonus(elements, zodiac) {
+  if (!zodiac) return 0;
+  const prefs = getZodiacPrefs(zodiac);
+  if (!prefs) return 0;
+  let score = 0;
+  for (const e of elements) {
+    if (prefs.likes && [...prefs.likes].some(l => e === l)) score += 1;
+  }
+  return clampInt(score, -2, -2, 2);
 }
 
 // 大运 bonus: check name-element compatibility with current/future 大运
@@ -167,19 +268,6 @@ function scoreDaYunBonus(elements, fortunes) {
     }
   }
   return clampInt(score, -6, -6, 8);
-}
-
-// 十神契合度: name element → 十神 relation to 日主, scored per pattern
-function scoreTenGodCompatibility(elements, dayStem, dayElement, pattern) {
-  if (!dayStem || !dayElement || !pattern) return 0;
-  let score = 0;
-  for (const e of elements) {
-    const tg = getTenGod(dayElement, e, dayStem);
-    // Favorable 十神 per pattern
-    const favorable = getFavorableTenGods(pattern.pattern);
-    if (favorable.includes(tg)) score += 8;
-  }
-  return clampInt(score, 0, 0, 8); // score only increases from 0
 }
 
 function getTenGod(dayElement, targetElement, dayStem) {
@@ -415,7 +503,7 @@ function buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score) {
 
   const strengths = [
     buildElementAssessment(matchedNeeds, needs, nameElements),
-    buildScoreAssessment('数理', breakdown.strokes, `${lucky.lucky}/${lucky.total} 个五格落在吉数区间`),
+    buildScoreAssessment('数理', breakdown.wuge, `${lucky.lucky}/${lucky.total} 个五格落在吉数区间`),
     buildScoreAssessment('音律', breakdown.phonetic, buildToneText(givenChars)),
     buildScoreAssessment('字形', breakdown.shape, buildShapeText(givenChars))
   ];
@@ -447,7 +535,7 @@ function buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score) {
 function buildAssessmentQuantModel(matchedNeeds, needs, breakdown, score) {
   const needCount = Math.max(1, needs.length);
   const elementHit = Math.round((matchedNeeds.length / needCount) * 100);
-  const math = Math.round((breakdown.strokes + breakdown.shape) / 2);
+  const math = Math.round((breakdown.wuge + breakdown.shape) / 2);
   return {
     elementHit,
     math,
@@ -588,7 +676,7 @@ function buildAdvice(score, matchedNeeds, needs, breakdown, sancai, daYun) {
   const daYunNote = daYun?.caution ? ` ${daYun.caution}` : daYun?.strength ? ` 当前大运与名字五行有呼应之势。` : '';
   if (score >= 90 && matchedNeeds.length >= 1) return `可作为优先方案，后续重点复核读音、家族偏好与证件用字便利性。${daYunNote}`;
   if (breakdown.element < 78) return `若继续优化，建议优先补${needs.join('、')}，再兼顾三才${sancai.text}的协调度。${daYunNote}`;
-  if (breakdown.strokes < 78) return `若继续优化，建议保留寓意和音律，替换笔画数理更稳的同意象字。${daYunNote}`;
+  if (breakdown.wuge < 78) return `若继续优化，建议保留寓意和音律，替换笔画数理更稳的同意象字。${daYunNote}`;
   return `整体可进入备选池，最终宜结合读写便利、长辈偏好和实际使用场景取舍。${daYunNote}`;
 }
 
