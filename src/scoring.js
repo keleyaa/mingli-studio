@@ -114,7 +114,7 @@ function scoreElement(elements, needs, yongJi) {
       score += 4;
     } else if (element === ELEMENT_RESTRAINT[primary]) {
       score -= 10;
-    } else if (needs.slice(3).includes(element)) {
+    } else if (needs.slice(3).includes(element)) { // 第4-5位为命局最不缺的元素
       score -= 6;
     } else {
       score -= 2;

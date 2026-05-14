@@ -213,15 +213,13 @@ npm run test:e2e
 ### 第二轮深度审查 (2026-05-15)
 | # | 严重度 | 位置 | 描述 | 状态 |
 |---|--------|------|------|------|
-| 4 | 低 | `app.js:1624` | `BRANCH_ELEMENT_MAP` 与 `constants.js:BRANCH_ELEMENTS` 重复定义，违反 DRY | ⚠ 建议修复 |
-| 5 | 低 | `app.js:1633` | `ELEMENT_CYCLE_MAP` / `ELEMENT_RESTRAINT_MAP` 与 `constants.js` 中 `ELEMENT_CYCLE` / `ELEMENT_RESTRAINT` 重复 | ⚠ 建议修复 |
-| 6 | 低 | `scoring.js:getFinal` | 不处理 `v→ü` 映射 (部分输入法用 v 替代 ü)，如 "nv" → 韵母提取为 "v" 而非 "ü" | ⚠ 低优先 |
-| 7 | 建议 | `generation.js:78` | `estimateElement(strokes)` 使用 `positiveMod(strokes, 5)` 推算五行，对未收录字准确度有限 | ℹ 设计如此 |
-| 8 | 建议 | `app.js` | 2700行单文件，按路由/功能拆分为 home/workshop/compare/favorites 模块 | ⚠ 后续重构 |
-| 9 | 建议 | 全局 | 缺少 `.github/workflows/ci.yml` 自动化 CI，无法在 PR 阶段自动运行门禁②③ | ⚠ 建议新增 |
-| 10 | 信息 | E2E | `app.spec.js` 偶发下载超时 (30s)，疑似 `page.waitForEvent('download')` 在 CI 环境下不稳定 | ⚠ 需观察 |
-| 11 | 信息 | `scoring.js:34` | `baseScore` 公式 `50 + (coreWeighted - 70) * 1.6` 中 `coreWeighted` 范围约 18-100，`baseScore` clamp 到 30-88，评分尺度可进一步校准 | ℹ 设计审查 |
-| 12 | 信息 | `bazi.js:detectSpecialPattern` | `STEM_COMBINE` / `STEM_COMBINE_ELEM` 局部重复定义，与 `shensha.js` 中同名变量冲突风险 (模块作用域隔离，实际安全) | ℹ 无运行时风险 |
+| 4 | 低 | `app.js` | ~~`BRANCH_ELEMENT_MAP`/`ELEMENT_CYCLE_MAP` 重复定义~~ — 已在后续编辑中修复，现已统一从 constants.js 导入 | ✅ 已修复 |
+| 5 | 低 | `scoring.js:getFinal` | 不处理 `v→ü` 映射 (部分输入法用 v 替代 ü)，如 "nv" → 韵母提取为 "v" 而非 "ü" | ⚠ 低优先 |
+| 6 | 建议 | `app.js` | 2700行单文件，按路由/功能拆分为 home/workshop/compare/favorites 模块 | ⚠ 后续重构 |
+| 7 | 建议 | 全局 | 缺少 `.github/workflows/ci.yml` 自动化 CI，无法在 PR 阶段自动运行门禁②③ | ⚠ 建议新增 |
+| 8 | 信息 | E2E | `app.spec.js` 偶发下载超时 (30s)，疑似 `page.waitForEvent('download')` 在 CI 环境下不稳定 | ⚠ 需观察 |
+| 9 | 信息 | `scoring.js:34` | `baseScore` 公式 `50 + (coreWeighted - 70) * 1.6` 中 `coreWeighted` 范围约 18-100，`baseScore` clamp 到 30-88，评分尺度可进一步校准 | ℹ 设计审查 |
+| 10 | 信息 | `bazi.js:detectSpecialPattern` | `STEM_COMBINE` / `STEM_COMBINE_ELEM` 局部重复定义，与 `shensha.js` 中同名变量冲突风险 (模块作用域隔离，实际安全) | ℹ 无运行时风险 |
 
 ### 架构层面观察
 

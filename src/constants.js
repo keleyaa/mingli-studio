@@ -127,6 +127,10 @@ export const YANG_REN = { 甲: '卯', 乙: '寅', 丙: '午', 戊: '午', 丁: '
 export const TAO_HUA_MAP = { '申子辰': '酉', '寅午戌': '卯', '巳酉丑': '午', '亥卯未': '子' };
 export const YI_MA_MAP = { '申子辰': '寅', '寅午戌': '申', '巳酉丑': '亥', '亥卯未': '巳' };
 
+// 天干五合
+export const STEM_COMBINE = { 甲: '己', 己: '甲', 乙: '庚', 庚: '乙', 丙: '辛', 辛: '丙', 丁: '壬', 壬: '丁', 戊: '癸', 癸: '戊' };
+export const STEM_COMBINE_ELEMENT = { 甲: '土', 己: '土', 乙: '金', 庚: '金', 丙: '水', 辛: '水', 丁: '木', 壬: '木', 戊: '火', 癸: '火' };
+
 export function clampInt(value, fallback, min, max) {
   const number = Math.round(Number(value));
   if (!Number.isFinite(number)) return fallback;

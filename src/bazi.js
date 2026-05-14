@@ -1,9 +1,10 @@
 import { Lunar, LunarUtil, Solar } from 'lunar-javascript';
 import {
   BRANCHES, BRANCH_ELEMENTS, DIAO_HOU_FLAT, ELEMENT_CYCLE, ELEMENT_RESTRAINT,
-  HIDDEN_STEMS, LU_SHEN, PILLAR_LABELS, STEM_ELEMENTS, STEMS,
-  STEM_YINYANG, TAO_HUA_MAP, TIAN_YI_GUI_REN, WEN_CHANG, YANG_REN,
-  YI_MA_MAP, ZODIACS, formatLunarInput, positiveMod
+  HIDDEN_STEMS, LU_SHEN, PILLAR_LABELS, STEMS, STEM_COMBINE,
+  STEM_COMBINE_ELEMENT, STEM_ELEMENTS, STEM_YINYANG, TAO_HUA_MAP,
+  TIAN_YI_GUI_REN, WEN_CHANG, YANG_REN, YI_MA_MAP, ZODIACS,
+  formatLunarInput, positiveMod
 } from './constants.js';
 import { ELEMENTS } from './data.js';
 import { calcExtendedShenSha, calcBranchInteractions, calcTwelveStages } from './shensha.js';
@@ -561,15 +562,13 @@ function detectSpecialPattern(pillars, dayStem) {
   }
 
   // 化气格: 日干与月干/时干合化
-  const STEM_COMBINE = { 甲: '己', 己: '甲', 乙: '庚', 庚: '乙', 丙: '辛', 辛: '丙', 丁: '壬', 壬: '丁', 戊: '癸', 癸: '戊' };
-  const STEM_COMBINE_ELEM = { 甲: '土', 己: '土', 乙: '金', 庚: '金', 丙: '水', 辛: '水', 丁: '木', 壬: '木', 戊: '火', 癸: '火' };
   const monthStem = pillars.month.stem;
   const hourStem = pillars.hour.stem;
   const yearStem = pillars.year.stem;
 
   const combinePartner = STEM_COMBINE[dayStem];
   if (combinePartner && (monthStem === combinePartner || hourStem === combinePartner || yearStem === combinePartner)) {
-    const elem = STEM_COMBINE_ELEM[dayStem];
+    const elem = STEM_COMBINE_ELEMENT[dayStem];
     const withPillar = monthStem === combinePartner ? '月' : hourStem === combinePartner ? '时' : '年';
     return {
       pattern: '化气格',

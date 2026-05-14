@@ -1,12 +1,8 @@
 // Extended shensha (神煞) system + 冲刑害合 + 十二长生
 // References: standard 八字 shensha lookup tables
-import { BRANCHES, STEMS, ELEMENT_CYCLE, ELEMENT_RESTRAINT, STEM_ELEMENTS } from './constants.js';
+import { BRANCHES, STEMS, ELEMENT_CYCLE, ELEMENT_RESTRAINT, STEM_COMBINE, STEM_COMBINE_ELEMENT, STEM_ELEMENTS } from './constants.js';
 
 // ===== 冲刑害合 =====
-
-// 天干五合
-const STEM_COMBINE = { 甲: '己', 己: '甲', 乙: '庚', 庚: '乙', 丙: '辛', 辛: '丙', 丁: '壬', 壬: '丁', 戊: '癸', 癸: '戊' };
-const STEM_COMBINE_ELEMENT = { 甲: '土', 己: '土', 乙: '金', 庚: '金', 丙: '水', 辛: '水', 丁: '木', 壬: '木', 戊: '火', 癸: '火' };
 
 // 地支六合
 const BRANCH_COMBINE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
