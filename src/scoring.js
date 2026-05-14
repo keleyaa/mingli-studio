@@ -352,19 +352,29 @@ function getFinal(pinyin) {
   if (!pinyin) return '';
   const initials = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's'];
   let remainder = pinyin;
-  for (const i of initials) {
-    if (remainder.startsWith(i)) {
-      remainder = remainder.slice(i.length);
-      break;
+  const matchedInit = initials.find(i => remainder.startsWith(i));
+  if (matchedInit) remainder = remainder.slice(matchedInit.length);
+  // y- glide: ya→ia, yi→i, yu→ü, etc.
+  if (pinyin.startsWith('y')) {
+    const after = remainder.slice(1);
+    if (/^[iīíǐì]/.test(after)) remainder = after;                      // yi→i
+    else if (/^[uūúǔù]/.test(after)) {                                  // yu→ü (keep tone)
+      const toneMap = { u: 'ü', ū: 'ǖ', ú: 'ǘ', ǔ: 'ǚ', ù: 'ǜ' };
+      remainder = (toneMap[after[0]] || 'ü') + after.slice(1);
     }
+    else remainder = 'i' + after;                                       // ya→ia, ye→ie
   }
-  // Handle y-/w- initial: strip and restore the medial
-  if (/^y[aeou]/.test(pinyin)) remainder = 'i' + remainder;
-  else if (/^w/.test(pinyin)) remainder = 'u' + remainder;
-  // Normalize: j/q/x/y + u → ü; you → iu
-  if (/^[jqxy]u/.test(remainder)) remainder = remainder.replace(/^u/, 'ü');
-  else if (remainder.startsWith('you')) remainder = 'iu';
-  else if (/^yu/.test(remainder)) remainder = remainder.replace(/^yu/, 'ü');
+  // w- glide: wa→ua, wu→u, etc.
+  else if (pinyin.startsWith('w')) {
+    const after = remainder.slice(1);
+    if (/^[uūúǔù]/.test(after)) remainder = after;   // wu→u
+    else remainder = 'u' + after;                    // wa→ua, wo→uo
+  }
+  // j/q/x + u → ü (check original pinyin since j/q/x already stripped from remainder)
+  if (/^[jqx]/.test(pinyin) && /^[uūúǔù]/.test(remainder)) {
+    const toneMap = { u: 'ü', ū: 'ǖ', ú: 'ǘ', ǔ: 'ǚ', ù: 'ǜ' };
+    remainder = remainder.replace(/^[uūúǔù]/, m => toneMap[m] || 'ü');
+  }
   return remainder || pinyin;
 }
 

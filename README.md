@@ -7,7 +7,7 @@
 ```bash
 npm install
 npm run dev          # 开发服务器 (localhost:5173)
-npm test             # 单元测试 (vitest, 40项)
+npm test             # 单元测试 (vitest, 41项)
 npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
 npm run build-data   # 从康熙CSV重建字库和笔画数据
@@ -92,7 +92,7 @@ scripts/
   enrich-v2.cjs         # 字库语义增强工具
   curated-meanings.json # 手工精选字义字典
 tests/
-  engine.test.js   # 引擎核心测试 (18项)
+  engine.test.js   # 引擎核心测试 (19项)
   scoring.test.js  # 评分测试 (8项)
   shensha.test.js  # 神煞/用神/格局测试 (8项)
   strategy.test.js # 策略测试 (3项)
@@ -103,7 +103,7 @@ tests/
 ## 技术栈
 
 - Vite 8 + Rolldown
-- Vitest 4（40项单元测试）
+- Vitest 4（41项单元测试）
 - Playwright 1.60（E2E测试）
 - lunar-javascript 1.7.7（农历计算）
 - cnchar 系列（构建时数据生成）
