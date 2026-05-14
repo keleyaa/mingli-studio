@@ -1049,16 +1049,6 @@ function renderBaziChart(analysis) {
           </article>`;
         }).join('')}
       </div>
-      <div class="pillar-grid">
-        ${pillars.map((pillar) => `
-          <article class="pillar-card">
-            <span>${pillar.label}</span>
-            <strong>${coloredText(pillar.stem, pillar.stemElement)}${coloredText(pillar.branch, pillar.branchElement)}</strong>
-            <p>${elementBadge(pillar.stemElement)}干 · ${elementBadge(pillar.branchElement)}支</p>
-            <small>纳音${renderNaYin(pillar.naYin)} · ${pillar.tenGod} · 空亡${escapeHtml(pillar.xunKong?.join('') || '')} · 藏干${pillar.hiddenStems.map((hidden) => `${coloredText(hidden.stem, hidden.element)}${hidden.tenGod}`).join('、')}</small>
-          </article>
-        `).join('')}
-      </div>
       ${renderShenSha(analysis.bazi.shenSha)}
       ${renderExtendedShenSha(analysis.bazi.extendedShenSha)}
       ${renderBranchInteractions(analysis.bazi.branchInteractions, analysis.bazi.twelveStages)}
