@@ -71,8 +71,14 @@ console.log(`  ${manualMeanings.size} manual meanings preserved`);
 
 // ── Common naming characters (from national baby name statistics) ──
 // These get auto-promoted to 'balanced' tag for naming suitability
-const NAMING_CHARS = new Set(JSON.parse(fs.readFileSync('/tmp/naming-chars-array.json', 'utf8')));
-console.log(`  ${NAMING_CHARS.size} common naming chars loaded`);
+const NAMING_CHARS_PATH = '/tmp/naming-chars-array.json';
+let NAMING_CHARS = new Set();
+if (fs.existsSync(NAMING_CHARS_PATH)) {
+  NAMING_CHARS = new Set(JSON.parse(fs.readFileSync(NAMING_CHARS_PATH, 'utf8')));
+  console.log(`  ${NAMING_CHARS.size} common naming chars loaded`);
+} else {
+  console.log(`  ${NAMING_CHARS_PATH} not found — skipping naming chars promotion`);
+}
 console.log(`  ${manualMeanings.size} manual meanings preserved`);
 
 // ── BAD_WORDS ──

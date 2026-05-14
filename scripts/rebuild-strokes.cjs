@@ -91,7 +91,7 @@ for (const char of usedChars) {
   if (rawStroke == null) {
     // Fallback: use cnchar stroke
     const cnStroke = cnchar.stroke(char);
-    filtered[char] = typeof cnStroke === 'number' ? cnStroke : (char.codePointAt(0) % 17) + 3;
+    filtered[char] = typeof cnStroke === 'number' && cnStroke > 0 ? cnStroke : (char.codePointAt(0) % 17) + 3;
     missing++;
   } else {
     const corrected = correctStroke(char, rawStroke);

@@ -2093,15 +2093,15 @@ function printReport(app, result) {
     const hx = n.hexagram || {};
     return `
       <div class="print-name">
-        <h3>${n.fullName} <span class="print-score">${n.score}分 · ${n.grade || ''}</span></h3>
-        <p>五行：${(n.elements || []).join(' / ')} | 三才：${n.sancaiEval?.label || ''} | 五格吉数：${n.wugeLucky?.lucky || 0}/${n.wugeLucky?.total || 5}</p>
-        <p>卦象：${hx.symbol || ''} ${hx.name || ''}（${hx.fortune || ''}）— ${hx.detail || ''}</p>
-        <p>音律：${n.breakdown?.phonetic || ''}分 | 寓意：${n.meaning || ''}</p>
-        <p>评估：${n.assessment?.focus || ''}</p>
+        <h3>${escapeHtml(n.fullName)} <span class="print-score">${n.score}分 · ${escapeHtml(n.grade || '')}</span></h3>
+        <p>五行：${escapeHtml((n.elements || []).join(' / '))} | 三才：${escapeHtml(n.sancaiEval?.label || '')} | 五格吉数：${n.wugeLucky?.lucky || 0}/${n.wugeLucky?.total || 5}</p>
+        <p>卦象：${escapeHtml(hx.symbol || '')} ${escapeHtml(hx.name || '')}（${escapeHtml(hx.fortune || '')}）— ${escapeHtml(hx.detail || '')}</p>
+        <p>音律：${n.breakdown?.phonetic || ''}分 | 寓意：${escapeHtml(n.meaning || '')}</p>
+        <p>评估：${escapeHtml(n.assessment?.focus || '')}</p>
     </div>`;
   }).join('');
 
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>命名报告 — ${names[0]?.fullName || ''}</title>
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>命名报告 — ${escapeHtml(names[0]?.fullName || '')}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: "PingFang SC","Microsoft YaHei",sans-serif; color: #3a3226; line-height: 1.8; padding: 40px; max-width: 800px; margin: 0 auto; }

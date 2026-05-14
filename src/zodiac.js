@@ -35,8 +35,8 @@ const ZODIAC_PREFS = {
   蛇: {
     likes: '木艹土田酉丑巳虫',
     likesWhy: '蛇喜草木土田栖息；喜酉丑三合贵人',
-    dislikes: '亥猪氵水火日',
-    dislikesWhy: '巳亥相冲，忌猪形；水火相激不利蛇'
+    dislikes: '亥猪寅虎氵水火日',
+    dislikesWhy: '巳亥相冲，忌猪形；寅巳相害，忌虎形；水火相激不利蛇'
   },
   马: {
     likes: '艹木禾寅午戌辶火',

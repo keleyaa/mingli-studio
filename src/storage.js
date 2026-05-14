@@ -12,7 +12,9 @@ const DEFAULT_STATE = {
     style: 'balanced',
     generationChar: '',
     count: 20,
-    originalName: ''
+    originalName: '',
+    ancestorNames: '',
+    birthLongitude: null
   },
   favorites: [],
   recent: []

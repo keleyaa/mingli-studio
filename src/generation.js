@@ -39,7 +39,7 @@ export function findOrCreateChar(char) {
     char,
     strokes,
     element: resolveElementForText(char, estimateElement(strokes)),
-    tone: (strokes % 4) + 1,
+    tone: 0, // unknown tone for estimated chars
     gender: 'neutral',
     tags: ['balanced', 'modern'],
     meaning: '字形稳正',

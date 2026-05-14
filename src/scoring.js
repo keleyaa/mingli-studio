@@ -229,9 +229,9 @@ function buildYongJiHit(elements, yongJi) {
     ji: elements.filter(e => yongJi.jiShen?.includes(e))
   };
   const parts = [];
-  if (result.yong.length) parts.push(`用神命中${result.yong.join('、')}(+14)`);
-  if (result.xi.length) parts.push(`喜神命中${result.xi.join('、')}(+8)`);
-  if (result.ji.length) parts.push(`⚠ 忌神${result.ji.join('、')}(-28)`);
+  if (result.yong.length) parts.push(`用神命中${result.yong.join('、')}(+6)`);
+  if (result.xi.length) parts.push(`喜神命中${result.xi.join('、')}(+4)`);
+  if (result.ji.length) parts.push(`⚠ 忌神${result.ji.join('、')}(-14)`);
   result.text = parts.join('；');
   return result;
 }
