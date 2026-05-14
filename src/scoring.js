@@ -18,7 +18,7 @@ export function scoreName(surname, givenChars, analysis) {
   const sancai = calcSancai(wuge);
   const sancaiEval = evaluateSancai(sancai);
   const breakdown = {
-    element: scoreElement(elements, analysis.needs, analysis.yongJi),
+    element: scoreElement(elements, analysis.needs),
     phonetic: scorePhonetic(surname.text, givenChars),
     strokes: scoreWuge(wuge, sancaiEval),
     meaning: scoreMeaning(givenChars, analysis.input.style),
@@ -95,7 +95,7 @@ function calcNameConfidence(givenChars) {
   return clampInt(confidence, 100, 68, 100);
 }
 
-function scoreElement(elements, needs, yongJi) {
+function scoreElement(elements, needs) {
   const primary = needs[0];
   const secondary = needs[1];
   const tertiary = needs[2];
@@ -179,7 +179,7 @@ function scoreTenGodCompatibility(elements, dayStem, dayElement, pattern) {
     const favorable = getFavorableTenGods(pattern.pattern);
     if (favorable.includes(tg)) score += 8;
   }
-  return clampInt(score, -4, -4, 8);
+  return clampInt(score, 0, 0, 8); // score only increases from 0
 }
 
 function getTenGod(dayElement, targetElement, dayStem) {
@@ -253,12 +253,7 @@ function scorePhonetic(surnameText, givenChars) {
   if (new Set(tones).size === tones.length) score += 6;
   score -= tones.filter((tone) => tone === 4).length * 4;
 
-  // Tone sandhi with surname
-  const surnamePinyin = getSurnamePinyin(surnameText);
-  if (surnameText.length === 1 && surnamePinyin && tones[0] === 3) {
-    const surnameTone = getPinyinTone(surnamePinyin);
-    if (surnameTone === 3) score += 4; // 3+3 → 2+3 sandhi sounds better in practice
-  }
+  // Surname-given name tone interface
   if (surnameText.length === 1 && tones[0] === 3) score -= 4;
   else if (surnameText.length === 1) score += 6;
 
@@ -322,21 +317,6 @@ const BAD_HOMOPHONES = new Set([
 function isBadHomophone(pinyin) {
   const clean = pinyin.toLowerCase().replace(/[^a-z]/g, '');
   return BAD_HOMOPHONES.has(clean);
-}
-
-function getSurnamePinyin(text) {
-  return ''; // Surname pinyin not tracked in current data; extend later
-}
-
-function getPinyinTone(pinyin) {
-  if (!pinyin) return 0;
-  for (const ch of pinyin) {
-    if ('āēīōūǖ'.includes(ch)) return 1;
-    if ('áéíóúǘ'.includes(ch)) return 2;
-    if ('ǎěǐǒǔǚ'.includes(ch)) return 3;
-    if ('àèìòùǜ'.includes(ch)) return 4;
-  }
-  return 5;
 }
 
 function getInitial(pinyin) {
