@@ -1,4 +1,5 @@
 import { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './data.js';
+import { BRANCH_ELEMENTS, ELEMENT_CYCLE, ELEMENT_RESTRAINT, STEM_ELEMENTS } from './constants.js';
 import { PROVINCE_CITY_DATA } from './places.js';
 import { analyzeProfile, compareName, generateNames, getZodiacNamingAdvice, normalizeProfile, numberElement, getNumberMeaning } from './engine.js';
 import { createFavorite, loadState, saveState, upsertRecent } from './storage.js';
@@ -1613,25 +1614,9 @@ function detectElementFromNaYin(text) {
   return match ? match[0] : '';
 }
 
-const STEM_ELEMENT_MAP = {
-  甲: '木', 乙: '木',
-  丙: '火', 丁: '火',
-  戊: '土', 己: '土',
-  庚: '金', 辛: '金',
-  壬: '水', 癸: '水'
-};
-
-const BRANCH_ELEMENT_MAP = {
-  子: '水', 丑: '土', 寅: '木', 卯: '木', 辰: '土', 巳: '火',
-  午: '火', 未: '土', 申: '金', 酉: '金', 戌: '土', 亥: '水'
-};
-
 function branchElement(branch) {
-  return BRANCH_ELEMENT_MAP[String(branch || '')] || '';
+  return BRANCH_ELEMENTS[String(branch || '')] || '';
 }
-
-const ELEMENT_CYCLE_MAP = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
-const ELEMENT_RESTRAINT_MAP = { 木: '土', 火: '金', 土: '水', 金: '木', 水: '火' };
 
 const TEN_GOD_TERMS = [
   '正印', '偏印', '印绶', '印星', '枭印', '枭神',
@@ -1642,19 +1627,19 @@ const TEN_GOD_TERMS = [
 ];
 
 function findElementByProduces(target) {
-  return Object.keys(ELEMENT_CYCLE_MAP).find((element) => ELEMENT_CYCLE_MAP[element] === target) || '';
+  return Object.keys(ELEMENT_CYCLE).find((element) => ELEMENT_CYCLE[element] === target) || '';
 }
 
 function findElementByRestrains(target) {
-  return Object.keys(ELEMENT_RESTRAINT_MAP).find((element) => ELEMENT_RESTRAINT_MAP[element] === target) || '';
+  return Object.keys(ELEMENT_RESTRAINT).find((element) => ELEMENT_RESTRAINT[element] === target) || '';
 }
 
 function elementForTenGod(term, dayElement) {
   if (!dayElement) return '';
   if (['比肩', '劫财', '比劫'].includes(term)) return dayElement;
-  if (['食神', '伤官', '食伤'].includes(term)) return ELEMENT_CYCLE_MAP[dayElement] || '';
+  if (['食神', '伤官', '食伤'].includes(term)) return ELEMENT_CYCLE[dayElement] || '';
   if (['正印', '偏印', '印绶', '印星', '枭印', '枭神'].includes(term)) return findElementByProduces(dayElement);
-  if (['正财', '偏财', '财星'].includes(term)) return ELEMENT_RESTRAINT_MAP[dayElement] || '';
+  if (['正财', '偏财', '财星'].includes(term)) return ELEMENT_RESTRAINT[dayElement] || '';
   if (['正官', '七杀', '官杀', '官星'].includes(term)) return findElementByRestrains(dayElement);
   return '';
 }
@@ -1693,14 +1678,14 @@ function colorElementsInText(text, analysis = null) {
 
   // 3) 时辰（如 申时）统一着色
   transformed = transformed.replace(/([子丑寅卯辰巳午未申酉戌亥])时/g, (_, branch) => {
-    const element = BRANCH_ELEMENT_MAP[branch];
+    const element = BRANCH_ELEMENTS[branch];
     if (!element) return `${branch}时`;
     return mark(coloredText(`${branch}时`, element));
   });
 
   // 4) 支位术语（如 月支酉）
   transformed = transformed.replace(/(年支|月支|日支|时支)([子丑寅卯辰巳午未申酉戌亥])/g, (_, prefix, branch) => {
-    const element = BRANCH_ELEMENT_MAP[branch];
+    const element = BRANCH_ELEMENTS[branch];
     if (!element) return `${prefix}${branch}`;
     return `${prefix}${mark(coloredText(branch, element))}`;
   });
@@ -1710,7 +1695,7 @@ function colorElementsInText(text, analysis = null) {
     /(宜取|调候宜取)(\s*)([甲乙丙丁戊己庚辛壬癸](?:[、，\/+＋\s]+[甲乙丙丁戊己庚辛壬癸])+)/g,
     (_, prefix, space, sequence) => {
       const html = [...sequence].map((char) => {
-        const element = STEM_ELEMENT_MAP[char];
+        const element = STEM_ELEMENTS[char];
         return element ? coloredText(char, element) : escapeHtml(char);
       }).join('');
       return `${prefix}${space}${mark(`<span class="element-seq">${html}</span>`)}`;
@@ -1721,7 +1706,7 @@ function colorElementsInText(text, analysis = null) {
   transformed = transformed.replace(
     /(日干|日主为|日主|年干|月干|时干|主气|宜取|调候宜取)(\s*)([甲乙丙丁戊己庚辛壬癸])/g,
     (_, prefix, space, stem) => {
-      const element = STEM_ELEMENT_MAP[stem];
+      const element = STEM_ELEMENTS[stem];
       if (!element) return `${prefix}${space}${stem}`;
       return `${prefix}${space}${mark(coloredText(stem, element))}`;
     }

@@ -1,6 +1,7 @@
-# 明理起名工作台 — 代码审查闭环流程 v1.0
+# 明理起名工作台 — 代码审查闭环流程 v2.0
 
 > **核心理念**: 每次变更都必须经过完整的五道质量门，所有门禁绿灯后才可合并/发布。
+> **最后审查**: 2026-05-15 (第二轮深度审查)
 
 ---
 
@@ -200,17 +201,43 @@ npm run test:e2e
 
 ---
 
-## 🚨 发现问题清单 (本次审查)
+## 🚨 问题清单 (累计)
 
+### 第一轮审查 (已修复)
 | # | 严重度 | 位置 | 描述 | 状态 |
 |---|--------|------|------|------|
 | 1 | 低 | README.md | 测试数量标注 40→41 (实际41项) | ✅ 已修复 |
 | 2 | 低 | README.md | engine.test.js 标注 18→19 项 | ✅ 已修复 |
-| 3 | 中 | `scoring.js:getFinal` | y/w 声母处理后未剥离首字符，导致韵母提取偏差 (如 "wu" → "uwu" 而非 "u") | ✅ 已修复 |
-| 4 | 建议 | `src/wuge-data.js` | 三才配置表巨大 (125条)，建议增加自动校验脚本 | ⚠ 后续跟进 |
-| 5 | 建议 | `src/app.js` | 2700行单文件，建议按路由拆分为 home/workshop/compare/favorites 模块 | ⚠ 后续跟进 |
-| 6 | 建议 | 测试覆盖 | 缺少 wuge/hexagram/zodiac/glyph/places/strokes 模块直接单元测试 | ⚠ 后续跟进 |
-| 7 | 建议 | CI/CD | 缺少 GitHub Actions 或其他 CI 配置 | ⚠ 后续跟进 |
+| 3 | 中 | `scoring.js:getFinal` | y/w 声母处理后未剥离首字符，导致韵母提取偏差 | ✅ 已修复 (已重写getFinal) |
+
+### 第二轮深度审查 (2026-05-15)
+| # | 严重度 | 位置 | 描述 | 状态 |
+|---|--------|------|------|------|
+| 4 | 低 | `app.js:1624` | `BRANCH_ELEMENT_MAP` 与 `constants.js:BRANCH_ELEMENTS` 重复定义，违反 DRY | ⚠ 建议修复 |
+| 5 | 低 | `app.js:1633` | `ELEMENT_CYCLE_MAP` / `ELEMENT_RESTRAINT_MAP` 与 `constants.js` 中 `ELEMENT_CYCLE` / `ELEMENT_RESTRAINT` 重复 | ⚠ 建议修复 |
+| 6 | 低 | `scoring.js:getFinal` | 不处理 `v→ü` 映射 (部分输入法用 v 替代 ü)，如 "nv" → 韵母提取为 "v" 而非 "ü" | ⚠ 低优先 |
+| 7 | 建议 | `generation.js:78` | `estimateElement(strokes)` 使用 `positiveMod(strokes, 5)` 推算五行，对未收录字准确度有限 | ℹ 设计如此 |
+| 8 | 建议 | `app.js` | 2700行单文件，按路由/功能拆分为 home/workshop/compare/favorites 模块 | ⚠ 后续重构 |
+| 9 | 建议 | 全局 | 缺少 `.github/workflows/ci.yml` 自动化 CI，无法在 PR 阶段自动运行门禁②③ | ⚠ 建议新增 |
+| 10 | 信息 | E2E | `app.spec.js` 偶发下载超时 (30s)，疑似 `page.waitForEvent('download')` 在 CI 环境下不稳定 | ⚠ 需观察 |
+| 11 | 信息 | `scoring.js:34` | `baseScore` 公式 `50 + (coreWeighted - 70) * 1.6` 中 `coreWeighted` 范围约 18-100，`baseScore` clamp 到 30-88，评分尺度可进一步校准 | ℹ 设计审查 |
+| 12 | 信息 | `bazi.js:detectSpecialPattern` | `STEM_COMBINE` / `STEM_COMBINE_ELEM` 局部重复定义，与 `shensha.js` 中同名变量冲突风险 (模块作用域隔离，实际安全) | ℹ 无运行时风险 |
+
+### 架构层面观察
+
+| 项目 | 评价 |
+|------|------|
+| 八字排盘引擎 | ✅ 逻辑完整：四柱/十神/纳音/空亡/藏干/节气/大运/流年 全链路覆盖 |
+| 用神推导 | ✅ 身旺/身弱分支 + 调候(穷通宝鉴) + 格局联动 |
+| 起名生成 | ✅ 4策略框架 + 字辈/避讳/三字名 + 去重多样化 pipeline |
+| 评分引擎 | ✅ 6维加权 + 4项加成 + 置信度扣分 + 衰减因子 |
+| 五格三才 | ✅ 81数理 + 125三才配置 + 模81运算 |
+| 神煞系统 | ✅ 20种神煞(基础6+扩展14) + 冲刑害合 + 十二长生 |
+| 音律分析 | ✅ 声调/平仄/双声叠韵/五音/近音词检测 (getFinal已重写修正) |
+| 前端渲染 | ✅ SPA路由 + 暗色模式 + WCAG AA + 移动响应式 |
+| 存储层 | ✅ localStorage + 默认降级 + 去重逻辑 |
+| 测试覆盖 | ✅ 41项单元测试 (引擎19+评分8+神煞8+策略3+存储3) |
+| 构建产出 | ✅ vite build 成功，chunk 拆分合理 (lunar/data/strokes 独立) |
 
 ---
 
