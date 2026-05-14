@@ -494,7 +494,7 @@ function renderCompareResult(result) {
     <div class="actions compare-actions">
       <button type="button" data-action="print-report" data-testid="print-report">打印专业报告</button>
       <button type="button" data-action="export-compare" data-testid="export-compare">导出文本报告</button>
-      ${targets.length > 1 ? '<button type="button" data-action="export-final-advice" data-testid="export-final-advice">导出最终建议单</button>' : ''}
+      ${targets.length >= 1 ? '<button type="button" data-action="export-final-advice" data-testid="export-final-advice">导出最终建议单</button>' : ''}
     </div>
     ${targets.length > 1 ? renderCompareRanking(result.original, targets) : ''}
     <div class="compare-pair">
