@@ -77,10 +77,3 @@ export function getHexagramFortune(hexagram) {
   const map = { '大吉': 4, '吉': 2, '半吉': 1, '平': 0, '半凶': -2, '凶': -4 };
   return map[hexagram.fortune] || 0;
 }
-
-export function renderHexagramCard(hexagram) {
-  return {
-    number: Object.keys(HEXAGRAMS).find(k => HEXAGRAMS[k] === hexagram) || 1,
-    ...hexagram
-  };
-}

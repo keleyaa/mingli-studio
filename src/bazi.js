@@ -4,7 +4,7 @@ import {
   HIDDEN_STEMS, LU_SHEN, PILLAR_LABELS, STEMS, STEM_COMBINE,
   STEM_COMBINE_ELEMENT, STEM_ELEMENTS, STEM_YINYANG, TAO_HUA_MAP,
   TIAN_YI_GUI_REN, WEN_CHANG, YANG_REN, YI_MA_MAP, ZODIACS,
-  formatLunarInput, positiveMod
+  positiveMod
 } from './constants.js';
 import { ELEMENTS } from './data.js';
 import { calcExtendedShenSha, calcBranchInteractions, calcTwelveStages } from './shensha.js';

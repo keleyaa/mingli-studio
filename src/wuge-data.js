@@ -2,7 +2,7 @@
 // Reference: 熊崎健翁 五格剖象法 (standard Chinese naming numerology)
 // Each entry: { number, lucky: boolean, meaning: short label, detail: full interpretation }
 
-export const NUMBER_MEANINGS = {
+const NUMBER_MEANINGS = {
   1: { lucky: true, meaning: '繁荣发达', detail: '天地开泰，万物资始，信用得固，名誉四方，可获成功。主健康、长寿、福德。' },
   2: { lucky: false, meaning: '动荡不安', detail: '根基不固，摇摇欲坠，一盛一衰，劳而无功。主分离、破败、多灾。' },
   3: { lucky: true, meaning: '天赐吉祥', detail: '阴阳和合，贵人相助，进取向上，智达明敏，功名显达。主才艺、聪慧、人缘。' },
@@ -205,7 +205,7 @@ function describeSimple(rel, pos) {
   }
 }
 
-export const SANCAI_TABLE = buildSancaiTable();
+const SANCAI_TABLE = buildSancaiTable();
 
 export function getSancaiConfig(tianElement, renElement, diElement) {
   const key = `${tianElement}${renElement}${diElement}`;
