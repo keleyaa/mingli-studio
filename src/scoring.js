@@ -1,4 +1,4 @@
-import { ELEMENT_CYCLE, ELEMENT_RESTRAINT, NAME_SCORE_WEIGHTS, clampInt } from './constants.js';
+import { ELEMENT_CYCLE, ELEMENT_RESTRAINT, NAME_SCORE_WEIGHTS, STEM_YINYANG, STEM_ELEMENTS, clampInt } from './constants.js';
 import { BAD_WORDS } from './data.js';
 import { calcSancai, calcWuge, countLuckyWuge, elementRelation, evaluateSancai } from './wuge.js';
 import { checkZodiacChar, getZodiacPrefs } from './zodiac.js';
@@ -162,18 +162,21 @@ function scoreYongJiCore(elements, yongJi) {
   return clampInt(score, 0, 10, 100);
 }
 
-// 格局顺应: pattern-tenGod alignment → 0-100
+// 格局顺应: pattern-tenGod + pattern quality → 0-100
 function scorePatternAlignment(elements, bazi) {
   if (!bazi?.dayStem || !bazi?.dayElement || !bazi?.pattern) return 50;
-  let score = 40;
+  const { favor, avoid } = getFavorableTenGods(bazi.pattern.pattern);
+  const quality = bazi.pattern.quality || '成格';
+  // Base score by pattern quality: 成格 gets higher baseline
+  let base = quality === '成格' ? 45 : quality === '破格' ? 30 : 38;
   for (const e of elements) {
     const tg = getTenGod(bazi.dayElement, e, bazi.dayStem);
-    const favorable = getFavorableTenGods(bazi.pattern.pattern);
-    if (favorable.includes(tg)) score += 28;
-    else if (tg === '比劫' && favorable.includes('比劫')) score += 20;
-    else if (tg) score += 4;
+    if (!tg) continue;
+    if (favor.includes(tg)) base += 26;       // 格局喜神命中: 高加分
+    else if (avoid.includes(tg)) base -= 18;   // 格局忌神: 显著扣分
+    else base += 8;                            // 中性十神: 小加分
   }
-  return clampInt(score, 0, 20, 100);
+  return clampInt(base, 0, 15, 100);
 }
 
 // 通关调和: bridge element contribution → 0-100
@@ -270,43 +273,69 @@ function scoreDaYunBonus(elements, fortunes) {
   return clampInt(score, -6, -6, 8);
 }
 
+// ── 十神精确分类 (yin-yang aware, 10 types) ──
+
 function getTenGod(dayElement, targetElement, dayStem) {
   if (!dayElement || !targetElement) return '';
-  if (dayElement === targetElement) {
-    // Need dayStem yin-yang to distinguish 比肩 vs 劫财
-    // Simplified: use element only
-    return '比劫';
-  }
-  if (ELEMENT_CYCLE[dayElement] === targetElement) return '食伤'; // 我生
-  if (ELEMENT_CYCLE[targetElement] === dayElement) return '印星'; // 生我
-  if (ELEMENT_RESTRAINT[dayElement] === targetElement) return '财星'; // 我克
-  if (ELEMENT_RESTRAINT[targetElement] === dayElement) return '官杀'; // 克我
+  const sameYinYang = dayStem && STEM_YINYANG[dayStem]
+    ? STEM_YINYANG[dayStem] === '阳' // assume target follows same polarity
+    : true;
+  if (dayElement === targetElement) return sameYinYang ? '比肩' : '劫财';
+  if (ELEMENT_CYCLE[dayElement] === targetElement) return sameYinYang ? '食神' : '伤官';
+  if (ELEMENT_CYCLE[targetElement] === dayElement) return sameYinYang ? '偏印' : '正印';
+  if (ELEMENT_RESTRAINT[dayElement] === targetElement) return sameYinYang ? '偏财' : '正财';
+  if (ELEMENT_RESTRAINT[targetElement] === dayElement) return sameYinYang ? '七杀' : '正官';
   return '';
 }
 
+// 十神 → element: what element produces this tenGod from dayElement
+function elementForTenGod(tenGod, dayElement) {
+  if (!dayElement) return '';
+  if (['比肩','劫财'].includes(tenGod)) return dayElement;
+  if (['食神','伤官'].includes(tenGod)) return ELEMENT_CYCLE[dayElement] || '';
+  if (['正印','偏印'].includes(tenGod)) return Object.keys(ELEMENT_CYCLE).find(k => ELEMENT_CYCLE[k] === dayElement) || '';
+  if (['正财','偏财'].includes(tenGod)) return ELEMENT_RESTRAINT[dayElement] || '';
+  if (['正官','七杀'].includes(tenGod)) return Object.keys(ELEMENT_RESTRAINT).find(k => ELEMENT_RESTRAINT[k] === dayElement) || '';
+  return '';
+}
+
+// ── 格局喜忌: 精确十神映射 (子平真诠) ──
+
 function getFavorableTenGods(patternName) {
   const map = {
-    '正官格': ['财星', '印星'],
-    '七杀格': ['食伤', '印星'],
-    '正财格': ['食伤', '官杀'],
-    '偏财格': ['食伤', '官杀'],
-    '正印格': ['官杀', '比劫'],
-    '偏印格': ['财星', '比劫'],
-    '食神格': ['财星', '比劫'],
-    '伤官格': ['财星', '印星'],
-    '建禄格': ['食伤', '财星', '官杀'],
-    '月刃格': ['官杀', '食伤', '印星'],
-    '杂格': ['印星', '比劫'],
-    // 专旺格: 宜食伤泄秀, 财星耗身
-    '曲直格': ['食伤', '财星'], '炎上格': ['食伤', '财星'], '稼穑格': ['食伤', '财星'],
-    '从革格': ['食伤', '财星'], '润下格': ['食伤', '财星'],
-    // 从格: 从旺势, 宜生扶旺神
-    '从木格': ['印星', '比劫'], '从火格': ['印星', '比劫'], '从土格': ['印星', '比劫'],
-    '从金格': ['印星', '比劫'], '从水格': ['印星', '比劫'],
-    // 化气格: 宜生扶化神
-    '化气格': ['印星', '比劫']
+    // 正官格: 喜财生官, 喜印制伤护官; 忌伤官克官, 忌七杀混官
+    '正官格': { favor: ['正财','偏财','正印','偏印'], avoid: ['伤官','七杀'] },
+    // 七杀格: 喜食神制杀(最优), 喜印制杀化杀; 忌财党杀
+    '七杀格': { favor: ['食神','伤官','正印','偏印'], avoid: ['正财','偏财'] },
+    // 正财格: 喜食伤生财, 喜官杀护财; 忌比劫夺财
+    '正财格': { favor: ['食神','伤官','正官','七杀'], avoid: ['比肩','劫财'] },
+    '偏财格': { favor: ['食神','伤官','正官','七杀'], avoid: ['比肩','劫财'] },
+    // 正印格: 喜官杀生印, 喜比劫助身; 忌财星破印
+    '正印格': { favor: ['正官','七杀','比肩','劫财'], avoid: ['正财','偏财'] },
+    '偏印格': { favor: ['正财','偏财','比肩','劫财'], avoid: ['食神'] },
+    // 食神格: 喜财星流通, 喜比劫助食; 忌偏印夺食
+    '食神格': { favor: ['正财','偏财','比肩','劫财'], avoid: ['偏印'] },
+    // 伤官格: 喜印星制伤, 喜财星化泄; 忌官星被伤
+    '伤官格': { favor: ['正印','偏印','正财','偏财'], avoid: ['正官'] },
+    // 建禄/月刃: 身旺喜克泄耗
+    '建禄格': { favor: ['食神','伤官','正财','偏财','正官','七杀'], avoid: ['比肩','劫财','正印','偏印'] },
+    '月刃格': { favor: ['正官','七杀','食神','伤官'], avoid: ['比肩','劫财'] },
+    '杂格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    // 专旺格: 宜顺其势, 喜食伤泄秀 + 财星耗身
+    '曲直格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
+    '炎上格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
+    '稼穑格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
+    '从革格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
+    '润下格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
+    // 从格: 从旺势, 喜生扶旺神
+    '从木格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    '从火格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    '从土格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    '从金格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    '从水格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    '化气格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
   };
-  return map[patternName] || ['印星', '比劫'];
+  return map[patternName] || { favor: ['正印','偏印','比肩','劫财'], avoid: [] };
 }
 
 function buildYongJiHit(elements, yongJi) {
@@ -317,9 +346,12 @@ function buildYongJiHit(elements, yongJi) {
     ji: elements.filter(e => yongJi.jiShen?.includes(e))
   };
   const parts = [];
-  if (result.yong.length) parts.push(`用神命中${result.yong.join('、')}(+6)`);
-  if (result.xi.length) parts.push(`喜神命中${result.xi.join('、')}(+4)`);
-  if (result.ji.length) parts.push(`⚠ 忌神${result.ji.join('、')}(-14)`);
+  if (result.yong.length) parts.push(`用神命中${result.yong.join('、')}(${result.yong.length}字)`);
+  if (result.xi.length) parts.push(`喜神命中${result.xi.join('、')}`);
+  if (result.ji.length) parts.push(`⚠ 忌神${result.ji.join('、')}`);
+  // Pattern quality context
+  if (yongJi.patternQuality === '破格') parts.push(`格局${yongJi.patternQuality}，需名字救应`);
+  else if (yongJi.patternQuality === '待救应') parts.push(`格局${yongJi.patternQuality}，名字可助成格`);
   result.text = parts.join('；');
   return result;
 }

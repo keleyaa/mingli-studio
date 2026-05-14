@@ -59,7 +59,8 @@ export function calcBaziAnalysis(normalizedInput) {
     const twelveStages = calcTwelveStages(pillars);
     const dayStrength = analyzeDayStrength(pillars);
     const pattern = determinePattern(pillars);
-    const yongJi = deriveYongJi(dayStrength, energy, pillars);
+    evaluatePatternQuality(pattern, pillars);
+    const yongJi = deriveYongJi(dayStrength, energy, pattern, pillars);
     const lunar = getLunar(date, effectiveHour);
     const lunarDateLabel = formatLunarDateLabel(lunar);
 
@@ -525,6 +526,113 @@ function determinePattern(pillars) {
   return { pattern: '杂格', type: '其它', detail: `月支${monthPillar.branch}主气十神未入正格，以杂格论。` };
 }
 
+// ── 格局成败分析 (子平真诠) ──
+function evaluatePatternQuality(pattern, pillars) {
+  const { pattern: pName, type } = pattern;
+  if (!type || type === '其它' || type === '建禄' || type === '羊刃' || type === '专旺' || type === '从格' || type === '化气') {
+    pattern.quality = '成格'; // 特殊格局不在此判断
+    return;
+  }
+
+  // Count tenGod presence across all pillars (stems + branches + hidden)
+  const tenGodCounts = {};
+  for (const pillar of Object.values(pillars)) {
+    const tg = pillar.tenGod;
+    if (tg) tenGodCounts[tg] = (tenGodCounts[tg] || 0) + 1;
+    for (const h of pillar.hiddenStems) {
+      const htg = h.tenGod;
+      if (htg) tenGodCounts[htg] = (tenGodCounts[htg] || 0) + 0.5;
+    }
+  }
+
+  const dayStem = pillars.day.stem;
+  const dayElement = STEM_ELEMENTS[dayStem];
+
+  // Pattern quality rules (子平真诠 core)
+  const checks = {
+    '正官格': () => {
+      const hasCai = tenGodCounts['正财'] || tenGodCounts['偏财']; // 财生官
+      const hasYin = tenGodCounts['正印'] || tenGodCounts['偏印']; // 印护官
+      const hasShang = tenGodCounts['伤官']; // 伤官克官-破格
+      const hasQiSha = tenGodCounts['七杀']; // 七杀混官
+      if (hasShang > 0.5) return { quality: '破格', breaking: '伤官', rescue: ['正印','偏印'] };
+      if (hasQiSha > 0.5) return { quality: '待救应', breaking: '七杀混官', rescue: ['食神','伤官'] };
+      if (hasCai || hasYin) return { quality: '成格', supporting: hasCai ? '财星' : '印星' };
+      return { quality: '待救应', rescue: ['正财','偏财','正印','偏印'] };
+    },
+    '七杀格': () => {
+      const hasShiShen = tenGodCounts['食神']; // 食神制杀-最优
+      const hasYin = tenGodCounts['正印'] || tenGodCounts['偏印']; // 印化杀
+      const hasCai = tenGodCounts['正财'] || tenGodCounts['偏财']; // 财党杀-破格
+      if (hasShiShen > 0.5) return { quality: '成格', supporting: '食神制杀' };
+      if (hasYin) return { quality: '成格', supporting: '印星化杀' };
+      if (hasCai > 0.5) return { quality: '破格', breaking: '财星党杀', rescue: ['食神','比肩','劫财'] };
+      return { quality: '待救应', rescue: ['食神','正印','偏印'] };
+    },
+    '正财格': () => {
+      const hasGuan = tenGodCounts['正官'] || tenGodCounts['七杀']; // 官护财
+      const hasShiShang = tenGodCounts['食神'] || tenGodCounts['伤官']; // 食伤生财
+      const hasBiJie = tenGodCounts['比肩'] || tenGodCounts['劫财']; // 比劫夺财-破格
+      if (hasBiJie > 1) return { quality: '破格', breaking: '比劫夺财', rescue: ['正官','七杀','食神','伤官'] };
+      if (hasGuan || hasShiShang) return { quality: '成格', supporting: hasGuan ? '官星护财' : '食伤生财' };
+      return { quality: '待救应', rescue: ['正官','七杀','食神','伤官'] };
+    },
+    '偏财格': () => {
+      const hasGuan = tenGodCounts['正官'] || tenGodCounts['七杀'];
+      const hasBiJie = tenGodCounts['比肩'] || tenGodCounts['劫财'];
+      if (hasBiJie > 1) return { quality: '破格', breaking: '比劫夺财', rescue: ['正官','七杀'] };
+      if (hasGuan) return { quality: '成格', supporting: '官星护财' };
+      return { quality: '待救应', rescue: ['正官','七杀'] };
+    },
+    '正印格': () => {
+      const hasGuanSha = tenGodCounts['正官'] || tenGodCounts['七杀']; // 官杀生印
+      const hasCai = tenGodCounts['正财'] || tenGodCounts['偏财']; // 财破印-破格
+      if (hasCai > 0.5 && !(hasGuanSha)) return { quality: '破格', breaking: '财星破印', rescue: ['比肩','劫财'] };
+      if (hasGuanSha) return { quality: '成格', supporting: '官杀生印' };
+      return { quality: '待救应', rescue: ['正官','七杀'] };
+    },
+    '偏印格': () => {
+      const hasCai = tenGodCounts['正财'] || tenGodCounts['偏财']; // 财制枭
+      const hasShiShen = tenGodCounts['食神']; // 偏印夺食-破格
+      if (hasShiShen > 0.5) return { quality: '破格', breaking: '枭神夺食', rescue: ['正财','偏财'] };
+      if (hasCai) return { quality: '成格', supporting: '财星制枭' };
+      return { quality: '待救应', rescue: ['正财','偏财'] };
+    },
+    '食神格': () => {
+      const hasCai = tenGodCounts['正财'] || tenGodCounts['偏财']; // 财流通
+      const hasPianYin = tenGodCounts['偏印']; // 枭神夺食-破格
+      if (hasPianYin > 0.5) return { quality: '破格', breaking: '枭神夺食', rescue: ['正财','偏财'] };
+      if (hasCai) return { quality: '成格', supporting: '财星流通' };
+      return { quality: '待救应', rescue: ['正财','偏财'] };
+    },
+    '伤官格': () => {
+      const hasYin = tenGodCounts['正印'] || tenGodCounts['偏印']; // 印制伤
+      const hasCai = tenGodCounts['正财'] || tenGodCounts['偏财']; // 财化泄
+      const hasGuan = tenGodCounts['正官']; // 伤官见官-破格
+      if (hasGuan > 0.5) return { quality: '破格', breaking: '伤官见官', rescue: ['正财','偏财','正印','偏印'] };
+      if (hasYin || hasCai) return { quality: '成格', supporting: hasYin ? '印制伤官' : '财星化泄' };
+      return { quality: '待救应', rescue: ['正印','偏印','正财','偏财'] };
+    },
+  };
+
+  const check = checks[pName];
+  if (check) {
+    const result = check();
+    pattern.quality = result.quality;
+    pattern.breaking = result.breaking || '';
+    pattern.rescue = result.rescue || [];
+    pattern.supporting = result.supporting || '';
+    pattern.qualityDetail = result.quality === '成格'
+      ? `格局${result.supporting}，${result.quality}。`
+      : result.quality === '破格'
+        ? `格局被${result.breaking}所破，需${result.rescue.join('、')}救应。`
+        : `格局待救应，宜取${result.rescue.join('、')}。`;
+  } else {
+    pattern.quality = '成格';
+    pattern.qualityDetail = '';
+  }
+}
+
 function detectSpecialPattern(pillars, dayStem) {
   const dayElement = STEM_ELEMENTS[dayStem];
   const elementCounts = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
@@ -600,31 +708,25 @@ function deriveClimateNeeds(dayStem, monthBranch) {
   };
 }
 
-function deriveYongJi(dayStrength, energy, pillars) {
+function deriveYongJi(dayStrength, energy, pattern, pillars) {
   const { dayElement, level } = dayStrength;
   const monthBranch = pillars.month.branch;
   const climate = deriveClimateNeeds(dayStrength.dayStem, monthBranch);
 
   // 五行关系: 克我=官杀, 我克=财星, 我生=食伤, 生我=印星
-  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, target]) => target === dayElement)?.[0] || ''; // 克我者
-  const wealth = ELEMENT_RESTRAINT[dayElement] || ''; // 我克者
-  const producer = ELEMENT_CYCLE[dayElement] || ''; // 我生者
-  const sealer = Object.entries(ELEMENT_CYCLE).find(([, target]) => target === dayElement)?.[0] || ''; // 生我者
+  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, target]) => target === dayElement)?.[0] || '';
+  const wealth = ELEMENT_RESTRAINT[dayElement] || '';
+  const producer = ELEMENT_CYCLE[dayElement] || '';
+  const sealer = Object.entries(ELEMENT_CYCLE).find(([, target]) => target === dayElement)?.[0] || '';
 
   let yongShen, jiShen, xiShen;
   if (level === '偏旺' || level === '中和偏旺') {
-    // 身旺宜克泄耗: 官杀(克我)、食伤(我生)、财星(我克)
     yongShen = [restrainer, producer, wealth].filter(Boolean);
-    // 忌生扶: 比劫(同我)、印星(生我)
     jiShen = [dayElement, sealer].filter(Boolean);
-    // 喜神: 用神中优先补的 + 辅助用神的元素
     xiShen = [wealth, restrainer].filter(e => !jiShen.includes(e) && !yongShen.includes(e));
   } else {
-    // 身弱宜生扶: 印星(生我)、比劫(同我)
     yongShen = [sealer, dayElement].filter(Boolean);
-    // 忌克泄: 官杀(克我)、财星(我克)
     jiShen = [restrainer, wealth].filter(Boolean);
-    // 喜神: 辅助用神的元素 — 食伤泄秀可调候
     xiShen = [producer].filter(e => !jiShen.includes(e) && !yongShen.includes(e));
   }
 
@@ -633,11 +735,88 @@ function deriveYongJi(dayStrength, energy, pillars) {
     if (!yongShen.includes(e) && !jiShen.includes(e)) xiShen = [...new Set([...xiShen, e])];
   }
 
+  // ── 格局用神融合 (子平真诠) ──
+  // Pattern yongShen: the element that makes THIS pattern work
+  // Different from strength-based yongShen — both should be considered
+  let patternYongShen = [];
+  let patternJiShen = [];
+  if (pattern?.type && pattern.type !== '其它' && pattern.type !== '建禄' && pattern.type !== '羊刃') {
+    // Map pattern type to specific elements
+    const typeToElements = {
+      '正官': [wealth, sealer],           // 正官格: 财生官, 印护官
+      '七杀': [producer, sealer],         // 七杀格: 食伤制杀, 印化杀
+      '正财': [producer, restrainer],     // 正财格: 食伤生财, 官护财
+      '偏财': [producer, restrainer],
+      '正印': [restrainer, dayElement],   // 正印格: 官杀生印, 比劫助身
+      '偏印': [wealth, dayElement],       // 偏印格: 财制枭, 比劫
+      '食神': [wealth, dayElement],       // 食神格: 财流通, 比劫助食
+      '伤官': [sealer, wealth],           // 伤官格: 印制伤, 财化泄
+    };
+    patternYongShen = (typeToElements[pattern.type] || []).filter(Boolean);
+
+    // If pattern is broken, the rescue elements become priority
+    if (pattern.quality === '破格' && pattern.rescue?.length) {
+      // Map rescue tenGods to elements
+      const rescueElements = new Set();
+      for (const rt of pattern.rescue) {
+        const elem = tenGodToElement(rt, dayElement);
+        if (elem) rescueElements.add(elem);
+      }
+      // Broken pattern: rescue elements become yongShen
+      yongShen = [...new Set([...rescueElements, ...yongShen])];
+    }
+
+    // If pattern is 成格, supporting element gets priority in xiShen
+    if (pattern.quality === '成格' && pattern.supporting) {
+      const supElem = patternSupportingToElement(pattern.supporting, dayElement);
+      if (supElem && !yongShen.includes(supElem) && !jiShen.includes(supElem)) {
+        xiShen = [...new Set([supElem, ...xiShen])];
+      }
+    }
+
+    // Pattern jiShen: elements that break THIS pattern
+    const patternTypeToAvoid = {
+      '正官': [producer],  // 伤官克官 — 我生者
+      '伤官': [restrainer], // 正官 — 克我者中的正官
+    };
+    patternJiShen = (patternTypeToAvoid[pattern.type] || []).filter(Boolean);
+    if (patternJiShen.length) {
+      jiShen = [...new Set([...jiShen, ...patternJiShen])];
+    }
+  }
+  // Deduplicate yongShen/jiShen/xiShen
+  jiShen = jiShen.filter(e => !yongShen.includes(e));
+  xiShen = xiShen.filter(e => !yongShen.includes(e) && !jiShen.includes(e));
+
   return {
     yongShen: [...new Set(yongShen)],
     jiShen: [...new Set(jiShen)],
     xiShen: [...new Set(xiShen)],
+    patternYongShen: [...new Set(patternYongShen)],
     climate,
-    summary: `日主${level}，用神取${yongShen.join('、') || '调候'}，忌${jiShen.join('、') || '过旺'}，喜${xiShen.join('、') || '中和'}。调候：${climate.detail}`
+    patternQuality: pattern?.quality || '成格',
+    summary: `日主${level}，用神取${yongShen.join('、') || '调候'}，忌${jiShen.join('、') || '过旺'}，喜${xiShen.join('、') || '中和'}。${pattern?.qualityDetail || ''}调候：${climate.detail}`
   };
+}
+
+// Helper: 十神 → 五行 (given day element)
+function tenGodToElement(tenGodName, dayElement) {
+  const map = {
+    '比肩': dayElement, '劫财': dayElement,
+    '食神': ELEMENT_CYCLE[dayElement], '伤官': ELEMENT_CYCLE[dayElement],
+    '偏财': ELEMENT_RESTRAINT[dayElement], '正财': ELEMENT_RESTRAINT[dayElement],
+    '正官': Object.keys(ELEMENT_RESTRAINT).find(k => ELEMENT_RESTRAINT[k] === dayElement),
+    '七杀': Object.keys(ELEMENT_RESTRAINT).find(k => ELEMENT_RESTRAINT[k] === dayElement),
+    '正印': Object.keys(ELEMENT_CYCLE).find(k => ELEMENT_CYCLE[k] === dayElement),
+    '偏印': Object.keys(ELEMENT_CYCLE).find(k => ELEMENT_CYCLE[k] === dayElement),
+  };
+  return map[tenGodName] || '';
+}
+
+function patternSupportingToElement(supporting, dayElement) {
+  if (supporting.includes('财')) return ELEMENT_RESTRAINT[dayElement] || '';
+  if (supporting.includes('官') || supporting.includes('杀')) return Object.keys(ELEMENT_RESTRAINT).find(k => ELEMENT_RESTRAINT[k] === dayElement) || '';
+  if (supporting.includes('印')) return Object.keys(ELEMENT_CYCLE).find(k => ELEMENT_CYCLE[k] === dayElement) || '';
+  if (supporting.includes('食') || supporting.includes('伤')) return ELEMENT_CYCLE[dayElement] || '';
+  return '';
 }
