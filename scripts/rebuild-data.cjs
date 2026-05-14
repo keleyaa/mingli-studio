@@ -16,8 +16,10 @@ function ensureCsv() {
 const cnchar = require('cnchar');
 require('cnchar-trad');
 require('cnchar-info');
+require('cnchar-radical');
 cnchar.use(require('cnchar-trad'));
 cnchar.use(require('cnchar-info'));
+cnchar.use(require('cnchar-radical'));
 
 // ── Load Kangxi CSV with corrected strokes ──
 ensureCsv();
@@ -130,6 +132,12 @@ const BAD = new Set([
   '嗨','噢','哇','咦','呦','喏','嗬'
 ]);
 
+// ── Curated naming pool: only chars in naming-chars list (minus BAD words) ──
+const CURATED_POOL = new Set(
+  [...NAMING_CHARS].filter(c => !BAD.has(c))
+);
+console.log(`  Curated naming pool: ${CURATED_POOL.size} chars (${NAMING_CHARS.size - CURATED_POOL.size} bad words excluded)`);
+
 // ── Tone from pinyin ──
 function toneFromPinyin(s) {
   if (!s) return 0;
@@ -158,6 +166,173 @@ function autoMeaning(element, strokes, tone) {
   return templates[(strokes + tone) % templates.length];
 }
 
+// ── Radical-aware meaning generation (cnchar-radical) ──
+const RADICAL_MEANING_MAP = {
+  '氵': ['源远流长','清润明净','涵养深厚','川流不息','海纳百川','温润如水','泽润四方','澄明如镜'],
+  '水': ['源远流长','清润明净','涵养深厚','川流不息','海纳百川','温润如水','泽润四方','澄明如镜'],
+  '木': ['根深叶茂','挺拔向上','苍翠挺拔','春华秋实','枝繁叶茂','欣欣向荣','生机盎然','荣茂丰华'],
+  '钅': ['金声玉振','刚柔并济','坚毅果敢','铮铮有声','金玉其质','清正刚健','锐意进取','璀璨光华'],
+  '金': ['金声玉振','刚柔并济','坚毅果敢','铮铮有声','金玉其质','清正刚健','锐意进取','璀璨光华'],
+  '日': ['旭日东升','光明磊落','辉光日新','明德惟馨','灿若星河','朝气蓬勃','赫赫之光','昭明远大'],
+  '亻': ['才德出众','器宇不凡','仪表堂堂','仁德兼备','俊彦之士','品性端方','儒雅风流','出类拔萃'],
+  '人': ['才德出众','器宇不凡','仪表堂堂','仁德兼备','俊彦之士','品性端方','儒雅风流','出类拔萃'],
+  '王': ['美玉无瑕','温润如玉','晶莹剔透','金玉其质','琳琅满目','珍贵美好','瑾瑜光华','如圭如璋'],
+  '玉': ['美玉无瑕','温润如玉','晶莹剔透','金玉其质','琳琅满目','珍贵美好','瑾瑜光华','如圭如璋'],
+  '女': ['兰心蕙质','温婉动人','端庄雅致','秀外慧中','清丽脱俗','仪态万方','柔美娴静','花容月貌'],
+  '艹': ['芳华正茂','清雅芬芳','幽香清远','芝兰玉树','馨香远播','生机盎然','郁郁芊芊','花繁叶茂'],
+  '火': ['热情明朗','光焰万丈','朝气蓬勃','辉光日新','炽盛繁荣','灿烂辉煌','熠熠生辉','旭日东升'],
+  '灬': ['热情明朗','光焰万丈','朝气蓬勃','辉光日新','炽盛繁荣','灿烂辉煌','熠熠生辉','旭日东升'],
+  '土': ['稳重厚实','厚德载物','安如泰山','敦厚温良','脚踏实地','坤厚载物','根深基稳','地久天长'],
+  '山': ['稳如泰山','巍然屹立','岳峙渊渟','高瞻远瞩','耸立挺拔','气势磅礴','崇高伟大','岿然不动'],
+  '石': ['坚如磐石','岿然不动','刚正不阿','砥柱中流','坚实可靠','磊落光明','稳固如山','晶莹如玉'],
+  '心': ['心怀天下','志向远大','心思缜密','仁心仁德','思虑深远','虚怀若谷','心明眼亮','深思远虑'],
+  '忄': ['心怀天下','志向远大','心思缜密','仁心仁德','思虑深远','虚怀若谷','心明眼亮','深思远虑'],
+  '言': ['一言九鼎','信实可靠','言出必行','见识卓越','语妙天下','言简意赅','诚信笃实','谈吐不凡'],
+  '讠': ['一言九鼎','信实可靠','言出必行','见识卓越','语妙天下','言简意赅','诚信笃实','谈吐不凡'],
+  '力': ['自强不息','功成名就','奋发有为','勇毅果敢','建功立业','坚韧不拔','锐意进取','卓尔不凡'],
+  '刂': ['锋芒初露','锐不可当','刚正果断','刚毅果决','当机立断','勇往直前','锐气勃发','刻不容缓'],
+  '宀': ['家道昌盛','安定从容','安居乐业','宜室宜家','宝宅安宁','家和万事','宅心仁厚','富贵荣华'],
+  '辶': ['前程似锦','通达四方','远行千里','进取向上','步步高升','鹏程万里','一帆风顺','通衢广陌'],
+  '走': ['前程似锦','通达四方','远行千里','进取向上','步步高升','鹏程万里','一帆风顺','通衢广陌'],
+  '月': ['明月清风','冰清玉洁','皎洁明亮','月华如水','清辉遍洒','朗月清风','明净澄澈','皓月当空'],
+  '纟': ['锦绣前程','精细入微','锦心绣口','经天纬地','华美绚烂','绵延不绝','细致周详','雅致秀丽'],
+  '礻': ['祥瑞降临','福泽深厚','吉星高照','天赐祥瑞','神清气爽','瑞气祥和','福德深厚','紫气东来'],
+  '弓': ['引而不发','志向高远','张弛有度','志存高远','弦歌不辍','展翅高飞','弓如满月','蓄势待发'],
+  '舟': ['扬帆远航','乘风破浪','一帆风顺','舟行万里','同舟共济','千帆竞发','逆水行舟','轻舟已过'],
+  '鸟': ['鹏程万里','鹤立鸡群','飞黄腾达','一飞冲天','翱翔天际','凤舞九天','鸿鹄之志','燕舞春风'],
+  '鱼': ['如鱼得水','年年有余','鱼跃龙门','游刃有余','锦鳞游泳','自由自在','吉庆有余','富贵有余'],
+  '雨': ['春风化雨','润泽万物','甘霖普降','雨露均沾','及时甘雨','惠风和畅','沛雨甘霖','雨过天青'],
+  '马': ['马到成功','一马当先','龙马精神','千里骏马','策马扬鞭','快马加鞭','万马奔腾','骏马驰骋'],
+  '车': ['车载斗量','满载而归','前程万里','并驾齐驱','学富五车','车载而归','轻车熟路','一日千里'],
+  '禾': ['五谷丰登','硕果累累','丰衣足食','春华秋实','嘉禾瑞穗','丰收在望','硕果满枝','国泰民丰'],
+  '竹': ['虚怀若竹','节节高升','挺拔不屈','坚韧有节','高风亮节','虚心劲节','青竹挺秀','竹报平安'],
+  '田': ['良田沃土','根基稳固','耕读传家','田园丰饶','家业兴旺','厚土深耕','沃野千里','根深叶茂'],
+  '贝': ['珍贵无双','价值连城','如获至宝','财富丰盈','宝贵珍奇','光耀门楣','品贵如金','才高八斗'],
+  '足': ['脚踏实地','足智多谋','捷足先登','昂首阔步','健步如飞','稳步前进','立足高远','行稳致远'],
+  '立': ['顶天立地','巍然屹立','卓立不群','独立不倚','建功立名','鹤立鸡群','昂然挺立','立身行道'],
+  '羽': ['轻灵飘逸','羽翼渐丰','展翅高飞','轻如鸿羽','飘飘欲仙','羽化登仙','飘逸洒脱','扶摇直上'],
+  '彡': ['轻灵飘逸','羽翼渐丰','展翅高飞','轻如鸿羽','飘飘欲仙','羽化登仙','飘逸洒脱','扶摇直上'],
+  '犬': ['忠心耿耿','勇往直前','赤胆忠心','锐意进取','忠诚可靠','勇毅坚定','守信重义','赤诚待人'],
+  '犭': ['忠心耿耿','勇往直前','赤胆忠心','锐意进取','忠诚可靠','勇毅坚定','守信重义','赤诚待人'],
+  '门': ['门庭赫奕','光耀门楣','门第书香','匠门之后','开门见山','广开门路','龙门一跃','朱门绣户'],
+  '口': ['出口成章','口若悬河','妙语连珠','金口玉言','语出惊人','谈笑风生','言为心声','和颜悦色'],
+  '目': ['高瞻远瞩','目光如炬','明察秋毫','洞若观火','眼明心亮','一目了然','远见卓识','明辨是非'],
+  '衣': ['衣锦荣归','华服盛装','仪表堂堂','文采华章','锦上添花','雍容华贵','风姿绰约','仪态万方'],
+  '衤': ['衣锦荣归','华服盛装','仪表堂堂','文采华章','锦上添花','雍容华贵','风姿绰约','仪态万方'],
+  '米': ['丰衣足食','五谷丰登','仓廪殷实','精粮满仓','国富民丰','积谷防饥','硕果满仓','春华秋实'],
+  '巾': ['经纬天下','井然有序','条理分明','衣冠楚楚','井然不紊','有条不紊','文理密察','端正有序'],
+  '广': ['胸怀广阔','广纳百川','宽厚大度','高堂广厦','博施济众','广阔天地','厚德广施','恩泽广被'],
+  '龙': ['龙腾虎跃','龙马精神','气吞山河','龙飞凤舞','人中龙凤','云龙风虎','飞龙在天','龙凤呈祥'],
+  '风': ['风华正茂','风度翩翩','风姿卓越','雷厉风行','春风化雨','云淡风轻','意气风发','风清气正'],
+};
+
+const RADICAL_GENDER_MAP = {
+  '女': 'female', '艹': 'female', '纟': 'female', '月': 'female',
+  '雨': 'female', '羽': 'female', '彡': 'female', '风': 'female',
+  '钅': 'male', '刂': 'male', '力': 'male', '弓': 'male',
+  '石': 'male', '山': 'male', '火': 'male', '龙': 'male',
+  '马': 'male', '车': 'male', '犬': 'male', '犭': 'male',
+  '贝': 'male', '门': 'male', '舟': 'male', '鸟': 'male',
+};
+
+const RADICAL_STYLE_MAP = {
+  '氵': [['poetic','balanced'],['classic','poetic']],
+  '水': [['poetic','balanced'],['classic','poetic']],
+  '木': [['balanced','classic'],['poetic','balanced']],
+  '钅': [['classic','modern'],['classic','balanced']],
+  '金': [['classic','modern'],['classic','balanced']],
+  '日': [['bright','classic'],['bright','balanced']],
+  '亻': [['classic','balanced'],['balanced','modern']],
+  '人': [['classic','balanced'],['balanced','modern']],
+  '王': [['poetic','classic'],['classic','balanced']],
+  '玉': [['poetic','classic'],['classic','balanced']],
+  '女': [['poetic','bright'],['classic','poetic']],
+  '艹': [['poetic','bright'],['bright','modern']],
+  '火': [['bright','classic'],['bright','modern']],
+  '灬': [['bright','classic'],['bright','modern']],
+  '土': [['classic','balanced'],['balanced','modern']],
+  '山': [['classic','balanced'],['poetic','classic']],
+  '石': [['classic','balanced'],['classic','modern']],
+  '心': [['classic','balanced'],['balanced','modern']],
+  '忄': [['classic','balanced'],['balanced','modern']],
+  '言': [['classic','balanced'],['classic','modern']],
+  '讠': [['classic','balanced'],['classic','modern']],
+  '力': [['classic','modern'],['balanced','modern']],
+  '刂': [['classic','modern'],['classic','balanced']],
+  '宀': [['classic','balanced'],['poetic','classic']],
+  '辶': [['modern','balanced'],['classic','balanced']],
+  '走': [['modern','balanced'],['classic','balanced']],
+  '月': [['poetic','bright'],['classic','poetic']],
+  '纟': [['poetic','classic'],['bright','poetic']],
+  '礻': [['classic','poetic'],['classic','balanced']],
+  '弓': [['classic','balanced'],['classic','modern']],
+  '舟': [['modern','poetic'],['balanced','modern']],
+  '鸟': [['poetic','classic'],['bright','poetic']],
+  '鱼': [['poetic','balanced'],['classic','poetic']],
+  '雨': [['poetic','bright'],['classic','poetic']],
+  '马': [['classic','modern'],['balanced','modern']],
+  '车': [['modern','balanced'],['classic','modern']],
+  '禾': [['classic','balanced'],['balanced','modern']],
+  '竹': [['poetic','classic'],['classic','balanced']],
+  '田': [['classic','balanced'],['balanced','modern']],
+  '贝': [['classic','modern'],['balanced','modern']],
+  '足': [['modern','balanced'],['classic','balanced']],
+  '立': [['classic','modern'],['balanced','modern']],
+  '羽': [['poetic','bright'],['classic','poetic']],
+  '彡': [['poetic','bright'],['classic','poetic']],
+  '犬': [['classic','modern'],['balanced','modern']],
+  '犭': [['classic','modern'],['balanced','modern']],
+  '门': [['classic','balanced'],['classic','modern']],
+  '口': [['balanced','modern'],['classic','balanced']],
+  '目': [['classic','balanced'],['bright','classic']],
+  '衣': [['classic','poetic'],['poetic','balanced']],
+  '衤': [['classic','poetic'],['poetic','balanced']],
+  '米': [['classic','balanced'],['balanced','modern']],
+  '巾': [['classic','balanced'],['balanced','modern']],
+  '广': [['classic','balanced'],['poetic','classic']],
+  '龙': [['classic','bright'],['classic','poetic']],
+  '风': [['poetic','bright'],['classic','poetic']],
+};
+
+const ELEMENT_STYLE_FALLBACK = {
+  '木': [['balanced','classic'],['poetic','balanced']],
+  '火': [['bright','classic'],['bright','modern']],
+  '土': [['classic','balanced'],['balanced','modern']],
+  '金': [['classic','modern'],['classic','balanced']],
+  '水': [['poetic','balanced'],['classic','poetic']],
+};
+
+function generateRadicalMeaning(char, element, strokes, tone) {
+  try {
+    const ri = cnchar.radical(char);
+    const radical = ri?.[0]?.radical;
+    if (radical && RADICAL_MEANING_MAP[radical]) {
+      const phrases = RADICAL_MEANING_MAP[radical];
+      const cp = char.codePointAt(0);
+      const elemIdx = ['木','火','土','金','水'].indexOf(element);
+      const idx = Math.abs(cp + elemIdx * 31 + tone * 7 + strokes * 13) % phrases.length;
+      return phrases[idx];
+    }
+  } catch {}
+  return autoMeaning(element, strokes, tone);
+}
+
+function assignGender(radical, element) {
+  if (radical && RADICAL_GENDER_MAP[radical]) return RADICAL_GENDER_MAP[radical];
+  if (element === '火' || element === '金') return 'male';
+  if (element === '水') return 'neutral';
+  return 'neutral';
+}
+
+function assignTags(char, radical, element, tone) {
+  const options = (radical && RADICAL_STYLE_MAP[radical])
+    ? RADICAL_STYLE_MAP[radical]
+    : (ELEMENT_STYLE_FALLBACK[element] || [['balanced','classic']]);
+  const cp = char.codePointAt(0);
+  const idx = Math.abs(cp + tone) % options.length;
+  return options[idx];
+}
+
 // ── Process all unique chars from Kangxi CSV ──
 console.log('Processing characters (this may take a minute)...');
 const allChars = [...new Set(kxMap.keys())].sort();
@@ -168,6 +343,7 @@ let skippedNoElement = 0;
 let skippedNoTone = 0;
 let skippedBadWord = 0;
 let skippedStrokeRange = 0;
+let skippedNotCurated = 0;
 
 for (const char of allChars) {
   processed++;
@@ -211,25 +387,29 @@ for (const char of allChars) {
   // Correct Kangxi stroke
   const strokes = correctKangxiStroke(char, rawStrokes);
 
-  // Use manual meaning if available, else auto-generate
-  const meaning = manualMeanings.get(char) || autoMeaning(element, strokes, tone);
-  const gender = manualGenders.get(char) || 'neutral';
+  // Curation gate: only include chars in the curated naming pool
+  if (!CURATED_POOL.has(char)) { skippedNotCurated++; continue; }
+
+  // Get radical for meaning generation
+  let radical = '';
+  try {
+    const ri = cnchar.radical(char);
+    radical = ri?.[0]?.radical || '';
+  } catch {}
+
+  // Use manual meaning if available, else radical-aware generated meaning
+  const meaning = manualMeanings.get(char)
+    || generateRadicalMeaning(char, element, strokes, tone);
+  const gender = manualGenders.get(char) || assignGender(radical, element);
   const existingTags = manualTags.get(char);
-  let tags;
-  if (existingTags) {
-    tags = existingTags;
-  } else if (NAMING_CHARS.has(char)) {
-    tags = ['balanced', 'kangxi'];
-  } else {
-    tags = ['kangxi'];
-  }
+  const tags = existingTags || assignTags(char, radical, element, tone);
 
   results.push({ char, strokes, element, tone, pinyin, gender, tags, meaning });
 }
 
 console.log(`\nDone processing.`);
 console.log(`  Total kept: ${results.length}`);
-console.log(`  Skipped: noElement=${skippedNoElement}, noTone=${skippedNoTone}, badWord=${skippedBadWord}, strokeRange=${skippedStrokeRange}`);
+console.log(`  Skipped: noElement=${skippedNoElement}, noTone=${skippedNoTone}, badWord=${skippedBadWord}, strokeRange=${skippedStrokeRange}, notCurated=${skippedNotCurated}`);
 
 // ── Count stats ──
 const elemCounts = {}, toneCounts = {}, genderCounts = {};
@@ -315,9 +495,9 @@ output += `];
 export const CHARACTERS = [
 `;
 
-// Sort: manual chars first, then by element, then by strokes
+// Sort: manual chars first, then radical-generated chars grouped by element
 const manualOut = results.filter(c => manualMeanings.has(c.char));
-const autoOut = results.filter(c => !manualMeanings.has(c.char));
+const promotedOut = results.filter(c => !manualMeanings.has(c.char));
 
 // Write manual chars first
 output += `  // === 手工精选字 (${manualOut.length}字) ===\n`;
@@ -325,10 +505,11 @@ for (const c of manualOut) {
   output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
 }
 
-// Write auto-generated chars grouped by element
+// Write radical-generated chars grouped by element
 for (const elem of ['木','火','土','金','水']) {
-  const group = autoOut.filter(c => c.element === elem);
-  output += `\n  // === 康熙字库 · ${elem} (${group.length}字) ===\n`;
+  const group = promotedOut.filter(c => c.element === elem);
+  if (group.length === 0) continue;
+  output += `\n  // === ${elem}元素 · 部首释义 (${group.length}字) ===\n`;
   for (const c of group) {
     output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
   }
@@ -358,4 +539,4 @@ export const BAD_WORDS = [
 fs.writeFileSync('src/data.js', output, 'utf8');
 const size = (fs.statSync('src/data.js').size / 1024).toFixed(1);
 console.log(`Generated src/data.js: ${size} KB`);
-console.log(`Total characters: ${results.length} (manual: ${manualOut.length}, auto: ${autoOut.length})`);
+console.log(`Total characters: ${results.length} (manual: ${manualOut.length}, promoted: ${promotedOut.length})`);

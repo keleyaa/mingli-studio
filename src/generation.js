@@ -220,6 +220,8 @@ export function compareName(rawInput = {}) {
 
 function getCandidateChars(input) {
   return CHARACTERS.filter((item) => {
+    // Defensive: exclude kangxi-only chars (should not exist post-rebuild)
+    if (!item.tags.some(t => t !== 'kangxi')) return false;
     const genderOk = input.gender === 'neutral' || item.gender === 'neutral' || item.gender === input.gender;
     const styleOk = input.style === 'balanced' || item.tags.includes(input.style) || item.tags.includes('balanced');
     return genderOk && styleOk;

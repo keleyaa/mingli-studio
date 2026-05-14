@@ -17,6 +17,7 @@
     "@playwright/test": "^1.60.0",
     "cnchar": "^3.2.6",
     "cnchar-info": "^3.2.6",
+    "cnchar-radical": "^3.2.6",
     "cnchar-trad": "^3.2.6",
     "vite": "^8.0.0",
     "vitest": "^4.0.0"
