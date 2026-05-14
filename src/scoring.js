@@ -45,19 +45,20 @@ export function scoreName(surname, givenChars, analysis) {
     breakdown.meaning  * NAME_SCORE_WEIGHTS.meaning +
     breakdown.shape    * NAME_SCORE_WEIGHTS.shape;
 
-  const baseScore = clampInt(30 + weighted * 0.7, 0, 30, 88);
+  // Base = weighted directly, ceiling high enough for spread
+  const baseScore = clampInt(Math.round(weighted), 0, 30, 88);
 
-  // Small bonuses: shensha + hexagram + daYun + zodiac (cap ±3 each)
+  // Micro-bonuses: shensha + hexagram + daYun + zodiac (±1-2 each, total ~±4)
   const shenShaBonus = scoreShenShaBonus(elements, analysis.bazi?.extendedShenSha);
-  const hexagramBonus = getHexagramFortune(hexagram);
-  const daYunBonus = scoreDaYunBonus(elements, analysis.bazi?.fortunes);
+  const hexagramBonus = Math.round(getHexagramFortune(hexagram) * 0.5);
+  const daYunBonus = Math.round(scoreDaYunBonus(elements, analysis.bazi?.fortunes) * 0.5);
   const zodiacBonus = scoreZodiacBonus(elements, analysis.bazi?.zodiac);
   const bonusTotal = shenShaBonus + hexagramBonus + daYunBonus + zodiacBonus;
 
   const confidence = calcNameConfidence(givenChars);
   const confidencePenalty = Math.round((100 - confidence) / 6);
 
-  const score = clampInt(baseScore + bonusTotal - confidencePenalty, 0, 30, 99);
+  const score = clampInt(baseScore + bonusTotal - confidencePenalty, 0, 20, 98);
 
   const scoringModel = {
     weights: NAME_SCORE_WEIGHTS,
@@ -145,20 +146,25 @@ function scoreElement(elements, needs) {
 // ── Bazi-core scoring (用神/格局/通关/调候) ──
 
 // 用神契合度: yongShen/xiShen/jiShen alignment → 0-100
+// Wide deliberate spread for differentiation:
+//   2 yongShen + 0 jiShen = 100 (perfect)
+//   1 yongShen + 1 xiShen  = 72
+//   1 yongShen + 0 xiShen  = 60
+//   0 yongShen + 2 xiShen  = 55
+//   0 yongShen + 0 xiShen  = 25
+//   1 yongShen + 1 jiShen  = 30
+//   0 yongShen + 1 jiShen  = 10
 function scoreYongJiCore(elements, yongJi) {
-  if (!yongJi) return 40;
-  let score = 34;
-  for (const element of elements) {
-    if (yongJi.yongShen?.includes(element)) score += 28;
-    else if (yongJi.xiShen?.includes(element)) score += 16;
-    else if (yongJi.jiShen?.includes(element)) score -= 24;
-  }
-  // Bonus for hitting all yongShen elements
-  const hits = elements.filter(e => yongJi.yongShen?.includes(e)).length;
-  if (hits >= 2) score += 12;
-  // Penalty for hitting any jiShen
-  const jiHits = elements.filter(e => yongJi.jiShen?.includes(e)).length;
-  if (jiHits >= 2) score -= 16;
+  if (!yongJi) return 20;
+  let score = 20;
+  const yHits = elements.filter(e => yongJi.yongShen?.includes(e)).length;
+  const xHits = elements.filter(e => yongJi.xiShen?.includes(e)).length;
+  const jHits = elements.filter(e => yongJi.jiShen?.includes(e)).length;
+  score += yHits * 40;
+  score += xHits * 15;
+  score -= jHits * 40;
+  if (yHits >= 2 && jHits === 0) score += 10; // perfect yongShen match
+  if (jHits >= 2) score -= 20;                  // double jiShen disaster
   return clampInt(score, 0, 10, 100);
 }
 
@@ -230,7 +236,7 @@ function scoreShenShaBonus(elements, extendedShenSha) {
       if (elements.some(e => ELEMENT_RESTRAINT[e] === elem)) score += 1; // restrains the inauspicious
     }
   }
-  return clampInt(score, -3, -3, 3);
+  return clampInt(score, -2, -2, 2);
 }
 
 function scoreZodiacBonus(elements, zodiac) {
@@ -241,7 +247,7 @@ function scoreZodiacBonus(elements, zodiac) {
   for (const e of elements) {
     if (prefs.likes && [...prefs.likes].some(l => e === l)) score += 1;
   }
-  return clampInt(score, -2, -2, 2);
+  return clampInt(score, -1, -1, 1);
 }
 
 // 大运 bonus: check name-element compatibility with current/future 大运
@@ -509,9 +515,9 @@ function scoreShape(givenStrokes, givenChars) {
 }
 
 function getGrade(score) {
-  if (score >= 92) return '优选';
-  if (score >= 84) return '稳妥';
-  if (score >= 74) return '可用';
+  if (score >= 90) return '优选';
+  if (score >= 80) return '稳妥';
+  if (score >= 70) return '可用';
   return '备选';
 }
 

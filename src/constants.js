@@ -69,20 +69,19 @@ export const ELEMENT_RESTRAINT = {
   金: '木',
   水: '火'
 };
-// Bazi-core (80%): 用神/五行/格局/通关/调候 drive the score
-// Quality (20%): 五格/音律/三才/寓意/字形 as tiebreakers
+// 用神派评分: 用神Gate定基础分(60%), 品质维度拉差距(40%)
 export const NAME_SCORE_WEIGHTS = {
-  yongJi:    0.30,  // 用神契合
-  element:   0.20,  // 五行补益
-  pattern:   0.15,  // 格局顺应
-  bridge:    0.10,  // 通关调和
+  yongJi:    0.20,  // 用神契合 (Gate driver)
+  element:   0.12,  // 五行补益
+  pattern:   0.10,  // 格局顺应
+  bridge:    0.08,  // 通关调和
   climate:   0.05,  // 调候修正
-  // --- quality tiebreakers ---
-  wuge:      0.08,  // 五格数理
-  phonetic:  0.05,  // 音律读感
-  sancai:    0.03,  // 三才配置
-  meaning:   0.02,  // 寓意深度
-  shape:     0.02,  // 字形美感
+  // --- quality differentiators ---
+  wuge:      0.15,  // 五格数理
+  phonetic:  0.10,  // 音律读感
+  sancai:    0.08,  // 三才配置
+  meaning:   0.07,  // 寓意深度
+  shape:     0.05,  // 字形美感
 };
 
 // Diao Hou (climate adjustment) reference: 穷通宝鉴
