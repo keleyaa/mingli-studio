@@ -15,6 +15,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('lunar-javascript')) return 'lunar';
           if (id.includes('strokes.js')) return 'strokes';
+          if (id.includes('data.js')) return 'data';
           if (id.includes('china-division')) return 'places-data';
         }
       }

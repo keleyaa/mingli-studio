@@ -1,0 +1,634 @@
+import { ELEMENT_CYCLE, ELEMENT_RESTRAINT, NAME_SCORE_WEIGHTS, clampInt } from './constants.js';
+import { BAD_WORDS } from './data.js';
+import { calcSancai, calcWuge, countLuckyWuge, elementRelation, evaluateSancai } from './wuge.js';
+import { checkZodiacChar, getZodiacPrefs } from './zodiac.js';
+import { scoreGlyphBalance, getGlyphDescription } from './glyph.js';
+import { getHexagram, getHexagramFortune } from './hexagram.js';
+
+export function scoreName(surname, givenChars, analysis) {
+  const fullName = `${surname.text}${givenChars.map((item) => item.char).join('')}`;
+  const givenName = givenChars.map((item) => item.char).join('');
+  const elements = givenChars.map((item) => item.element);
+  const strokes = {
+    surname: surname.strokes,
+    given: givenChars.map((item) => item.strokes)
+  };
+  const wuge = calcWuge(surname.strokes, strokes.given);
+  const hexagram = getHexagram(wuge.zongge);
+  const sancai = calcSancai(wuge);
+  const sancaiEval = evaluateSancai(sancai);
+  const breakdown = {
+    element: scoreElement(elements, analysis.needs, analysis.yongJi),
+    phonetic: scorePhonetic(surname.text, givenChars),
+    strokes: scoreWuge(wuge, sancaiEval),
+    meaning: scoreMeaning(givenChars, analysis.input.style),
+    shape: scoreShape(strokes.given, givenChars)
+  };
+  const yongJiBonus = scoreYongJi(elements, analysis.yongJi);
+  const tenGodBonus = scoreTenGodCompatibility(elements, analysis.bazi?.dayStem, analysis.bazi?.dayElement, analysis.bazi?.pattern);
+  const daYunBonus = scoreDaYunBonus(elements, analysis.bazi?.fortunes);
+  const weighted =
+    breakdown.element * NAME_SCORE_WEIGHTS.element +
+    breakdown.phonetic * NAME_SCORE_WEIGHTS.phonetic +
+    breakdown.strokes * NAME_SCORE_WEIGHTS.strokes +
+    breakdown.meaning * NAME_SCORE_WEIGHTS.meaning +
+    breakdown.shape * NAME_SCORE_WEIGHTS.shape +
+    sancaiEval.score * NAME_SCORE_WEIGHTS.sancai +
+    yongJiBonus +
+    tenGodBonus +
+    daYunBonus +
+    getHexagramFortune(hexagram);
+  const baseScore = clampInt(50 + (weighted - 70) * 2.1, 0, 30, 99);
+  const confidence = calcNameConfidence(givenChars);
+  const confidencePenalty = Math.round((100 - confidence) / 6);
+  const score = clampInt(baseScore - confidencePenalty, 0, 30, 99);
+  const scoringModel = {
+    weights: NAME_SCORE_WEIGHTS,
+    weightedRaw: Math.round(weighted),
+    yongJiBonus,
+    tenGodBonus,
+    daYunBonus,
+    confidencePenalty,
+    note: `评分口径：五行28% + 音律14% + 数理28% + 寓意12% + 字形8% + 三才10% + 用神${yongJiBonus >= 0 ? '+' : ''}${yongJiBonus} + 十神${tenGodBonus >= 0 ? '+' : ''}${tenGodBonus} + 大运${daYunBonus >= 0 ? '+' : ''}${daYunBonus} + 卦象${getHexagramFortune(hexagram) >= 0 ? '+' : ''}${getHexagramFortune(hexagram)}；置信扣分${confidencePenalty}。`
+  };
+
+  return {
+    fullName,
+    surname: surname.text,
+    givenName,
+    baseScore,
+    score,
+    confidence,
+    confidencePenalty,
+    grade: getGrade(score),
+    elements,
+    strokes,
+    wuge,
+    sancai,
+    sancaiEval,
+    wugeLucky: countLuckyWuge(wuge),
+    breakdown,
+    yongJiBonus,
+    tenGodBonus,
+    daYunBonus,
+    hexagram,
+    yongJiHit: buildYongJiHit(elements, analysis.yongJi),
+    scoringModel,
+    assessment: buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score),
+    estimatedChars: givenChars.filter((item) => item.source === 'estimated').map((item) => item.char),
+    meaning: givenChars.map((item) => `${item.char}：${item.meaning}`).join('；'),
+    note: buildNote(givenChars, analysis.needs, score)
+  };
+}
+
+function calcNameConfidence(givenChars) {
+  const estimatedCount = givenChars.filter((item) => item.source === 'estimated').length;
+  if (!estimatedCount) return 100;
+  const singlePenalty = givenChars.length === 1 ? 8 : 0;
+  const confidence = 100 - estimatedCount * 14 - singlePenalty;
+  return clampInt(confidence, 100, 68, 100);
+}
+
+function scoreElement(elements, needs, yongJi) {
+  const primary = needs[0];
+  const secondary = needs[1];
+  const tertiary = needs[2];
+  let score = 34;
+  let matches = 0;
+  for (const element of elements) {
+    if (element === primary) {
+      score += 24;
+      matches += 1;
+    } else if (element === secondary) {
+      score += 16;
+      matches += 1;
+    } else if (element === tertiary) {
+      score += 8;
+    } else if (element === ELEMENT_CYCLE[primary]) {
+      score += 4;
+    } else if (element === ELEMENT_RESTRAINT[primary]) {
+      score -= 10;
+    } else if (needs.slice(3).includes(element)) {
+      score -= 6;
+    } else {
+      score -= 2;
+    }
+  }
+  if (new Set(elements).size > 1) score += 6;
+  else score -= 8;
+  if (matches >= 2) score += 10;
+  else if (!matches) score -= 8;
+
+  // 用神/忌神 bonus — integrates yongJi analysis into element scoring
+  if (yongJi) {
+    for (const element of elements) {
+      if (yongJi.yongShen?.includes(element)) score += 10;
+      if (yongJi.xiShen?.includes(element)) score += 6;
+      if (yongJi.jiShen?.includes(element)) score -= 20;
+    }
+  }
+
+  return clampInt(score, 0, 18, 100);
+}
+
+// 用神 bonus as standalone contribution to weighted score
+function scoreYongJi(elements, yongJi) {
+  if (!yongJi) return 0;
+  let score = 0;
+  for (const element of elements) {
+    if (yongJi.yongShen?.includes(element)) score += 14;
+    if (yongJi.xiShen?.includes(element)) score += 8;
+    if (yongJi.jiShen?.includes(element)) score -= 28;
+  }
+  return clampInt(score, 0, -20, 24);
+}
+
+// 大运 bonus: check name-element compatibility with current/future 大运
+function scoreDaYunBonus(elements, fortunes) {
+  if (!fortunes?.profiles?.length) return 0;
+  const profile = fortunes.profiles[0];
+  if (!profile.daYun?.length) return 0;
+  const currentYear = fortunes.currentYear;
+
+  // Check current + next 2 大运 (covering ~30 years for child naming)
+  const relevantDaYun = [];
+  for (const dy of profile.daYun) {
+    if (dy.startYear <= currentYear && dy.endYear >= currentYear) relevantDaYun.push(dy);
+    else if (dy.startYear > currentYear && relevantDaYun.length < 3) relevantDaYun.push(dy);
+  }
+
+  let score = 0;
+  for (const dy of relevantDaYun.slice(0, 3)) {
+    if (!dy.stemElement) continue;
+    for (const e of elements) {
+      const rel = elementRelation(dy.stemElement, e);
+      if (rel === '生入') score += 4;
+      else if (rel === '生出') score += 5;
+      else if (rel === '比和') score += 3;
+      else if (rel === '克入') score -= 4;
+      else if (rel === '克出') score -= 6;
+    }
+  }
+  return clampInt(score, -8, -8, 14);
+}
+
+// 十神契合度: name element → 十神 relation to 日主, scored per pattern
+function scoreTenGodCompatibility(elements, dayStem, dayElement, pattern) {
+  if (!dayStem || !dayElement || !pattern) return 0;
+  let score = 0;
+  for (const e of elements) {
+    const tg = getTenGod(dayElement, e, dayStem);
+    // Favorable 十神 per pattern
+    const favorable = getFavorableTenGods(pattern.pattern);
+    if (favorable.includes(tg)) score += 8;
+  }
+  return clampInt(score, -8, -8, 16);
+}
+
+function getTenGod(dayElement, targetElement, dayStem) {
+  if (!dayElement || !targetElement) return '';
+  if (dayElement === targetElement) {
+    // Need dayStem yin-yang to distinguish 比肩 vs 劫财
+    // Simplified: use element only
+    return '比劫';
+  }
+  if (ELEMENT_CYCLE[dayElement] === targetElement) return '食伤'; // 我生
+  if (ELEMENT_CYCLE[targetElement] === dayElement) return '印星'; // 生我
+  if (ELEMENT_RESTRAINT[dayElement] === targetElement) return '财星'; // 我克
+  if (ELEMENT_RESTRAINT[targetElement] === dayElement) return '官杀'; // 克我
+  return '';
+}
+
+function getFavorableTenGods(patternName) {
+  const map = {
+    '正官格': ['财星', '印星'],
+    '七杀格': ['食伤', '印星'],
+    '正财格': ['食伤', '官杀'],
+    '偏财格': ['食伤', '官杀'],
+    '正印格': ['官杀', '比劫'],
+    '偏印格': ['财星', '比劫'],
+    '食神格': ['财星', '比劫'],
+    '伤官格': ['财星', '印星'],
+    '建禄格': ['食伤', '财星', '官杀'],
+    '月刃格': ['官杀', '食伤', '印星'],
+    '杂格': ['印星', '比劫'],
+    // 专旺格: 宜食伤泄秀, 财星耗身
+    '曲直格': ['食伤', '财星'], '炎上格': ['食伤', '财星'], '稼穑格': ['食伤', '财星'],
+    '从革格': ['食伤', '财星'], '润下格': ['食伤', '财星'],
+    // 从格: 从旺势, 宜生扶旺神
+    '从木格': ['印星', '比劫'], '从火格': ['印星', '比劫'], '从土格': ['印星', '比劫'],
+    '从金格': ['印星', '比劫'], '从水格': ['印星', '比劫'],
+    // 化气格: 宜生扶化神
+    '化气格': ['印星', '比劫']
+  };
+  return map[patternName] || ['印星', '比劫'];
+}
+
+function buildYongJiHit(elements, yongJi) {
+  if (!yongJi) return { yong: [], xi: [], ji: [], text: '' };
+  const result = {
+    yong: elements.filter(e => yongJi.yongShen?.includes(e)),
+    xi: elements.filter(e => yongJi.xiShen?.includes(e)),
+    ji: elements.filter(e => yongJi.jiShen?.includes(e))
+  };
+  const parts = [];
+  if (result.yong.length) parts.push(`用神命中${result.yong.join('、')}(+14)`);
+  if (result.xi.length) parts.push(`喜神命中${result.xi.join('、')}(+8)`);
+  if (result.ji.length) parts.push(`⚠ 忌神${result.ji.join('、')}(-28)`);
+  result.text = parts.join('；');
+  return result;
+}
+
+function scorePhonetic(surnameText, givenChars) {
+  const tones = givenChars.map((item) => item.tone);
+  const pinyins = givenChars.map((item) => item.pinyin || '');
+  let score = 52;
+  if (tones.length === 1) {
+    score += tones[0] === 4 ? 4 : 12;
+    if (surnameText.length === 1 && tones[0] === 3) score -= 10;
+    // Near-homophone check for single-char names
+    if (pinyins[0] && isBadHomophone(pinyins[0])) score -= 16;
+    return clampInt(score, 0, 24, 94);
+  }
+  // Tone variety
+  if (tones[0] !== tones[1]) score += 18;
+  else score -= 8;
+  if (new Set(tones).size === tones.length) score += 6;
+  score -= tones.filter((tone) => tone === 4).length * 4;
+
+  // Tone sandhi with surname
+  const surnamePinyin = getSurnamePinyin(surnameText);
+  if (surnameText.length === 1 && surnamePinyin && tones[0] === 3) {
+    const surnameTone = getPinyinTone(surnamePinyin);
+    if (surnameTone === 3) score += 4; // 3+3 → 2+3 sandhi sounds better in practice
+  }
+  if (surnameText.length === 1 && tones[0] === 3) score -= 4;
+  else if (surnameText.length === 1) score += 6;
+
+  // Pinyin-based analysis (when pinyin data is available)
+  if (pinyins.every(p => p)) {
+    // Tone sandhi (上声连读变调): two consecutive 3rd tones
+    if (tones.length === 2 && tones[0] === 3 && tones[1] === 3) score += 6;
+
+    // 双声 (same initial consonant)
+    const initials = pinyins.map(getInitial);
+    if (initials[0] && initials[1] && initials[0] === initials[1]) {
+      score -= initials[0].length <= 1 ? 10 : 4;
+    }
+
+    // 叠韵 (same final)
+    const finals = pinyins.map(getFinal);
+    if (finals[0] && finals[1] && finals[0] === finals[1]) score += 6;
+
+    // 平仄 analysis
+    const zeTones = tones.filter(t => t === 3 || t === 4);
+    if (tones.length === 2 && zeTones.length === 1) score += 8;
+
+    // Resonant finals bonus
+    const resonantFinals = finals.filter(f => /[nŋ]/.test(f) || /[aeo]ng/.test(f));
+    if (resonantFinals.length >= 1) score += 4;
+
+    // Avoid harsh consonant clusters
+    const harshInitials = ['zh', 'ch', 'sh', 'z', 'c', 's', 'r'];
+    if (harshInitials.includes(initials[0]) && harshInitials.includes(initials[1])) score -= 4;
+
+    // 五音 matching — traditional phonology harmony check
+    const wuyin = initials.map(getWuYin);
+    if (wuyin[0] && wuyin[1] && wuyin[0] !== wuyin[1]) score += 4; // different 五音 categories = richer sound
+
+    // Near-homophone check
+    if (isBadHomophone(pinyins.join(''))) score -= 12;
+  }
+
+  return clampInt(score, 0, 24, 96);
+}
+
+// Map initial to 五音 (宫商角徵羽)
+function getWuYin(initial) {
+  const map = {
+    g: '宫', k: '宫', h: '宫',
+    zh: '商', ch: '商', sh: '商', r: '商', z: '商', c: '商', s: '商',
+    j: '角', q: '角', x: '角', y: '角',
+    d: '徵', t: '徵', n: '徵', l: '徵',
+    b: '羽', p: '羽', m: '羽', f: '羽', w: '羽'
+  };
+  return map[initial] || '';
+}
+
+// Near-homophone bad word detection
+const BAD_HOMOPHONES = new Set([
+  'si', 'shasi', 'wang', 'bing', 'jiong', 'qiong', 'jian', 'yin',
+  'yao', 'gui', 'shang', 'ku', 'kuqi', 'gudu', 'zhong', 'liu',
+  'chu', 'cu', 'qian', 'xia', 'gou', 'zhu', 'sha', 'di'
+]);
+
+function isBadHomophone(pinyin) {
+  const clean = pinyin.toLowerCase().replace(/[^a-z]/g, '');
+  return BAD_HOMOPHONES.has(clean);
+}
+
+function getSurnamePinyin(text) {
+  return ''; // Surname pinyin not tracked in current data; extend later
+}
+
+function getPinyinTone(pinyin) {
+  if (!pinyin) return 0;
+  for (const ch of pinyin) {
+    if ('āēīōūǖ'.includes(ch)) return 1;
+    if ('áéíóúǘ'.includes(ch)) return 2;
+    if ('ǎěǐǒǔǚ'.includes(ch)) return 3;
+    if ('àèìòùǜ'.includes(ch)) return 4;
+  }
+  return 5;
+}
+
+function getInitial(pinyin) {
+  if (!pinyin) return '';
+  const initials = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'y', 'w'];
+  for (const i of initials) {
+    if (pinyin.startsWith(i)) return i;
+  }
+  return ''; // zero initial (e.g., a, e, yi, wu)
+}
+
+function getFinal(pinyin) {
+  if (!pinyin) return '';
+  const initials = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's'];
+  let remainder = pinyin;
+  for (const i of initials) {
+    if (remainder.startsWith(i)) {
+      remainder = remainder.slice(i.length);
+      break;
+    }
+  }
+  // Handle y-/w- initial: strip and restore the medial
+  if (/^y[aeou]/.test(pinyin)) remainder = 'i' + remainder;
+  else if (/^w/.test(pinyin)) remainder = 'u' + remainder;
+  // Normalize: j/q/x/y + u → ü; you → iu
+  if (/^[jqxy]u/.test(remainder)) remainder = remainder.replace(/^u/, 'ü');
+  else if (remainder.startsWith('you')) remainder = 'iu';
+  else if (/^yu/.test(remainder)) remainder = remainder.replace(/^yu/, 'ü');
+  return remainder || pinyin;
+}
+
+function scoreWuge(wuge, sancaiEval) {
+  const lucky = countLuckyWuge(wuge).lucky;
+  let score = 24 + lucky * 11;
+  if (sancaiEval?.label === '大吉') score += 20;
+  else if (sancaiEval?.label === '吉') score += 12;
+  else if (sancaiEval?.label === '半吉') score += 5;
+  else if (sancaiEval?.label === '半凶') score -= 8;
+  else if (sancaiEval?.label === '凶') score -= 16;
+  if (wuge.zongge === 81) score += 6;
+  return clampInt(score, 0, 18, 100);
+}
+
+function scoreMeaning(givenChars, style) {
+  let score = 42;
+  for (const item of givenChars) {
+    if (item.tags.includes(style)) score += 16;
+    else if (item.tags.includes('balanced')) score += 10;
+    if (item.meaning.length >= 4) score += 4;
+    if (item.source === 'estimated') score -= 12;
+  }
+  if (new Set(givenChars.map((item) => item.meaning)).size === givenChars.length) score += 4;
+  return clampInt(score, 0, 20, 96);
+}
+
+function scoreShape(givenStrokes, givenChars) {
+  if (givenStrokes.length === 1) return clampInt(givenStrokes[0] >= 6 && givenStrokes[0] <= 16 ? 78 : 54, 54, 18, 100);
+  return clampInt(scoreGlyphBalance(givenChars || []), 50, 18, 100);
+}
+
+function getGrade(score) {
+  if (score >= 92) return '优选';
+  if (score >= 84) return '稳妥';
+  if (score >= 74) return '可用';
+  return '备选';
+}
+
+function buildNote(givenChars, needs, score) {
+  const elements = givenChars.map((item) => item.element).join('、');
+  return `补${needs.slice(0, 2).join('、')}，名中取${elements}，综合${getGrade(score)}。`;
+}
+
+export function hasBadWord(name) {
+  return BAD_WORDS.some((word) => name.includes(word));
+}
+
+function buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score) {
+  const nameElements = givenChars.map((item) => item.element);
+  const needs = analysis.needs.slice(0, 2);
+  const matchedNeeds = needs.filter((element) => nameElements.includes(element));
+  const lucky = countLuckyWuge(wuge);
+  const daYunCompatibility = scoreDaYunCompatibility(nameElements, analysis.bazi.fortunes);
+  const zodiacCompat = buildZodiacAssessment(givenChars, analysis.bazi.zodiac);
+  const yongJiHit = buildYongJiHit(nameElements, analysis.yongJi);
+
+  const strengths = [
+    buildElementAssessment(matchedNeeds, needs, nameElements),
+    buildScoreAssessment('数理', breakdown.strokes, `${lucky.lucky}/${lucky.total} 个五格落在吉数区间`),
+    buildScoreAssessment('音律', breakdown.phonetic, buildToneText(givenChars)),
+    buildScoreAssessment('字形', breakdown.shape, buildShapeText(givenChars))
+  ];
+  if (yongJiHit.text) strengths.splice(1, 0, `用神：${yongJiHit.text}。`);
+  if (daYunCompatibility.strength) strengths.splice(2, 0, daYunCompatibility.strength);
+  if (zodiacCompat.strength) strengths.push(zodiacCompat.strength);
+
+  const cautions = [
+    ...buildCautions(givenChars, matchedNeeds, needs, lucky, breakdown, score)
+  ];
+  if (yongJiHit.ji.length) cautions.push(`⚠ 忌神警告：名中取${yongJiHit.ji.join('、')}为忌神元素，建议替换为用神${analysis.yongJi?.yongShen?.join('、') || '未定'}。`);
+  if (daYunCompatibility.caution) cautions.push(daYunCompatibility.caution);
+  if (zodiacCompat.caution) cautions.push(zodiacCompat.caution);
+
+  const quantModel = buildAssessmentQuantModel(matchedNeeds, needs, breakdown, score);
+  return {
+    level: getAssessmentLevel(score, cautions.length),
+    focus: matchedNeeds.length
+      ? `命局优先补${needs.join('、')}，名中已取${matchedNeeds.join('、')}。`
+      : `命局优先补${needs.join('、')}，名中补益不够直接。`,
+    quantModel,
+    quantHint: formatAssessmentQuantHint(quantModel),
+    strengths,
+    cautions,
+    advice: buildAdvice(score, matchedNeeds, needs, breakdown, sancai, daYunCompatibility)
+  };
+}
+
+function buildAssessmentQuantModel(matchedNeeds, needs, breakdown, score) {
+  const needCount = Math.max(1, needs.length);
+  const elementHit = Math.round((matchedNeeds.length / needCount) * 100);
+  const math = Math.round((breakdown.strokes + breakdown.shape) / 2);
+  return {
+    elementHit,
+    math,
+    phonetic: breakdown.phonetic,
+    meaning: breakdown.meaning,
+    score
+  };
+}
+
+function formatAssessmentQuantHint(model) {
+  return `量化口径：命局命中${model.elementHit}% / 数理${model.math} / 音律${model.phonetic} / 寓意${model.meaning} / 综合${model.score}`;
+}
+
+function scoreDaYunCompatibility(nameElements, fortunes) {
+  if (!fortunes?.profiles?.length) return {};
+  const profile = fortunes.profiles[0];
+  const currentDaYun = profile.daYun?.find(d => d.startYear <= fortunes.currentYear && d.endYear >= fortunes.currentYear);
+  if (!currentDaYun && !profile.currentFlow) return {};
+
+  const daYunElement = currentDaYun?.stemElement;
+  const flowYearElement = profile.currentFlow?.stemElement;
+  let strength = '';
+  let caution = '';
+
+  if (daYunElement) {
+    const interactions = [];
+    for (const e of nameElements) {
+      const rel = elementRelation(daYunElement, e);
+      if (rel === '生入') interactions.push(`${e}得${daYunElement}生`);
+      if (rel === '生出') interactions.push(`${e}生${daYunElement}`);
+      if (rel === '克入') interactions.push(`${e}受${daYunElement}克`);
+      if (rel === '克出') interactions.push(`${e}克${daYunElement}`);
+    }
+    const good = interactions.filter(i => i.includes('得') || i.includes('生')).length;
+    const bad = interactions.filter(i => i.includes('受') || i.includes('克')).length;
+    const label = `${profile.label}大运${currentDaYun.ganZhi}`;
+    if (good >= bad && interactions.length) {
+      strength = `大运契合：${label}(${currentDaYun.naYin})，名中五行与运程有生扶呼应。`;
+    } else if (bad > good) {
+      caution = `大运留意：${label}(${currentDaYun.naYin})，名中部分五行受运程克制，可观察流年转机。`;
+    }
+  }
+
+  if (flowYearElement && !strength && !caution) {
+    const flowLabel = `${profile.currentFlow.year}年${profile.currentFlow.ganZhi}`;
+    const matches = nameElements.filter(e => {
+      const rel = elementRelation(flowYearElement, e);
+      return rel === '生入' || rel === '比和';
+    });
+    if (matches.length) {
+      strength = `流年应合：${flowLabel}(${profile.currentFlow.naYin})，名中${matches.join('、')}得流年生扶，当年顺势。`;
+    }
+  }
+
+  return { strength, caution };
+}
+
+function buildZodiacAssessment(givenChars, zodiac) {
+  if (!zodiac) return {};
+  const results = givenChars.map(c => ({ char: c.char, ...checkZodiacChar(zodiac, c) }));
+  const liked = results.filter(r => r.liked);
+  const blocked = results.filter(r => !r.ok);
+
+  if (blocked.length) {
+    return { caution: `生肖注意：${blocked.map(r => r.char).join('、')}与生肖${zodiac}不太适配（${getZodiacPrefs(zodiac)?.dislikesWhy || '冲克'}），可考虑替换。` };
+  }
+  if (liked.length) {
+    return { strength: `生肖契合：${liked.map(r => r.char).join('、')}偏旁与生肖${zodiac}喜好相合，传统命名中视为吉利。` };
+  }
+  return {};
+}
+
+function buildElementAssessment(matchedNeeds, needs, nameElements) {
+  if (matchedNeeds.length >= 2) return `五行补益贴合：优先所需${needs.join('、')}均有承接。`;
+  if (matchedNeeds.length === 1) return `五行补益可用：已补${matchedNeeds[0]}，另一重点可由搭配或后续候选补足。`;
+  return `五行补益偏弱：名中取${nameElements.join('、') || '未定'}，与优先所需${needs.join('、')}距离较远。`;
+}
+
+function buildScoreAssessment(label, value, detail) {
+  const quality = value >= 88 ? '佳' : value >= 78 ? '稳' : '需斟酌';
+  return `${label}${quality}：${detail}。`;
+}
+
+function buildToneText(givenChars) {
+  const tones = givenChars.map((item) => item.tone);
+  const pinyins = givenChars.map((item) => item.pinyin || '');
+  if (tones.length < 2) return `声调为${tones.join('、') || '未定'}，单字名以姓氏衔接为主`;
+
+  const parts = [];
+  // Tone
+  parts.push(tones[0] === tones[1]
+    ? `两字声调同为${tones[0]}声`
+    : `两字声调为${tones.join('、')}声，起伏较清楚`);
+
+  // 平仄
+  const zeCount = tones.filter(t => t === 3 || t === 4).length;
+  if (zeCount === 1) parts.push('平仄相间');
+  else if (zeCount === 0) parts.push('全平声');
+  else parts.push('全仄声');
+
+  // Initial/final when pinyin available
+  if (pinyins.every(p => p)) {
+    const initials = pinyins.map(getInitial);
+    const finals = pinyins.map(getFinal);
+    if (initials[0] && initials[1] && initials[0] === initials[1]) {
+      parts.push('双声（同声母）');
+    }
+    if (finals[0] && finals[1] && finals[0] === finals[1]) {
+      parts.push('叠韵（同韵母）');
+    }
+    // 五音
+    const wuyin = initials.map(getWuYin);
+    if (wuyin[0] && wuyin[1]) {
+      parts.push(`五音${wuyin[0]}·${wuyin[1]}${wuyin[0] !== wuyin[1] ? '相协' : '同调'}`);
+    }
+  }
+
+  return parts.join('，');
+}
+
+function buildShapeText(givenChars) {
+  return getGlyphDescription(givenChars);
+}
+
+function buildCautions(givenChars, matchedNeeds, needs, lucky, breakdown, score) {
+  const cautions = [];
+  const estimated = givenChars.filter((item) => item.source === 'estimated').map((item) => item.char);
+  if (estimated.length) cautions.push(`含${estimated.join('、')}等外部字，笔画参照Unihan标准，五行建议人工复核。`);
+  if (!matchedNeeds.length) cautions.push(`未直接补到优先所需${needs.join('、')}，命局贴合度偏保守。`);
+  if (lucky.lucky < 3) cautions.push('五格吉数不足三项，数理层面不宜作为优先选择。');
+  if (breakdown.phonetic < 78) cautions.push('音律分偏低，需留意连读是否顺口。');
+  if (breakdown.shape < 78) cautions.push('字形轻重差较明显，书写视觉需再确认。');
+  if (score < 74) cautions.push('综合分偏低，更适合作为参考而非首选。');
+  return cautions;
+}
+
+function buildAdvice(score, matchedNeeds, needs, breakdown, sancai, daYun) {
+  const daYunNote = daYun?.caution ? ` ${daYun.caution}` : daYun?.strength ? ` 当前大运与名字五行有呼应之势。` : '';
+  if (score >= 90 && matchedNeeds.length >= 1) return `可作为优先方案，后续重点复核读音、家族偏好与证件用字便利性。${daYunNote}`;
+  if (breakdown.element < 78) return `若继续优化，建议优先补${needs.join('、')}，再兼顾三才${sancai.text}的协调度。${daYunNote}`;
+  if (breakdown.strokes < 78) return `若继续优化，建议保留寓意和音律，替换笔画数理更稳的同意象字。${daYunNote}`;
+  return `整体可进入备选池，最终宜结合读写便利、长辈偏好和实际使用场景取舍。${daYunNote}`;
+}
+
+function getAssessmentLevel(score, cautionCount) {
+  if (score >= 90 && cautionCount <= 1) return '优先';
+  if (score >= 82) return '可选';
+  if (score >= 74) return '备选';
+  return '谨慎';
+}
+
+export function buildVerdict(score) {
+  if (score >= 86) return '原名整体表现稳，可以保留；替代名主要用于拓宽风格。';
+  if (score >= 76) return '原名可用，但在五行、声调或笔画上仍有优化空间。';
+  return '原名短板较明显，建议优先参考替代方案。';
+}
+
+export function buildCompareVerdict(original, targets) {
+  if (!original) return '请输入用户自己的原名，再开始对比。';
+  const target = Array.isArray(targets) ? targets[0] : targets;
+  if (!target) return buildVerdict(original.score);
+  if (Array.isArray(targets) && targets.length > 1) {
+    const best = targets.reduce((winner, item) => (item.score > winner.score ? item : winner), target);
+    const diff = best.score - original.score;
+    if (diff >= 0) return `已对比 ${targets.length} 个推荐名，最高为${best.fullName}，比原名高 ${diff} 分。`;
+    return `已对比 ${targets.length} 个推荐名，原名暂时领先 ${Math.abs(diff)} 分。`;
+  }
+  const diff = target.score - original.score;
+  if (diff >= 8) return `推荐名比原名高 ${diff} 分，五行、音律或数理综合表现更优。`;
+  if (diff >= 0) return `推荐名比原名高 ${diff} 分，属于温和优化，可结合偏好取舍。`;
+  return `原名比当前推荐名高 ${Math.abs(diff)} 分，当前推荐名更适合作为备选参考。`;
+}

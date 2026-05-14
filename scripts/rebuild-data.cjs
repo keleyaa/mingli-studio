@@ -2,6 +2,17 @@
 // Filters: Kangxi CSV + cnchar fiveElement + cnchar pinyin + strokes 1-35 + not bad word
 // Keeps existing manual meanings for previously curated chars
 const fs = require('fs');
+const { execSync } = require('child_process');
+
+const CSV_PATH = '/tmp/kangxi-strokecount.csv';
+const CSV_URL = 'https://raw.githubusercontent.com/breezyreeds/kangxi-strokecount/master/kangxi-strokecount.csv';
+
+function ensureCsv() {
+  if (fs.existsSync(CSV_PATH)) return;
+  console.log(`Downloading Kangxi stroke data from ${CSV_URL}...`);
+  execSync(`curl -sL "${CSV_URL}" -o "${CSV_PATH}"`, { stdio: 'inherit' });
+  console.log('Downloaded.');
+}
 const cnchar = require('cnchar');
 require('cnchar-trad');
 require('cnchar-info');
@@ -9,8 +20,9 @@ cnchar.use(require('cnchar-trad'));
 cnchar.use(require('cnchar-info'));
 
 // ── Load Kangxi CSV with corrected strokes ──
+ensureCsv();
 console.log('Loading Kangxi CSV...');
-const csv = fs.readFileSync('/tmp/kangxi-strokecount.csv', 'utf8');
+const csv = fs.readFileSync(CSV_PATH, 'utf8');
 const lines = csv.split('\n');
 const kxMap = new Map(); // char → strokes
 for (const line of lines) {
@@ -78,6 +90,8 @@ function toneFromPinyin(s) {
   return 5; // neutral tone
 }
 
+const VALID_ELEMENTS = new Set(['木', '火', '土', '金', '水']);
+
 // ── Auto-generate meaning text ──
 const MEANING_TEMPLATES = {
   '木': ['生机盎然','欣欣向荣','枝繁叶茂','挺拔向上','春华秋实','根深叶茂','苍翠挺拔','荣华丰茂'],
@@ -121,21 +135,24 @@ for (const char of allChars) {
   // Bad word check
   if (BAD.has(char)) { skippedBadWord++; continue; }
 
-  // Get element
+  // Get element — must be one of the five valid elements
   let element = '';
   try {
     const info = cnchar.info(char);
-    if (info?.[0]?.fiveElement && info[0].fiveElement !== '-') {
-      element = info[0].fiveElement;
+    const raw = info?.[0]?.fiveElement;
+    if (raw && VALID_ELEMENTS.has(raw)) {
+      element = raw;
     }
   } catch {}
   if (!element) { skippedNoElement++; continue; }
 
-  // Get tone — exclude neutral tone (particles, rare readings)
+  // Get tone and pinyin — exclude neutral tone (particles, rare readings)
   let tone = 0;
+  let pinyin = '';
   try {
     const spell = cnchar.spell(char, 'tone');
     tone = toneFromPinyin(spell);
+    pinyin = String(spell).replace(/\d$/, '');
   } catch {}
   if (tone === 0 || tone === 5) { skippedNoTone++; continue; }
 
@@ -147,41 +164,12 @@ for (const char of allChars) {
   const gender = manualGenders.get(char) || 'neutral';
   const tags = manualTags.get(char) || ['kangxi'];
 
-  results.push({ char, strokes, element, tone, gender, tags, meaning });
+  results.push({ char, strokes, element, tone, pinyin, gender, tags, meaning });
 }
 
 console.log(`\nDone processing.`);
-console.log(`  Raw kept: ${results.length}`);
+console.log(`  Total kept: ${results.length}`);
 console.log(`  Skipped: noElement=${skippedNoElement}, noTone=${skippedNoTone}, badWord=${skippedBadWord}, strokeRange=${skippedStrokeRange}`);
-
-// ── Smart cap to ~2500 total for manageable bundle size ──
-const MAX_TOTAL = 2500;
-const manualChars = results.filter(c => manualMeanings.has(c.char));
-const autoChars = results.filter(c => !manualMeanings.has(c.char));
-console.log(`  Manual chars: ${manualChars.length}, Auto chars: ${autoChars.length}`);
-
-if (results.length > MAX_TOTAL) {
-  const elements = ['木','火','土','金','水'];
-  const slotsPerElement = Math.floor((MAX_TOTAL - manualChars.length) / 5);
-
-  const capped = [...manualChars];
-  for (const elem of elements) {
-    const group = autoChars.filter(c => c.element === elem);
-    // Prefer chars with strokes 4-25 (most name-appropriate)
-    group.sort((a, b) => {
-      const aIdeal = a.strokes >= 4 && a.strokes <= 25 ? 0 : 1;
-      const bIdeal = b.strokes >= 4 && b.strokes <= 25 ? 0 : 1;
-      if (aIdeal !== bIdeal) return aIdeal - bIdeal;
-      return a.strokes - b.strokes;
-    });
-    const selected = group.slice(0, slotsPerElement);
-    capped.push(...selected);
-    console.log(`  ${elem}: ${group.length} → ${selected.length}`);
-  }
-  results.length = 0;
-  results.push(...capped);
-  console.log(`  Capped total: ${results.length}`);
-}
 
 // ── Count stats ──
 const elemCounts = {}, toneCounts = {}, genderCounts = {};
@@ -242,9 +230,9 @@ for (const text of SINGLE_SURNAMES) {
     // Fallback compute
     const rawS = kxMap.get(text) || 8;
     const corrS = correctKangxiStroke(text, rawS);
-    let elem = '';
-    try { const info = cnchar.info(text); elem = info?.[0]?.fiveElement || ''; } catch {}
-    output += `  { text: '${text}', strokes: ${corrS}, element: '${elem || '木'}' },\n`;
+    let elem = '木';
+    try { const info = cnchar.info(text); const raw = info?.[0]?.fiveElement; if (raw && VALID_ELEMENTS.has(raw)) elem = raw; } catch {}
+    output += `  { text: '${text}', strokes: ${corrS}, element: '${elem}' },\n`;
   }
 }
 
@@ -258,7 +246,7 @@ for (const text of COMPOUND_SURNAMES) {
   for (const c of [...text]) {
     totalStrokes += correctKangxiStroke(c, kxMap.get(c) || 8);
   }
-  try { const info = cnchar.info(text[0]); elem = info?.[0]?.fiveElement || '木'; } catch {}
+  try { const info = cnchar.info(text[0]); const raw = info?.[0]?.fiveElement; elem = (raw && VALID_ELEMENTS.has(raw)) ? raw : '木'; } catch { elem = '木'; }
   output += `  { text: '${text}', strokes: ${totalStrokes}, element: '${elem}' },\n`;
 }
 
@@ -274,7 +262,7 @@ const autoOut = results.filter(c => !manualMeanings.has(c.char));
 // Write manual chars first
 output += `  // === 手工精选字 (${manualOut.length}字) ===\n`;
 for (const c of manualOut) {
-  output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
+  output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
 }
 
 // Write auto-generated chars grouped by element
@@ -282,7 +270,7 @@ for (const elem of ['木','火','土','金','水']) {
   const group = autoOut.filter(c => c.element === elem);
   output += `\n  // === 康熙字库 · ${elem} (${group.length}字) ===\n`;
   for (const c of group) {
-    output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
+    output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
   }
 }
 

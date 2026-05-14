@@ -30,7 +30,11 @@ export function loadState(storage = globalThis.localStorage) {
 
 export function saveState(state, storage = globalThis.localStorage) {
   if (!storage) return;
-  storage.setItem(KEY, JSON.stringify(mergeState(state)));
+  try {
+    storage.setItem(KEY, JSON.stringify(mergeState(state)));
+  } catch {
+    // Storage full or unavailable — silently degrade
+  }
 }
 
 export function createFavorite(name) {

@@ -18,6 +18,22 @@ body {
   min-width: 320px;
 }
 
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 12px;
+  background: #185f67;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 0 0 6px 6px;
+  z-index: 100;
+  font-size: 14px;
+}
+
+.skip-link:focus {
+  top: 0;
+}
+
 button,
 input,
 select {
@@ -758,6 +774,13 @@ button:disabled {
   font-weight: 800;
 }
 
+.energy-viz-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
 .bars {
   display: grid;
   gap: 10px;
@@ -808,6 +831,28 @@ button:disabled {
   height: 100%;
 }
 
+.radar-chart {
+  text-align: center;
+  padding: 12px;
+  border: 1px solid #d8cbb7;
+  border-radius: 8px;
+  background: #fff8eb;
+}
+
+.radar-svg, .compare-radar-svg {
+  width: 160px;
+  max-width: 100%;
+  height: auto;
+  margin: 8px auto;
+  display: block;
+}
+
+.radar-legend {
+  font-size: 12px;
+  color: #6b5e4a;
+  font-weight: 500;
+}
+
 .bazi-chart {
   margin-top: 0;
   border: 1px solid #d8cbb7;
@@ -852,10 +897,79 @@ button:disabled {
   font-weight: 700;
 }
 
+.strategy-strip {
+  border-top: 1px solid #e3d7c4;
+  padding-top: 10px;
+  margin-top: 8px;
+}
+
+.strategy-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.strategy-head strong {
+  color: #185f67;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.strategy-head span {
+  color: #6b5e4a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.strategy-targets {
+  font-size: 13px;
+  color: #5a5145;
+  margin-bottom: 4px;
+}
+
+.strategy-aligned {
+  font-style: normal;
+  color: #1f7045;
+  font-size: 12px;
+  margin-left: 8px;
+}
+
+.strategy-alt {
+  font-size: 11px;
+  color: #6b5e4a;
+  line-height: 1.5;
+}
+
+.strategy-alt em {
+  font-style: normal;
+  background: #f5f0e8;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
 .yongji-strip {
   border-top: 1px solid #e3d7c4;
   padding-top: 12px;
   margin-top: 4px;
+}
+
+.yongji-badges {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #6b5e4a;
+}
+
+.yongji-badges i {
+  font-style: normal;
+  font-size: 11px;
+  margin-right: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #f5f0e8;
+  color: #6b5e4a;
 }
 
 .yongji-strip p,
@@ -877,6 +991,69 @@ button:disabled {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* traditional pillar grid (命盘) */
+.pillar-grid-traditional {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 12px 0;
+  background: #d8cbb7;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.pillar-card-traditional {
+  background: #fff8eb;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.pillar-card-traditional .pillar-label {
+  display: block;
+  font-size: 11px;
+  color: #6b5e4a;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.pillar-stems, .pillar-branches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.pillar-stems strong, .pillar-branches strong {
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.pillar-stems span {
+  font-size: 11px;
+  color: #6b5e4a;
+  background: #f5f0e8;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.pillar-stage {
+  font-size: 12px;
+  color: #185f67;
+  font-weight: 600;
+}
+
+.pillar-meta {
+  margin-top: 6px;
+}
+
+.pillar-meta small {
+  display: block;
+  font-size: 11px;
+  color: #6b5e4a;
+  line-height: 1.5;
 }
 
 .pillar-card {
@@ -1013,10 +1190,147 @@ button:disabled {
 }
 
 .shensha-吉 { background: #f0faf0; border-color: #b8d9b8; }
-.shensha-吉 strong { color: #2f855a; }
+.shensha-吉 strong { color: #1f7045; }
 .shensha-凶 { background: #fef5f0; border-color: #e8c8b0; }
 .shensha-凶 strong { color: #c2410c; }
 .shensha-中性 { background: #fffdf8; }
+.shensha-大吉 { background: #e6f7ed; border-color: #7dc99b; }
+.shensha-大吉 strong { color: #1a7a4c; }
+.shensha-extended { border-top: 1px dashed #d8cbb7; padding-top: 10px; margin-top: 8px; }
+
+/* branch interactions */
+.branch-interactions {
+  margin-top: 16px;
+}
+
+.interaction-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.interaction-card {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: #faf8f5;
+  border: 1px solid #e0d8c8;
+}
+
+.interaction-card strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.interaction-冲 strong { color: #c2410c; }
+.interaction-合 strong { color: #1f7045; }
+.interaction-害 strong { color: #9a6318; }
+.interaction-刑 strong { color: #9c2d38; }
+
+/* twelve stages */
+.twelve-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.stage-card {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  background: #faf8f5;
+  border: 1px solid #e0d8c8;
+}
+
+.stage-card strong {
+  display: block;
+  font-size: 12px;
+  color: #4a4137;
+}
+
+.stage-card em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 14px;
+  color: #185f67;
+}
+
+.stage-type {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-top: 2px;
+}
+
+.stage-type-大吉 { color: #1a7a4c; background: #e6f7ed; }
+.stage-type-吉 { color: #1f7045; background: #f0faf0; }
+.stage-type-平 { color: #6f4a1f; background: #faf5ed; }
+.stage-type-凶 { color: #c2410c; background: #fef5f0; }
+
+.ten-year-forecast { margin-top: 10px; }
+.ten-year-forecast strong { font-size: 12px; color: #185f67; display: block; margin-bottom: 4px; }
+.ten-year-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 4px; }
+.ten-year-card { padding: 4px 8px; border: 1px solid #e0d8c8; border-radius: 4px; text-align: center; font-size: 11px; background: #faf8f5; }
+.ten-year-card span { display: block; font-weight: 600; }
+.ten-year-card small { color: #6b5e4a; }
+.ten-year-card em { font-style: normal; color: #c2410c; font-weight: 600; }
+
+/* zodiac naming advice */
+.zodiac-advice {
+  margin-top: 16px;
+}
+
+.zodiac-advice-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.zodiac-likes strong {
+  color: #1f7045;
+}
+
+.zodiac-dislikes strong {
+  color: #c2410c;
+}
+
+.zodiac-rads {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.zodiac-rads i {
+  font-style: normal;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  background: #f5f0e8;
+  border: 1px solid #e0d8c8;
+  color: #5a5145;
+}
+
+.zodiac-likes .zodiac-rads i {
+  background: #e6f7ed;
+  border-color: #b8d9b8;
+  color: #1f7045;
+}
+
+.zodiac-dislikes .zodiac-rads i {
+  background: #fef5f0;
+  border-color: #e8c8b0;
+  color: #c2410c;
+}
 
 .fortune-title {
   display: flex;
@@ -1428,7 +1742,7 @@ button:disabled {
 }
 
 .assessment-cautions > span {
-  border-left-color: #b7791f;
+  border-left-color: #9a6318;
 }
 
 .assessment-advice {
@@ -1562,7 +1876,7 @@ strong .element + .element,
 }
 
 .element-木 {
-  --element-color: #2f855a;
+  --element-color: #1f7045;
 }
 
 .element-火 {
@@ -1574,7 +1888,7 @@ strong .element + .element,
 }
 
 .element-金 {
-  --element-color: #b7791f;
+  --element-color: #9a6318;
 }
 
 .element-水 {
@@ -1700,6 +2014,156 @@ strong .element + .element,
   color: #185f67;
 }
 
+.num-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-left: 4px;
+  line-height: 1.4;
+}
+
+.num-tag.lucky {
+  color: #1f7045;
+  background: #e6f7ed;
+}
+
+.num-tag.unlucky {
+  color: #c2410c;
+  background: #fff2ed;
+}
+
+.num-meaning {
+  padding-left: 8px;
+  margin-top: -2px;
+  margin-bottom: 4px;
+}
+
+.num-meaning span {
+  font-size: 11px;
+  color: #7a6e5c;
+  font-style: italic;
+}
+
+.sancai-details {
+  margin: 8px 4px 0;
+  padding: 8px 10px;
+  background: #f7f3eb;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #5a5145;
+}
+
+.sancai-detail-line {
+  margin-bottom: 3px;
+}
+
+.sancai-detail-line b {
+  color: #185f67;
+}
+
+.sancai-details:empty {
+  display: none;
+}
+
+.hexagram-strip {
+  margin: 10px 4px 0;
+  padding: 8px 12px;
+  background: #f9f6ef;
+  border-radius: 6px;
+  border: 1px solid #e3d7c4;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #5a5145;
+}
+
+.hexagram-strip b {
+  font-size: 14px;
+  color: #4a3f2e;
+  margin-right: 8px;
+}
+
+.hexagram-fortune {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-left: 6px;
+}
+
+.hexagram-大吉 { color: #1a7a4c; background: #e6f7ed; }
+.hexagram-吉 { color: #1f7045; background: #f0faf0; }
+.hexagram-半吉 { color: #4a8a3a; background: #f5faf0; }
+.hexagram-平 { color: #6f4a1f; background: #faf5ed; }
+.hexagram-半凶 { color: #c2780c; background: #fef5e6; }
+.hexagram-凶 { color: #c2410c; background: #fef5f0; }
+
+.hexagram-strip p {
+  margin: 4px 0 0;
+  color: #7a6e5c;
+}
+
+.speak-btn {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin-left: 4px;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.speak-btn:hover { opacity: 1; background: #f0ebe0; }
+
+.compare-radar {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid #d8cbb7;
+  border-radius: 8px;
+  background: #fff8eb;
+}
+
+.compare-radar-title {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.compare-radar-title h4 { color: #185f67; font-size: 14px; }
+.compare-radar-title span { color: #6b5e4a; font-size: 12px; }
+
+.compare-radar-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.compare-radar-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b5e4a;
+}
+
+.compare-radar-legend i {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
 .mingli-paper p {
   margin: 9px 4px 0;
   color: #4a4137;
@@ -1786,6 +2250,14 @@ strong .element + .element,
   .compare-form .form-grid,
   .compare-pair,
   .name-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pillar-grid-traditional {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .energy-viz-row {
     grid-template-columns: 1fr;
   }
 
@@ -1884,9 +2356,14 @@ strong .element + .element,
 
   .home-workspace .pillar-grid,
   .pillar-grid,
+  .pillar-grid-traditional,
   .fortune-grid,
   .shensha-grid,
   .bazi-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .zodiac-advice-body {
     grid-template-columns: 1fr;
   }
 
@@ -1899,3 +2376,66 @@ strong .element + .element,
     grid-template-columns: 34px 1fr 44px 34px;
   }
 }
+
+@media (prefers-color-scheme: dark) {
+  body { background: #1a1815; color: #c8bfb0; }
+  .main, .sidebar { background: #1e1c18; }
+  .panel, .mingli-paper, .name-card, .favorite-card, .pillar-card, .pillar-card-traditional,
+  .bazi-chart, .bars, .radar-chart, .compare-radar, .shensha-card, .fortune-card,
+  .strategy-strip, .yongji-strip, .pattern-strip, .hexagram-strip,
+  .zodiac-advice, .zodiac-advice-body, .interaction-card, .stage-card,
+  .analysis-strip, .bazi-stats, .compare-summary, .final-advice-board,
+  .form-panel, .nav a, .workshop-filters, .toolbar {
+    background: #252320; border-color: #3a3530; color: #b8afa0;
+  }
+  .paper-title, .bazi-title h3, .shensha-title h4, .bars-title h3,
+  .compare-radar-title h4, .strategy-head strong, .fortune-title h4,
+  .section-title h2 { color: #c8bfb0; }
+  h1, h2, h3, h4 { color: #d8cfc0; }
+  .name-head h2 { color: #e8dfd0; }
+  .pillar-card-traditional { background: #252320; }
+  .num-tag.lucky { background: #1a3a25; color: #5ac88a; }
+  .num-tag.unlucky { background: #3a1a15; color: #e87858; }
+  .zodiac-likes .zodiac-rads i { background: #1a3a25; border-color: #3a5a35; color: #5ac88a; }
+  .zodiac-dislikes .zodiac-rads i { background: #3a1a15; border-color: #5a3525; color: #e87858; }
+  .zodiac-rads i { background: #2a2520; border-color: #3a3530; color: #a09888; }
+  .shensha-大吉 { background: #1a3a25; border-color: #3a5a35; }
+  .shensha-吉 { background: #1a3025; border-color: #2a4a35; }
+  .shensha-凶 { background: #3a1a15; border-color: #5a3025; }
+  .shensha-中性 { background: #2a2820; }
+  .solar-term-strip, .sancai-brief, .paper-summary, .compare-summary-head,
+  .verdict { color: #a09888; }
+  .num-meaning span { color: #908878; }
+  .pillar-meta small, .pillar-card small, .pillar-stems span { color: #807868; }
+  select, input, textarea { background: #2a2520; color: #c8bfb0; border-color: #3a3530; }
+  select:focus, input:focus, textarea:focus { border-color: #5a9580; box-shadow: 0 0 0 3px rgba(90,149,128,0.2); }
+  button:focus-visible, a:focus-visible { outline-color: #5a9580; }
+  .score { color: #c8bfb0; }
+  .speak-btn { background: transparent; opacity: 0.8; }
+  .speak-btn:hover { background: #3a3530; }
+  button, .nav button { background: #2a2520; color: #c8bfb0; border-color: #3a3530; }
+  .nav button.active { background: #2a3530; color: #7ac8a0; box-shadow: inset 4px 0 0 #5a9580; }
+  .ten-year-card { background: #2a2520; border-color: #3a3530; color: #b8afa0; }
+  .ten-year-card small { color: #908878; }
+  .ten-year-forecast strong { color: #7ac8a0; }
+  .hexagram-大吉 { background: #1a3a25; color: #5ac88a; }
+  .hexagram-吉 { background: #1a3025; color: #5ac88a; }
+  .hexagram-半吉 { background: #1a3525; color: #7ac070; }
+  .hexagram-平 { background: #2a2520; color: #a09070; }
+  .hexagram-半凶 { background: #352a15; color: #d89848; }
+  .hexagram-凶 { background: #3a1515; color: #e87858; }
+  .hexagram-strip { background: #2a2520; border-color: #3a3530; color: #a09888; }
+  .hexagram-strip p { color: #908878; }
+  .seal { border-color: #c87868; color: #c87868; background: #2a2018; }
+  .brand span { color: #a09888; }
+  .side-block h2, .side-title { color: #d8cfc0; }
+  .toast { background: #1a2a28; color: #7ac8b0; border-color: #2a4a40; }
+  button.primary { background: #3a7060; border-color: #3a7060; }
+  .interaction-冲 strong { color: #e87858; }
+  .interaction-合 strong { color: #5ac88a; }
+  .interaction-害 strong { color: #d89848; }
+  .interaction-刑 strong { color: #d87068; }
+  .shensha-吉 strong { color: #5ac88a; }
+  .shensha-凶 strong { color: #e87858; }
+}
+

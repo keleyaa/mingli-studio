@@ -182,7 +182,7 @@ describe('engine', () => {
     const doubleGiven = calcWuge(7, [6, 9]);
 
     expect(singleGiven.dige).toBe(7);
-    expect(singleGiven.waige).toBe(7);
+    expect(singleGiven.waige).toBe(1); // 单名外格统一定为1
     expect(doubleGiven.waige).toBe(10);
   });
 

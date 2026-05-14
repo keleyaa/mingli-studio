@@ -1,6 +1,6 @@
 import { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './data.js';
 import { PROVINCE_CITY_DATA } from './places.js';
-import { analyzeProfile, compareName, generateNames, normalizeProfile, numberElement } from './engine.js';
+import { analyzeProfile, compareName, generateNames, getZodiacNamingAdvice, normalizeProfile, numberElement, getNumberMeaning } from './engine.js';
 import { createFavorite, loadState, saveState, upsertRecent } from './storage.js';
 import { LunarYear } from 'lunar-javascript';
 
@@ -80,7 +80,7 @@ export function createApp(root) {
             ${renderRecent(app.recent)}
           </div>
         </aside>
-        <main class="main">
+        <main class="main" id="main-content">
           ${app.toast ? `<div class="toast" role="status">${escapeHtml(app.toast)}</div>` : ''}
           ${renderRoute(app)}
         </main>
@@ -195,6 +195,10 @@ function renderHome(app) {
           <label>
             <span>字辈字</span>
             <input name="generationChar" value="${escapeAttr(profile.generationChar)}" maxlength="1" placeholder="可空" />
+          </label>
+          <label>
+            <span>避讳长辈名</span>
+            <input name="ancestorNames" value="${escapeAttr(profile.ancestorNames)}" placeholder="多个用逗号分隔，可空" />
           </label>
           <label>
             <span>推荐数量</span>
@@ -484,10 +488,11 @@ function renderCompareResult(result) {
       <h2>对比结果</h2>
     </div>
     <p class="verdict">${escapeHtml(result.verdict)}</p>
+    ${result.original && targets.length ? renderCompareRadar(result.original, targets[0]) : ''}
     ${summary ? renderCompareSummary(summary) : ''}
     <div class="actions compare-actions">
-      <button type="button" data-action="export-compare" data-testid="export-compare">导出对比报告</button>
-      <button type="button" data-action="export-final-advice" data-testid="export-final-advice">导出最终建议</button>
+      <button type="button" data-action="print-report" data-testid="print-report">打印专业报告</button>
+      <button type="button" data-action="export-compare" data-testid="export-compare">导出文本报告</button>
     </div>
     ${targets.length > 1 ? renderCompareRanking(result.original, targets) : ''}
     <div class="compare-pair">
@@ -901,7 +906,7 @@ function renderAnalysis(analysis) {
         <span>生肖 ${analysis.bazi.zodiac}</span>
         <span>输入${coloredText(analysis.bazi.inputHourBranch, branchElement(analysis.bazi.inputHourBranch))}时</span>
         <span>${coloredText(analysis.bazi.hourBranch, analysis.bazi.hourElement)}时</span>
-        <span>${analysis.bazi.timeModeLabel}</span>
+        <span>${escapeHtml(analysis.bazi.timeModeLabel)}</span>
         <span>日主 ${renderDayMaster(analysis)}</span>
         <span>${escapeHtml(analysis.bazi.pattern?.pattern || '')}</span>
         <span>旺衰 ${escapeHtml(analysis.bazi.dayStrength?.level || '未判')}</span>
@@ -916,10 +921,20 @@ function renderAnalysis(analysis) {
         <div class="yongji-strip" data-testid="yongji-strip">
           <p>${colorElementsInText(analysis.bazi.dayStrength?.detail || '', analysis)}</p>
           <p>${colorElementsInText(analysis.yongJi.summary, analysis)}</p>
+          <div class="yongji-badges">
+            <span><i>用</i>${analysis.yongJi.yongShen?.map(e => elementBadge(e)).join('') || '未定'}</span>
+            <span><i>喜</i>${analysis.yongJi.xiShen?.map(e => elementBadge(e)).join('') || '—'}</span>
+            <span><i>忌</i>${analysis.yongJi.jiShen?.map(e => elementBadge(e)).join('') || '—'}</span>
+          </div>
         </div>
       ` : ''}
+      ${analysis.namingStrategy ? renderStrategyStrip(analysis.namingStrategy) : ''}
       ${renderBaziChart(analysis)}
-      ${renderElementBars(analysis.energy)}
+      <div class="energy-viz-row">
+        ${renderElementBars(analysis.energy)}
+        ${renderRadarChart(analysis.energy)}
+      </div>
+      ${renderZodiacAdvice(analysis)}
     </div>
   `;
 }
@@ -1000,6 +1015,7 @@ function renderHourBasis(analysis) {
 
 function renderBaziChart(analysis) {
   const pillars = ['year', 'month', 'day', 'hour'].map((key) => analysis.bazi.pillars[key]);
+  const stages = analysis.bazi.twelveStages || [];
   return `
     <section class="bazi-chart" data-testid="bazi-chart">
       <div class="bazi-title">
@@ -1010,6 +1026,28 @@ function renderBaziChart(analysis) {
         <span>上一节：${escapeHtml(analysis.bazi.solarTerms.prevJie.name)} ${escapeHtml(analysis.bazi.solarTerms.prevJie.at)}</span>
         <span>下一节：${escapeHtml(analysis.bazi.solarTerms.nextJie.name)} ${escapeHtml(analysis.bazi.solarTerms.nextJie.at)}</span>
         ${analysis.bazi.solarTerms.current ? `<span>当日节气：${escapeHtml(analysis.bazi.solarTerms.current)}</span>` : ''}
+      </div>
+      <div class="pillar-grid-traditional">
+        ${pillars.map((pillar) => {
+          const stage = stages.find(s => s.pillar === pillar.label);
+          return `
+          <article class="pillar-card-traditional">
+            <span class="pillar-label">${pillar.label}</span>
+            <div class="pillar-stems">
+              <strong>${coloredText(pillar.stem, pillar.stemElement)}</strong>
+              <span>${pillar.tenGod}</span>
+            </div>
+            <div class="pillar-branches">
+              <strong>${coloredText(pillar.branch, pillar.branchElement)}</strong>
+              ${stage ? `<span class="pillar-stage">${escapeHtml(stage.stage)}</span>` : ''}
+            </div>
+            <div class="pillar-meta">
+              <small>纳音${renderNaYin(pillar.naYin)}</small>
+              <small>空${escapeHtml(pillar.xunKong?.join('') || '')}</small>
+              <small>藏${pillar.hiddenStems.map((hidden) => coloredText(hidden.stem, hidden.element)).join('')}</small>
+            </div>
+          </article>`;
+        }).join('')}
       </div>
       <div class="pillar-grid">
         ${pillars.map((pillar) => `
@@ -1022,6 +1060,8 @@ function renderBaziChart(analysis) {
         `).join('')}
       </div>
       ${renderShenSha(analysis.bazi.shenSha)}
+      ${renderExtendedShenSha(analysis.bazi.extendedShenSha)}
+      ${renderBranchInteractions(analysis.bazi.branchInteractions, analysis.bazi.twelveStages)}
       ${renderFortunePanel(analysis.bazi.fortunes)}
     </section>
   `;
@@ -1069,6 +1109,21 @@ function renderFortuneProfile(profile) {
       <div class="flow-year-list">
         ${profile.nextFlowYears.map((item) => `<span>${item.year} ${renderGanZhi(item)}</span>`).join('')}
       </div>
+      ${profile.tenYearForecast?.length ? `
+        <div class="ten-year-forecast">
+          <strong>十年流年详批</strong>
+          <div class="ten-year-grid">
+            ${profile.tenYearForecast.slice(0, 10).map(item => `
+              <div class="ten-year-card">
+                <span>${item.year}</span>
+                <strong>${renderGanZhi(item)}</strong>
+                <small>${escapeHtml(item.naYin || '')}</small>
+                <em>${item.age}岁</em>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
     </article>
   `;
 }
@@ -1081,7 +1136,7 @@ function renderShenSha(shenSha) {
   if (!shenSha?.length) return '';
   return `
     <section class="shensha-panel" data-testid="shensha-panel">
-      <div class="shensha-title"><h4>神煞</h4></div>
+      <div class="shensha-title"><h4>核心神煞</h4></div>
       <div class="shensha-grid">
         ${shenSha.map(item => `
           <div class="shensha-card shensha-${item.type}">
@@ -1091,6 +1146,55 @@ function renderShenSha(shenSha) {
           </div>
         `).join('')}
       </div>
+    </section>
+  `;
+}
+
+function renderExtendedShenSha(shenSha) {
+  if (!shenSha?.length) return '';
+  return `
+    <section class="shensha-panel shensha-extended" data-testid="shensha-extended">
+      <div class="shensha-title"><h4>扩展神煞 (25+)</h4></div>
+      <div class="shensha-grid">
+        ${shenSha.map(item => `
+          <div class="shensha-card shensha-${item.type}">
+            <strong>${escapeHtml(item.name)}</strong>
+            ${item.branch ? `<em>${escapeHtml(item.branch)}</em>` : item.stem ? `<em>${escapeHtml(item.stem)}</em>` : ''}
+            <span>${escapeHtml(item.detail)}</span>
+          </div>
+        `).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderBranchInteractions(interactions, twelveStages) {
+  if (!interactions?.length && !twelveStages?.length) return '';
+  return `
+    <section class="branch-interactions" data-testid="branch-interactions">
+      ${interactions?.length ? `
+        <div class="shensha-title"><h4>地支关系</h4></div>
+        <div class="interaction-grid">
+          ${interactions.map(item => `
+            <div class="interaction-card interaction-${item.type}">
+              <strong>${item.type === '冲' ? '⚡' : item.type === '合' ? '🤝' : item.type === '害' ? '⚠' : '⚖'} ${item.type}</strong>
+              <span>${escapeHtml(item.detail)}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      ${twelveStages?.length ? `
+        <div class="shensha-title"><h4>十二运（日干长生）</h4></div>
+        <div class="twelve-stage-grid">
+          ${twelveStages.map(item => `
+            <div class="stage-card stage-${item.type}">
+              <strong>${escapeHtml(item.pillar)}${escapeHtml(item.branch)}</strong>
+              <em>${escapeHtml(item.stage)}</em>
+              <span class="stage-type stage-type-${item.type}">${escapeHtml(item.type)}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
     </section>
   `;
 }
@@ -1119,6 +1223,164 @@ function renderElementBars(energy) {
   `;
 }
 
+function renderRadarChart(energy) {
+  const elements = ['木', '火', '土', '金', '水'];
+  const values = elements.map(e => energy[e] || 0);
+  const maxVal = Math.max(...values, 1);
+  const cx = 88, cy = 88, r = 64;
+  const angles = elements.map((_, i) => (Math.PI * 2 * i) / 5 - Math.PI / 2);
+  const points = angles.map((a, i) => {
+    const ratio = values[i] / maxVal;
+    return { x: cx + r * ratio * Math.cos(a), y: cy + r * ratio * Math.sin(a) };
+  });
+  const gridRings = [0.25, 0.5, 0.75, 1.0];
+  const scaleLabels = [Math.round(maxVal * 0.25), Math.round(maxVal * 0.5), Math.round(maxVal * 0.75), maxVal];
+
+  const polyPoints = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const axisLines = angles.map((a, i) => {
+    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#d8d0c0" stroke-width="0.5"/>`;
+  }).join('');
+
+  const gridPolygons = gridRings.map(ratio => {
+    const pts = angles.map(a => {
+      const x = cx + r * ratio * Math.cos(a), y = cy + r * ratio * Math.sin(a);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="#e8e0d0" stroke-width="0.5"/>`;
+  }).join('');
+
+  const labels = elements.map((el, i) => {
+    const x = cx + (r + 20) * Math.cos(angles[i]), y = cy + (r + 20) * Math.sin(angles[i]);
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="${ELEMENT_COLORS[el]}">${el}</text>`;
+  }).join('');
+
+  const valueDots = points.map((p, i) =>
+    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${ELEMENT_COLORS[elements[i]]}" stroke="white" stroke-width="1.5"/>`
+  ).join('');
+
+  return `
+    <section class="radar-chart" aria-label="五行雷达图">
+      <div class="bars-title"><h3>五行分布</h3></div>
+      <svg viewBox="0 0 176 176" class="radar-svg">
+        ${gridPolygons}
+        ${axisLines}
+        <polygon points="${polyPoints}" fill="${ELEMENT_COLORS['木']}22" stroke="${ELEMENT_COLORS['木']}" stroke-width="1.5"/>
+        ${valueDots}
+        ${labels}
+      </svg>
+      <div class="radar-legend">
+        ${elements.map((el, i) => `<span style="color:${ELEMENT_COLORS[el]}">${el} ${values[i]}</span>`).join(' · ')}
+      </div>
+    </section>
+  `;
+}
+
+function renderStrategyStrip(strategy) {
+  if (!strategy?.primary) return '';
+  return `
+    <section class="strategy-strip" data-testid="strategy-strip">
+      <div class="strategy-head">
+        <strong>起名策略：${escapeHtml(strategy.primary.name)}</strong>
+        <span>${escapeHtml(strategy.summary)}</span>
+      </div>
+      <div class="strategy-targets">
+        <span>目标元素：${(strategy.primary.targetElements || []).map(e => elementBadge(e)).join(' ')}</span>
+        ${strategy.primary.yongJiAlign === 'aligned' ? '<i class="strategy-aligned">✓ 与用神一致</i>' : ''}
+      </div>
+      ${strategy.alternatives?.length ? `
+        <div class="strategy-alt">
+          备选策略：${strategy.alternatives.map(s => `<em>${escapeHtml(s.name)}（${escapeHtml(s.reasoning)}）</em>`).join(' · ')}
+        </div>
+      ` : ''}
+    </section>
+  `;
+}
+
+function renderCompareRadar(original, target) {
+  if (!original?.breakdown || !target?.breakdown) return '';
+  const dims = [
+    { key: 'element', label: '五行' },
+    { key: 'phonetic', label: '音律' },
+    { key: 'strokes', label: '数理' },
+    { key: 'meaning', label: '寓意' },
+    { key: 'shape', label: '字形' },
+  ];
+  const origValues = dims.map(d => original.breakdown[d.key] || 50);
+  const targValues = dims.map(d => target.breakdown[d.key] || 50);
+  const maxVal = 100;
+  const cx = 88, cy = 88, r = 60;
+  const angles = dims.map((_, i) => (Math.PI * 2 * i) / dims.length - Math.PI / 2);
+
+  const poly = (values, color, opacity) => {
+    const pts = angles.map((a, i) => {
+      const ratio = values[i] / maxVal;
+      return `${(cx + r * ratio * Math.cos(a)).toFixed(1)},${(cy + r * ratio * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
+    return `<polygon points="${pts}" fill="${color}" fill-opacity="${opacity}" stroke="${color}" stroke-width="1.5"/>`;
+  };
+
+  const gridPolygons = [0.25, 0.5, 0.75, 1].map(ratio => {
+    const pts = angles.map(a => {
+      const x = cx + r * ratio * Math.cos(a), y = cy + r * ratio * Math.sin(a);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="#e0d8c8" stroke-width="0.5"/>`;
+  }).join('');
+
+  const axisLines = angles.map(a => {
+    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#d8d0c0" stroke-width="0.5"/>`;
+  }).join('');
+
+  const labels = dims.map((d, i) => {
+    const x = cx + (r + 18) * Math.cos(angles[i]), y = cy + (r + 18) * Math.sin(angles[i]);
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5a5145">${d.label}</text>`;
+  }).join('');
+
+  return `
+    <section class="compare-radar" data-testid="compare-radar">
+      <div class="compare-radar-title"><h4>六维对比</h4><span>原名 vs 推荐名</span></div>
+      <div class="compare-radar-body">
+        <svg viewBox="0 0 176 176" class="compare-radar-svg">
+          ${gridPolygons}${axisLines}
+          ${poly(origValues, '#c2410c', '0.15')}
+          ${poly(targValues, '#2f855a', '0.2')}
+          ${labels}
+        </svg>
+        <div class="compare-radar-legend">
+          <span><i style="background:#c2410c"></i>原名</span>
+          <span><i style="background:#2f855a"></i>推荐名</span>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderZodiacAdvice(analysis) {
+  const zodiac = analysis.bazi?.zodiac;
+  if (!zodiac) return '';
+  const advice = getZodiacNamingAdvice(zodiac);
+  if (!advice) return '';
+  return `
+    <section class="zodiac-advice mingli-paper" data-testid="zodiac-advice">
+      <div class="paper-title"><span>生肖${zodiac} · 起名喜忌</span></div>
+      <div class="zodiac-advice-body">
+        <div class="zodiac-likes">
+          <strong>宜用偏旁</strong>
+          <span>${escapeHtml(advice.likesWhy)}</span>
+          <p class="zodiac-rads">${[...advice.likes].map(c => `<i>${c}</i>`).join(' ')}</p>
+        </div>
+        <div class="zodiac-dislikes">
+          <strong>忌用偏旁</strong>
+          <span>${escapeHtml(advice.dislikesWhy)}</span>
+          <p class="zodiac-rads">${[...advice.dislikes].map(c => `<i>${c}</i>`).join(' ')}</p>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 function renderNameCard(name, app, fromFavorite = false) {
   const fav = app.favorites.some((item) => item.name.fullName === name.fullName);
   const selected = app.selectedNames.some((item) => item.fullName === name.fullName);
@@ -1126,7 +1388,7 @@ function renderNameCard(name, app, fromFavorite = false) {
     <article class="name-card" data-name="${escapeAttr(name.fullName)}">
       <div class="name-head">
         <div>
-          <h2>${escapeHtml(name.fullName)}</h2>
+          <h2>${escapeHtml(name.fullName)}<button type="button" class="speak-btn" data-action="speak" data-text="${escapeAttr(name.fullName)}" aria-label="朗读名字" title="朗读">🔊</button></h2>
           <p>${colorElementsInText(name.note)}</p>
         </div>
         <strong class="score">${name.score}</strong>
@@ -1230,11 +1492,11 @@ function renderWuge(name) {
   const lucky = name.wugeLucky || { lucky: 0, total: 5 };
   const chars = buildNameParts(name);
   const wugeRows = [
-    ['天格', name.wuge.tiange],
-    ['人格', name.wuge.renge],
-    ['地格', name.wuge.dige],
-    ['外格', name.wuge.waige],
-    ['总格', name.wuge.zongge]
+    ['天格', name.wuge.tiange, '祖运'],
+    ['人格', name.wuge.renge, '主运'],
+    ['地格', name.wuge.dige, '前运'],
+    ['外格', name.wuge.waige, '副运'],
+    ['总格', name.wuge.zongge, '后运']
   ];
   return `
     <div class="wuge mingli-paper" data-testid="wuge">
@@ -1258,13 +1520,19 @@ function renderWuge(name) {
         </div>
         <div class="paper-block wuge-block">
           <strong>五格</strong>
-          ${wugeRows.map(([label, value]) => `
+          ${wugeRows.map(([label, value, domain]) => {
+            const meaning = getNumberMeaning(value);
+            return `
             <div class="paper-line">
-              <span>${label}</span>
+              <span>${label}<em>${domain}</em></span>
               <b class="grid-number">${value}</b>
               ${elementBadge(numberElement(value), 'em')}
+              <i class="num-tag ${meaning.lucky ? 'lucky' : 'unlucky'}">${meaning.lucky ? '吉' : '凶'}</i>
             </div>
-          `).join('')}
+            <div class="paper-line num-meaning">
+              <span>${escapeHtml(meaning.meaning)}</span>
+            </div>`;
+          }).join('')}
         </div>
         <div class="paper-block sancai-block">
           <strong>三才</strong>
@@ -1280,10 +1548,29 @@ function renderWuge(name) {
         <span>五格吉数：${lucky.lucky}/${lucky.total}</span>
         <span>总格${name.wuge.zongge}属${elementBadge(numberElement(name.wuge.zongge))}</span>
       </div>
-      ${name.sancaiEval?.detail ? `<div class="sancai-brief"><b>三才解读：</b><span>${escapeHtml(summarizeSancaiDetail(name.sancaiEval.detail))}</span></div>` : ''}
+      ${name.sancaiEval?.detail ? `<div class="sancai-brief"><b>三才解读：</b><span>${escapeHtml(name.sancaiEval.detail)}</span></div>` : ''}
+      ${renderSancaiDetails(name.sancaiEval)}
+      ${name.hexagram ? `
+        <div class="hexagram-strip">
+          <b>${name.hexagram.symbol} ${name.hexagram.name}</b>
+          <span>${escapeHtml(name.hexagram.judgment)}</span>
+          <i class="hexagram-fortune hexagram-${name.hexagram.fortune}">${name.hexagram.fortune}</i>
+          <p>${escapeHtml(name.hexagram.detail)}</p>
+        </div>
+      ` : ''}
       <p>结论：${colorElementsInText(name.note)}</p>
     </div>
   `;
+}
+
+function renderSancaiDetails(sancaiEval) {
+  if (!sancaiEval?.tianRen && !sancaiEval?.renDi) return '';
+  return `
+    <div class="sancai-details">
+      ${sancaiEval.tianRen ? `<div class="sancai-detail-line"><b>长辈运：</b><span>${escapeHtml(sancaiEval.tianRen)}</span></div>` : ''}
+      ${sancaiEval.renDi ? `<div class="sancai-detail-line"><b>基础运：</b><span>${escapeHtml(sancaiEval.renDi)}</span></div>` : ''}
+      ${sancaiEval.tianDi ? `<div class="sancai-detail-line"><b>成功运：</b><span>${escapeHtml(sancaiEval.tianDi)}</span></div>` : ''}
+    </div>`;
 }
 
 function renderSancaiText(sancai) {
@@ -1487,7 +1774,7 @@ function buildNameParts(name) {
       element: numberElement(name.strokes.surname)
     },
     ...[...name.givenName].map((char, index) => ({
-      role: index === 0 ? '名一' : '名二',
+      role: index === 0 ? '名一' : index === 1 ? '名二' : '名三',
       char,
       strokes: name.strokes.given[index] || 1,
       element: name.elements[index] || numberElement(name.strokes.given[index] || 1)
@@ -1748,6 +2035,13 @@ function bindEvents(root, app, setState, go) {
         setState({ toast: `已导出 ${visible.length} 个候选名` });
       });
     }
+    if (action === 'print-report') {
+      el.addEventListener('click', () => {
+        const result = app.compareResult || app.namesResult;
+        if (!result) { setState({ toast: '当前没有可打印的报告' }); return; }
+        printReport(app, result);
+      });
+    }
     if (action === 'export-compare') {
       el.addEventListener('click', () => {
         if (!app.compareResult) {
@@ -1835,6 +2129,21 @@ function bindEvents(root, app, setState, go) {
         }
       });
     }
+    if (action === 'speak') {
+      el.addEventListener('click', () => {
+        const text = el.dataset.text || '';
+        if (!text) return;
+        if (typeof speechSynthesis === 'undefined') return;
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = 'zh-CN';
+        utt.rate = 0.8;
+        const voices = speechSynthesis.getVoices();
+        const zhVoice = voices.find(v => v.lang.startsWith('zh')) || voices.find(v => v.lang === 'zh-CN');
+        if (zhVoice) utt.voice = zhVoice;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utt);
+      });
+    }
     if (action === 'sync-birth-date') {
       el.addEventListener('change', () => {
         const form = el.closest('form');
@@ -1874,7 +2183,8 @@ function readProfileForm(form, base = {}) {
     style: data.get('style'),
     generationChar: data.get('generationChar'),
     count: data.get('count') || base.count || 20,
-    originalName: data.get('originalName') || base.originalName || ''
+    originalName: data.get('originalName') || base.originalName || '',
+    ancestorNames: data.get('ancestorNames') || base.ancestorNames || ''
   });
 }
 
@@ -1993,6 +2303,87 @@ function matchLengthFilter(item, lengthFilter) {
   if (lengthFilter === 'double') return length === 2;
   if (lengthFilter === 'single') return length === 1;
   return true;
+}
+
+function printReport(app, result) {
+  const analysis = result.analysis;
+  const names = result.names || (result.targets?.length ? [result.original, ...result.targets].filter(Boolean) : []);
+  if (!analysis || !names.length) return;
+
+  const summary = analysis.namingStrategy?.summary || analysis.summary || '';
+  const pattern = analysis.bazi?.pattern?.pattern || '';
+  const zodiac = analysis.bazi?.zodiac || '';
+  const elements = analysis.needs?.slice(0, 3).join('、') || '';
+
+  const nameCards = names.slice(0, 5).map(n => {
+    const wuge = n.wuge || {};
+    const hx = n.hexagram || {};
+    return `
+      <div class="print-name">
+        <h3>${n.fullName} <span class="print-score">${n.score}分 · ${n.grade || ''}</span></h3>
+        <p>五行：${(n.elements || []).join(' / ')} | 三才：${n.sancaiEval?.label || ''} | 五格吉数：${n.wugeLucky?.lucky || 0}/${n.wugeLucky?.total || 5}</p>
+        <p>卦象：${hx.symbol || ''} ${hx.name || ''}（${hx.fortune || ''}）— ${hx.detail || ''}</p>
+        <p>音律：${n.breakdown?.phonetic || ''}分 | 寓意：${n.meaning || ''}</p>
+        <p>评估：${n.assessment?.focus || ''}</p>
+    </div>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>命名报告 — ${names[0]?.fullName || ''}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "PingFang SC","Microsoft YaHei",sans-serif; color: #3a3226; line-height: 1.8; padding: 40px; max-width: 800px; margin: 0 auto; }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 8px; color: #185f67; }
+  h2 { font-size: 16px; border-bottom: 2px solid #185f67; padding-bottom: 4px; margin: 24px 0 12px; color: #185f67; }
+  h3 { font-size: 18px; }
+  .print-score { font-size: 14px; color: #185f67; }
+  .print-name { margin: 12px 0; padding: 12px; border: 1px solid #d8cbb7; border-radius: 6px; }
+  .print-name p { font-size: 13px; color: #5a5145; margin: 4px 0; }
+  .meta { text-align: center; font-size: 12px; color: #8a7b63; margin-bottom: 16px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 13px; }
+  .info-grid strong { color: #185f67; }
+  .print-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+  .print-pillar { text-align: center; padding: 8px; border: 1px solid #d8cbb7; border-radius: 4px; }
+  .print-pillar strong { font-size: 18px; display: block; }
+  .print-pillar span { font-size: 11px; color: #8a7b63; }
+  @media print { body { padding: 20px; } }
+</style></head><body>
+<h1>🎋 明历命名工作室 · 专业命名报告</h1>
+<p class="meta">生成时间：${new Date().toLocaleString('zh-CN')} | 生肖：${zodiac} | 格局：${pattern}</p>
+
+<h2>一、命局概要</h2>
+<div class="info-grid">
+  <div><strong>农历：</strong>${analysis.bazi?.lunarDateLabel || ''}</div>
+  <div><strong>公历：</strong>${analysis.bazi?.solarDateLabel || ''}</div>
+  <div><strong>日主：</strong>${analysis.bazi?.dayMaster || ''}（${analysis.bazi?.dayStrength?.level || ''}）</div>
+  <div><strong>格局：</strong>${pattern} · ${analysis.bazi?.dayStrength?.detail || ''}</div>
+  <div><strong>需补五行：</strong>${elements}</div>
+  <div><strong>时制：</strong>${analysis.bazi?.timeModeLabel || ''}</div>
+  <div><strong>起名策略：</strong>${summary}</div>
+  <div><strong>用神：</strong>${analysis.yongJi?.yongShen?.join('、') || ''}</div>
+</div>
+
+<h2>二、四柱命盘</h2>
+<div class="print-pillars">
+  ${['year','month','day','hour'].map(k => {
+    const p = analysis.bazi?.pillars?.[k];
+    return p ? `<div class="print-pillar"><span>${p.label}</span><strong>${p.stem}${p.branch}</strong><span>${p.tenGod} · 纳音${p.naYin}</span></div>` : '';
+  }).join('')}
+</div>
+<p style="font-size:12px;color:#8a7b63">${analysis.bazi?.calculationNote || ''}</p>
+
+<h2>三、推荐名字（前5个）</h2>
+${nameCards}
+
+<h2>四、综合建议</h2>
+<p style="font-size:13px">以上名字均基于康熙字典笔画、八字命局分析和传统姓名学五格三才理论生成。建议最终选择时结合家族偏好、方言读音、书写便利性等因素综合考量。</p>
+<p style="font-size:11px;color:#aaa;text-align:center;margin-top:24px">本报告由明历命名工作室自动生成 · 仅供参考</p>
+</body></html>`;
+
+  const w = window.open('', '_blank', 'width=800,height=700');
+  if (!w) return;
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => w.print(), 500);
 }
 
 function exportWorkshopNames(app, names) {

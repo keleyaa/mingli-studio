@@ -1,0 +1,3355 @@
+{
+  "仁": {
+    "meaning": "仁爱宽厚，德行高尚",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "义": {
+    "meaning": "义薄云天，正直无私",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "礼": {
+    "meaning": "彬彬有礼，温文尔雅",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "智": {
+    "meaning": "智慧通达，明辨是非",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "信": {
+    "meaning": "诚实守信，一诺千金",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "德": {
+    "meaning": "厚德载物，品性纯良",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "善": {
+    "meaning": "心地善良，乐善好施",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "贤": {
+    "meaning": "贤良方正，德才兼备",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "诚": {
+    "meaning": "真诚笃实，言行一致",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "忠": {
+    "meaning": "忠心耿耿，赤诚待人",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "孝": {
+    "meaning": "孝悌忠信，敬亲尊长",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "廉": {
+    "meaning": "廉洁清正，光明磊落",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "洁": {
+    "meaning": "冰清玉洁，品行端方",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "品德"
+  },
+  "刚": {
+    "meaning": "刚毅果敢，坚韧不拔",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "强": {
+    "meaning": "自强不息，奋发向上",
+    "gender": "male",
+    "tags": [
+      "balanced",
+      "modern"
+    ],
+    "category": "品质"
+  },
+  "勇": {
+    "meaning": "勇往直前，无所畏惧",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "毅": {
+    "meaning": "刚毅果决，坚定不移",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "恒": {
+    "meaning": "持之以恒，锲而不舍",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "谦": {
+    "meaning": "谦逊有礼，虚怀若谷",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "和": {
+    "meaning": "和气致祥，温润如玉",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "慧": {
+    "meaning": "聪慧明理，睿智通达",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "智慧"
+  },
+  "哲": {
+    "meaning": "明哲睿智，深思远虑",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "睿": {
+    "meaning": "睿智深远，见识卓越",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "聪": {
+    "meaning": "聪明伶俐，耳聪目明",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "智慧"
+  },
+  "敏": {
+    "meaning": "敏而好学，反应迅捷",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "颖": {
+    "meaning": "聪颖过人，才思敏捷",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "智慧"
+  },
+  "知": {
+    "meaning": "知书达理，明辨是非",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "思": {
+    "meaning": "思虑深远，善于思考",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "博": {
+    "meaning": "博学多才，见闻广博",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "文": {
+    "meaning": "文采斐然，学养深厚",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "文学"
+  },
+  "雅": {
+    "meaning": "温文尔雅，气质高洁",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "文学"
+  },
+  "诗": {
+    "meaning": "诗意盎然，文情并茂",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "文学"
+  },
+  "书": {
+    "meaning": "书香门第，学识渊博",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "文学"
+  },
+  "翰": {
+    "meaning": "翰墨飘香，文采飞扬",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "文学"
+  },
+  "墨": {
+    "meaning": "墨香雅韵，文人气度",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "文学"
+  },
+  "轩": {
+    "meaning": "气宇轩昂，器宇不凡",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "文学"
+  },
+  "琪": {
+    "meaning": "美玉无瑕，珍贵美好",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "珍宝"
+  },
+  "瑶": {
+    "meaning": "瑶池仙品，美玉光华",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "琳": {
+    "meaning": "琳琅满目，美玉之名",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "珍宝"
+  },
+  "瑾": {
+    "meaning": "瑾瑜美玉，品性高洁",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "瑜": {
+    "meaning": "瑜珥光华，美玉无瑕",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "钰": {
+    "meaning": "钰质金相，坚贞宝贵",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "珍宝"
+  },
+  "铭": {
+    "meaning": "铭心刻骨，永志不忘",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "钧": {
+    "meaning": "雷霆万钧，气魄宏大",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "瑞": {
+    "meaning": "祥瑞之气，福泽降临",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "祥": {
+    "meaning": "吉祥如意，瑞气祥和",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "福": {
+    "meaning": "福泽深厚，幸福安康",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "康": {
+    "meaning": "安康健泰，福寿绵长",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "安": {
+    "meaning": "平安顺遂，安稳如山",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "宁": {
+    "meaning": "宁静致远，心境平和",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "泰": {
+    "meaning": "国泰民安，安泰祥和",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "熙": {
+    "meaning": "熙熙融融，光明兴盛",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "吉祥"
+  },
+  "山": {
+    "meaning": "稳如泰山，巍然屹立",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "川": {
+    "meaning": "海纳百川，胸怀宽广",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "海": {
+    "meaning": "海阔天空，胸怀博大",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "洋": {
+    "meaning": "洋洋大观，气度恢宏",
+    "gender": "male",
+    "tags": [
+      "modern",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "涛": {
+    "meaning": "波涛万里，气势磅礴",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "波": {
+    "meaning": "波澜壮阔，胸怀激荡",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "澜": {
+    "meaning": "波澜壮阔，气势恢宏",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "源": {
+    "meaning": "源远流长，根基深厚",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "泉": {
+    "meaning": "清泉涌流，生生不息",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "溪": {
+    "meaning": "清溪潺潺，温婉灵动",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "林": {
+    "meaning": "林木葱茏，生机盎然",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "森": {
+    "meaning": "森罗万象，繁荣昌盛",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "柏": {
+    "meaning": "松柏长青，坚贞高洁",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "松": {
+    "meaning": "青松挺拔，傲雪凌霜",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "枫": {
+    "meaning": "丹枫如火，热情奔放",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "梅": {
+    "meaning": "寒梅傲雪，高洁芬芳",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "兰": {
+    "meaning": "兰心蕙质，幽香清远",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "竹": {
+    "meaning": "虚怀若竹，节节高升",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "菊": {
+    "meaning": "秋菊傲霜，淡泊清雅",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "莲": {
+    "meaning": "莲花清雅，出泥不染",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "荷": {
+    "meaning": "荷花玉立，清雅脱俗",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "薇": {
+    "meaning": "蔷薇芬芳，娇艳动人",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "蓉": {
+    "meaning": "芙蓉出水，清丽脱俗",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "芳": {
+    "meaning": "芳华绝代，馨香远播",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "华": {
+    "meaning": "风华正茂，才华横溢",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "云": {
+    "meaning": "凌云之志，飘逸高远",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "霞": {
+    "meaning": "朝霞灿烂，绚丽多彩",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "雨": {
+    "meaning": "春风化雨，润泽万物",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "雪": {
+    "meaning": "冰雪聪明，纯洁无瑕",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "风": {
+    "meaning": "风华绝代，风度翩翩",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "月": {
+    "meaning": "明月清风，皎洁明亮",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "星": {
+    "meaning": "星光璀璨，璀璨夺目",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "辰": {
+    "meaning": "星辰大海，时空浩瀚",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "宇": {
+    "meaning": "气宇轩昂，宇宙胸怀",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "宙": {
+    "meaning": "宇宙洪荒，时空无限",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "天": {
+    "meaning": "天行刚健，自强不息",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "尧": {
+    "meaning": "尧天舜日，圣明之象",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "舜": {
+    "meaning": "舜日尧年，盛世明君",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "禹": {
+    "meaning": "大禹治水，功垂千古",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "杰": {
+    "meaning": "人杰地灵，出类拔萃",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "俊": {
+    "meaning": "英俊潇洒，才貌双全",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "彦": {
+    "meaning": "俊彦之士，才德出众",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "豪": {
+    "meaning": "豪情壮志，气魄非凡",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "伟": {
+    "meaning": "伟岸挺拔，气宇不凡",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "宏": {
+    "meaning": "宏图大展，志存高远",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "达": {
+    "meaning": "豁达大度，通情达理",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "远": {
+    "meaning": "志存高远，任重道远",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "逸": {
+    "meaning": "飘逸洒脱，超凡脱俗",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "然": {
+    "meaning": "超然物外，自然洒脱",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "泽": {
+    "meaning": "恩泽广被，润泽万物",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "润": {
+    "meaning": "温润如玉，滋润万物",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "涵": {
+    "meaning": "涵养深厚，海纳百川",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "浩": {
+    "meaning": "浩气长存，胸怀坦荡",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "瀚": {
+    "meaning": "浩瀚无垠，学识渊博",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "淼": {
+    "meaning": "烟波淼淼，气势恢宏",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "晶": {
+    "meaning": "晶莹剔透，光明磊落",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "旭": {
+    "meaning": "旭日东升，朝气蓬勃",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "晖": {
+    "meaning": "朝晖灿烂，光明温暖",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "晨": {
+    "meaning": "晨曦初露，希望之光",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "曦": {
+    "meaning": "晨曦微露，光芒万丈",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "昭": {
+    "meaning": "昭昭日月，光明正大",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "明": {
+    "meaning": "光明磊落，明德惟馨",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "智慧"
+  },
+  "朗": {
+    "meaning": "天朗气清，开明爽朗",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "品质"
+  },
+  "昕": {
+    "meaning": "昕旦初明，曙光乍现",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "昱": {
+    "meaning": "日昱光明，照耀四方",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "晟": {
+    "meaning": "光明盛大，兴盛繁荣",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "晋": {
+    "meaning": "晋级向上，步步高升",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "升": {
+    "meaning": "步步高升，蒸蒸日上",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "腾": {
+    "meaning": "腾飞万里，气势如虹",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "飞": {
+    "meaning": "飞黄腾达，一飞冲天",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "翔": {
+    "meaning": "翱翔天际，自由高远",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "鹏": {
+    "meaning": "鹏程万里，前程似锦",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "鸿": {
+    "meaning": "鸿鹄之志，志存高远",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "龙": {
+    "meaning": "龙腾虎跃，气吞山河",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "凤": {
+    "meaning": "凤舞九天，雍容华贵",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "麒": {
+    "meaning": "麒麟祥瑞，福泽深厚",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "麟": {
+    "meaning": "麒麟之才，祥瑞之兆",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "嘉": {
+    "meaning": "嘉言懿行，美好善良",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "佳": {
+    "meaning": "佳人才子，美好出众",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "悦": {
+    "meaning": "赏心悦目，愉悦欢快",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "情感"
+  },
+  "怡": {
+    "meaning": "心旷神怡，怡然自得",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "情感"
+  },
+  "欣": {
+    "meaning": "欣然自得，欣欣向荣",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "情感"
+  },
+  "欢": {
+    "meaning": "欢乐祥和，喜气洋洋",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "情感"
+  },
+  "乐": {
+    "meaning": "乐天知命，快乐无忧",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "情感"
+  },
+  "彤": {
+    "meaning": "彤云绚烂，红霞满天",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "色彩"
+  },
+  "丹": {
+    "meaning": "丹心赤诚，一片忠心",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "色彩"
+  },
+  "青": {
+    "meaning": "青出于蓝，朝气蓬勃",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "色彩"
+  },
+  "紫": {
+    "meaning": "紫气东来，高贵祥瑞",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "色彩"
+  },
+  "若": {
+    "meaning": "虚怀若谷，如若兰馨",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "婉": {
+    "meaning": "温婉动人，柔美和顺",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品质"
+  },
+  "妍": {
+    "meaning": "姹紫嫣妍，美丽动人",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "品质"
+  },
+  "姿": {
+    "meaning": "英姿飒爽，姿容秀丽",
+    "gender": "female",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "萱": {
+    "meaning": "萱草忘忧，温婉清雅",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "萌": {
+    "meaning": "萌发生机，清新可爱",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "蕊": {
+    "meaning": "花蕊芬芳，娇美可人",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "舒": {
+    "meaning": "舒心惬意，从容自在",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "畅": {
+    "meaning": "畅达无阻，一帆风顺",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "建": {
+    "meaning": "建功立业，有所作为",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "成": {
+    "meaning": "功成名就，事业有成",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "功": {
+    "meaning": "功成名遂，事业有成",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "业": {
+    "meaning": "业精于勤，开创事业",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "承": {
+    "meaning": "承前启后，继往开来",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "启": {
+    "meaning": "承前启后，开创未来",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "宗": {
+    "meaning": "光宗耀祖，承继传统",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "邦": {
+    "meaning": "安邦定国，济世安民",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "国": {
+    "meaning": "国泰民安，栋梁之材",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "庭": {
+    "meaning": "门庭赫奕，家道昌盛",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "唯": {
+    "meaning": "唯才是举，独具匠心",
+    "gender": "neutral",
+    "tags": [
+      "modern"
+    ],
+    "category": "品质"
+  },
+  "一": {
+    "meaning": "一以贯之，始终如一",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "铮": {
+    "meaning": "铮铮铁骨，刚正不阿",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "端": {
+    "meaning": "端正不阿，品行端方",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "庄": {
+    "meaning": "端庄稳重，气度雍容",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "厚": {
+    "meaning": "忠厚老实，厚德载福",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "敦": {
+    "meaning": "敦厚温良，诚实笃信",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "朴": {
+    "meaning": "质朴纯真，返璞归真",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "实": {
+    "meaning": "诚实可托，实事求是",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "真": {
+    "meaning": "真诚无伪，天真纯粹",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "直": {
+    "meaning": "正直不阿，刚直坦率",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "方": {
+    "meaning": "方正不阿，行止有矩",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "正": {
+    "meaning": "正气凛然，光明正大",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "平": {
+    "meaning": "公平正直，坦荡平和",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "温": {
+    "meaning": "温良恭俭，和煦如春",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "良": {
+    "meaning": "温良贤淑，品性纯良",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品德"
+  },
+  "恭": {
+    "meaning": "恭敬有礼，谦恭自牧",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "俭": {
+    "meaning": "勤俭持家，节俭养德",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "让": {
+    "meaning": "谦让有礼，礼让为先",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "清": {
+    "meaning": "清正廉明，冰清玉洁",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "品德"
+  },
+  "白": {
+    "meaning": "清白无瑕，光明坦荡",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "品德"
+  },
+  "素": {
+    "meaning": "素心若雪，质朴无华",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "品德"
+  },
+  "贞": {
+    "meaning": "坚贞不渝，忠贞可托",
+    "gender": "female",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "节": {
+    "meaning": "高风亮节，节操坚贞",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "操": {
+    "meaning": "操守坚定，品行高洁",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "守": {
+    "meaning": "操守坚定，守正不阿",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "道": {
+    "meaning": "道德高尚，道义为先",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品德"
+  },
+  "悟": {
+    "meaning": "悟性超群，颖悟过人",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "觉": {
+    "meaning": "觉悟通达，知觉敏锐",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "辩": {
+    "meaning": "雄辩滔滔，思辨过人",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "通": {
+    "meaning": "通达事理，博古通今",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "锐": {
+    "meaning": "锐意进取，锋芒毕露",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "modern"
+    ],
+    "category": "力量"
+  },
+  "捷": {
+    "meaning": "捷报频传，旗开得胜",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "机": {
+    "meaning": "机智灵巧，随机应变",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "灵": {
+    "meaning": "灵动机敏，聪慧过人",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "智慧"
+  },
+  "巧": {
+    "meaning": "心灵手巧，独具匠心",
+    "gender": "female",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "妙": {
+    "meaning": "妙思泉涌，巧思妙想",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "智慧"
+  },
+  "策": {
+    "meaning": "妙策如神，运筹帷幄",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "谋": {
+    "meaning": "深谋远虑，智谋过人",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "略": {
+    "meaning": "雄才大略，智谋超群",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "识": {
+    "meaning": "远见卓识，学识渊博",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "智慧"
+  },
+  "鉴": {
+    "meaning": "明鉴是非，鉴往知来",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "晰": {
+    "meaning": "清晰明了，思绪清澈",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "智慧"
+  },
+  "显": {
+    "meaning": "显达于世，才华显著",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "彰": {
+    "meaning": "彰明较著，德行彰然",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "智慧"
+  },
+  "雄": {
+    "meaning": "英雄气概，雄才大略",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "武": {
+    "meaning": "文武双全，刚健有力",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "威": {
+    "meaning": "威仪堂堂，气度威猛",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "猛": {
+    "meaning": "勇猛精进，气势如虹",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "虎": {
+    "meaning": "虎虎生风，威风凛凛",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "狮": {
+    "meaning": "雄狮怒吼，威震四方",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "峰": {
+    "meaning": "登峰造极，耸立之姿",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "岳": {
+    "meaning": "岳峙渊渟，厚重稳固",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "岩": {
+    "meaning": "坚如磐岩，岿然不动",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "峥": {
+    "meaning": "头角峥嵘，出类拔萃",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "嵘": {
+    "meaning": "峥嵘岁月，奋发有为",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "崇": {
+    "meaning": "崇高伟大，令人景仰",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "峻": {
+    "meaning": "崇山峻岭，严峻刚正",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "巍": {
+    "meaning": "巍然屹立，气势磅礴",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "峨": {
+    "meaning": "巍峨高大，气宇非凡",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "壮": {
+    "meaning": "壮志凌云，气魄壮阔",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "志": {
+    "meaning": "志存高远，意志坚定",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "向": {
+    "meaning": "志向远大，积极向上",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "前": {
+    "meaning": "勇往直前，前程似锦",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "进": {
+    "meaning": "锐意进取，不断前进",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "珍": {
+    "meaning": "珍奇宝贵，视若珍宝",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "珍宝"
+  },
+  "珠": {
+    "meaning": "明珠璀璨，珍贵圆润",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "珍宝"
+  },
+  "宝": {
+    "meaning": "如获至宝，珍贵非凡",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "珍宝"
+  },
+  "璧": {
+    "meaning": "完璧无瑕，珍贵美好",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "玺": {
+    "meaning": "玉玺之贵，尊荣无比",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "珍宝"
+  },
+  "璐": {
+    "meaning": "美玉光华，莹润可爱",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "璨": {
+    "meaning": "璀璨夺目，光彩照人",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "珍宝"
+  },
+  "玮": {
+    "meaning": "玮奇珍贵，异宝奇珍",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "珍宝"
+  },
+  "琦": {
+    "meaning": "琦珍异宝，卓尔不凡",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "珍宝"
+  },
+  "琬": {
+    "meaning": "琬琰美玉，温润无瑕",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "琰": {
+    "meaning": "琰圭美玉，光彩夺目",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "琨": {
+    "meaning": "琨玉名贵，品质优良",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "珍宝"
+  },
+  "琼": {
+    "meaning": "琼楼玉宇，美玉之名",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "瑰": {
+    "meaning": "瑰丽奇珍，美玉之名",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "璇": {
+    "meaning": "璇玑玉衡，美玉光华",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "璋": {
+    "meaning": "弄璋之喜，美玉之名",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "璞": {
+    "meaning": "返璞归真，天然去饰",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "珍宝"
+  },
+  "锦": {
+    "meaning": "锦绣前程，华美绚烂",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "珍宝"
+  },
+  "绣": {
+    "meaning": "锦绣文章，精工细作",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "珍宝"
+  },
+  "银": {
+    "meaning": "银装素裹，宝贵纯洁",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "珍宝"
+  },
+  "锋": {
+    "meaning": "锋芒初露，锐不可当",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "modern"
+    ],
+    "category": "力量"
+  },
+  "钢": {
+    "meaning": "钢筋铁骨，坚不可摧",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "铁": {
+    "meaning": "铁骨铮铮，坚韧不拔",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "镇": {
+    "meaning": "镇定自若，稳如磐石",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "铠": {
+    "meaning": "铠甲在身，勇武气概",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "铸": {
+    "meaning": "铸就辉煌，千锤百炼",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "键": {
+    "meaning": "关键人物，举足轻重",
+    "gender": "male",
+    "tags": [
+      "modern",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "春": {
+    "meaning": "春风化雨，万物复苏",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "夏": {
+    "meaning": "夏日骄阳，热烈奔放",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "秋": {
+    "meaning": "秋高气爽，硕果累累",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "冬": {
+    "meaning": "冬日暖阳，蓄势待发",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "晴": {
+    "meaning": "晴空万里，明朗开阔",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "霁": {
+    "meaning": "雨过天霁，云开见日",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "霓": {
+    "meaning": "霓虹绚烂，多姿多彩",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "虹": {
+    "meaning": "彩虹飞架，绚烂夺目",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "露": {
+    "meaning": "清露晶莹，纯净明澈",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "霜": {
+    "meaning": "秋霜洁净，冷艳清高",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "冰": {
+    "meaning": "冰清玉润，冷艳高洁",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "江": {
+    "meaning": "长江浩瀚，源远流长",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "河": {
+    "meaning": "山河壮丽，胸怀宽广",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "湖": {
+    "meaning": "湖光山色，安谧深邃",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "泊": {
+    "meaning": "淡泊明志，宁静致远",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "洲": {
+    "meaning": "绿洲滋润，生机盎然",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "汀": {
+    "meaning": "汀洲芳草，水边幽境",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "池": {
+    "meaning": "瑶池仙境，清澈幽深",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "潭": {
+    "meaning": "潭水幽深，沉静有涵",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "涧": {
+    "meaning": "山涧清流，幽深有韵",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "谷": {
+    "meaning": "虚怀若谷，谦逊包容",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "屿": {
+    "meaning": "岛屿清幽，独立傲然",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "岚": {
+    "meaning": "山岚雾气，缥缈灵秀",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "岑": {
+    "meaning": "岑岭青山，幽静深远",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "岭": {
+    "meaning": "山岭巍峨，气势雄浑",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "岐": {
+    "meaning": "岐山鸣凤，祥瑞之地",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "芷": {
+    "meaning": "沅芷澧兰，芳草清香",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "芮": {
+    "meaning": "芮草柔嫩，清新婉约",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "芸": {
+    "meaning": "芸香书香，雅致芬芳",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "菲": {
+    "meaning": "芳菲满园，馥郁芬芳",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "茂": {
+    "meaning": "风华正茂，繁盛兴旺",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "荣": {
+    "meaning": "欣欣向荣，繁荣昌盛",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "自然"
+  },
+  "萧": {
+    "meaning": "萧萧肃肃，爽朗清举",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "蔓": {
+    "meaning": "蔓蔓日茂，绵延不绝",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "蕾": {
+    "meaning": "含苞待放，花蕾初绽",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "莎": {
+    "meaning": "莎草青青，柔美芬芳",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "莹": {
+    "meaning": "晶莹剔透，光华温润",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "蓓": {
+    "meaning": "蓓蕾初绽，含苞待放",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "茜": {
+    "meaning": "茜草丹心，赤诚美好",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "自然"
+  },
+  "芊": {
+    "meaning": "芊芊细草，柔美多姿",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "苓": {
+    "meaning": "茯苓灵药，清雅芬芳",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "荀": {
+    "meaning": "荀草香洁，品德高尚",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "荆": {
+    "meaning": "荆山之玉，质朴珍贵",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "萍": {
+    "meaning": "萍水相逢，温婉有缘",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "菁": {
+    "meaning": "去芜存菁，精粹美好",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "萃": {
+    "meaning": "出类拔萃，精英汇聚",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "自然"
+  },
+  "蔚": {
+    "meaning": "蔚然成风，华美荟萃",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "自然"
+  },
+  "著": {
+    "meaning": "卓著不凡，声名显著",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "耀": {
+    "meaning": "光耀门楣，辉煌灿烂",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "辉": {
+    "meaning": "辉煌夺目，光彩照人",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "煌": {
+    "meaning": "辉煌灿烂，光明盛大",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "灿": {
+    "meaning": "灿烂辉煌，光芒万丈",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "炫": {
+    "meaning": "炫目璀璨，才气逼人",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "焕": {
+    "meaning": "焕然一新，光彩焕发",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "炳": {
+    "meaning": "彪炳千秋，光辉永存",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "光明"
+  },
+  "炜": {
+    "meaning": "炜炜光华，璀璨夺目",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "烨": {
+    "meaning": "烨烨生辉，绚烂多姿",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "灼": {
+    "meaning": "灼灼其华，光彩照人",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "炅": {
+    "meaning": "日光炅炅，明朗温暖",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "晏": {
+    "meaning": "天清日晏，明朗安和",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "光明"
+  },
+  "晞": {
+    "meaning": "东方未晞，曙光初照",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "晗": {
+    "meaning": "晗光初照，天将破晓",
+    "gender": "female",
+    "tags": [
+      "modern",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "旸": {
+    "meaning": "旸谷日出，光明始现",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "昀": {
+    "meaning": "日光昀昀，温暖和煦",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "光明"
+  },
+  "学": {
+    "meaning": "学富五车，学识渊博",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "学识"
+  },
+  "习": {
+    "meaning": "学而时习，温故知新",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "学识"
+  },
+  "才": {
+    "meaning": "才华横溢，才情出众",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "学识"
+  },
+  "赋": {
+    "meaning": "天赋异禀，才华横溢",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "章": {
+    "meaning": "出口成章，文采斐然",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "学识"
+  },
+  "典": {
+    "meaning": "典雅庄重，引经据典",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "籍": {
+    "meaning": "博通经籍，学识渊博",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "经": {
+    "meaning": "满腹经纶，经纬天下",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "纶": {
+    "meaning": "满腹经纶，韬略在胸",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "韬": {
+    "meaning": "文韬武略，深藏不露",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "科": {
+    "meaning": "科举及第，学有所成",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "第": {
+    "meaning": "登科及第，前程似锦",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "榜": {
+    "meaning": "金榜题名，高中榜首",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "仕": {
+    "meaning": "学优则仕，德才兼备",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "儒": {
+    "meaning": "儒雅风流，博学多识",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "学识"
+  },
+  "士": {
+    "meaning": "士林英杰，才华出众",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "楷": {
+    "meaning": "一代楷模，典范人物",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "学识"
+  },
+  "模": {
+    "meaning": "模范人物，品行可师",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "学识"
+  },
+  "爱": {
+    "meaning": "仁爱之心，大爱无疆",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "balanced"
+    ],
+    "category": "情感"
+  },
+  "惜": {
+    "meaning": "惜时如金，爱惜珍重",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "情感"
+  },
+  "恩": {
+    "meaning": "恩重如山，知恩图报",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "情感"
+  },
+  "惠": {
+    "meaning": "惠风和畅，恩惠广施",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "情感"
+  },
+  "慈": {
+    "meaning": "慈眉善目，仁爱宽厚",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "情感"
+  },
+  "念": {
+    "meaning": "念念不忘，心怀感恩",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "情感"
+  },
+  "忆": {
+    "meaning": "忆苦思甜，铭记在心",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "情感"
+  },
+  "恋": {
+    "meaning": "恋恋不舍，深情厚意",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "情感"
+  },
+  "慕": {
+    "meaning": "仰慕敬重，向慕之心",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "情感"
+  },
+  "愉": {
+    "meaning": "心情愉悦，欢欣愉快",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "情感"
+  },
+  "恬": {
+    "meaning": "恬静安适，心境平和",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "poetic"
+    ],
+    "category": "情感"
+  },
+  "怀": {
+    "meaning": "虚怀若谷，心怀天下",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "情感"
+  },
+  "慰": {
+    "meaning": "慰藉人心，安抚济世",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "情感"
+  },
+  "禄": {
+    "meaning": "福禄双全，富贵荣华",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "寿": {
+    "meaning": "福寿安康，长命百岁",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "喜": {
+    "meaning": "喜气洋洋，欢天喜地",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "吉祥"
+  },
+  "庆": {
+    "meaning": "普天同庆，吉庆有余",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "丰": {
+    "meaning": "丰衣足食，五谷丰登",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "裕": {
+    "meaning": "富裕充足，德裕后昆",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "盈": {
+    "meaning": "充盈丰沛，圆满完全",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "满": {
+    "meaning": "圆满完美，心满意足",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "全": {
+    "meaning": "十全十美，完满如意",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "合": {
+    "meaning": "百年好合，和谐圆满",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "吉": {
+    "meaning": "吉星高照，万事顺遂",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "兆": {
+    "meaning": "吉兆呈祥，瑞气临门",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "旺": {
+    "meaning": "兴旺发达，繁荣昌盛",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "modern"
+    ],
+    "category": "吉祥"
+  },
+  "兴": {
+    "meaning": "兴旺发达，振兴家业",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "隆": {
+    "meaning": "生意兴隆，昌盛繁荣",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "昌": {
+    "meaning": "繁荣昌盛，兴旺发达",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "盛": {
+    "meaning": "繁荣昌盛，盛世风华",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "鼎": {
+    "meaning": "鼎盛时期，一言九鼎",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "发": {
+    "meaning": "发扬光大，发达兴旺",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "顺": {
+    "meaning": "一帆风顺，万事如意",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "遂": {
+    "meaning": "事事顺遂，心愿得偿",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "吉祥"
+  },
+  "宜": {
+    "meaning": "宜室宜家，相宜和美",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "吉祥"
+  },
+  "美": {
+    "meaning": "尽善尽美，完美无缺",
+    "gender": "female",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "秀": {
+    "meaning": "秀外慧中，优秀出众",
+    "gender": "neutral",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "优": {
+    "meaning": "品学兼优，出类拔萃",
+    "gender": "neutral",
+    "tags": [
+      "modern",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "卓": {
+    "meaning": "卓越不凡，超凡出众",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "越": {
+    "meaning": "超越自我，卓尔不群",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "品质"
+  },
+  "超": {
+    "meaning": "超凡脱俗，超越群伦",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "modern"
+    ],
+    "category": "品质"
+  },
+  "冠": {
+    "meaning": "勇冠三军，出类拔萃",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "魁": {
+    "meaning": "魁首之才，领袖群伦",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "首": {
+    "meaning": "首屈一指，名列前茅",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "元": {
+    "meaning": "元旦之始，万象更新",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "品质"
+  },
+  "凯": {
+    "meaning": "凯旋归来，胜利之歌",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "bright"
+    ],
+    "category": "力量"
+  },
+  "旋": {
+    "meaning": "凯旋而归，功成名就",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "胜": {
+    "meaning": "百战百胜，无往不利",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "赢": {
+    "meaning": "赢得胜利，无可匹敌",
+    "gender": "male",
+    "tags": [
+      "modern"
+    ],
+    "category": "力量"
+  },
+  "御": {
+    "meaning": "御风而行，驾驭全局",
+    "gender": "male",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "航": {
+    "meaning": "扬帆远航，乘风破浪",
+    "gender": "male",
+    "tags": [
+      "modern",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "帆": {
+    "meaning": "一帆风顺，扬帆起航",
+    "gender": "male",
+    "tags": [
+      "classic",
+      "balanced"
+    ],
+    "category": "力量"
+  },
+  "舟": {
+    "meaning": "逆水行舟，奋楫前行",
+    "gender": "neutral",
+    "tags": [
+      "classic"
+    ],
+    "category": "力量"
+  },
+  "舰": {
+    "meaning": "旗舰领航，气势恢宏",
+    "gender": "male",
+    "tags": [
+      "modern"
+    ],
+    "category": "力量"
+  }
+}
