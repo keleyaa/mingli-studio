@@ -606,21 +606,30 @@ function deriveYongJi(dayStrength, energy, pillars) {
   const monthBranch = pillars.month.branch;
   const climate = deriveClimateNeeds(dayStrength.dayStem, monthBranch);
 
-  // 克我者=官杀, 我生者=食伤 (restrainByElement ≡ cycleElement 恒等省略)
-  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, target]) => target === dayElement)?.[0] || '';
-  const producer = ELEMENT_CYCLE[dayElement] || '';
+  // 五行关系: 克我=官杀, 我克=财星, 我生=食伤, 生我=印星
+  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, target]) => target === dayElement)?.[0] || ''; // 克我者
+  const wealth = ELEMENT_RESTRAINT[dayElement] || ''; // 我克者
+  const producer = ELEMENT_CYCLE[dayElement] || ''; // 我生者
+  const sealer = Object.entries(ELEMENT_CYCLE).find(([, target]) => target === dayElement)?.[0] || ''; // 生我者
 
   let yongShen, jiShen, xiShen;
   if (level === '偏旺' || level === '中和偏旺') {
-    yongShen = [restrainer, producer].filter(Boolean);
-    jiShen = [dayElement];
+    // 身旺宜克泄耗: 官杀(克我)、食伤(我生)、财星(我克)
+    yongShen = [restrainer, producer, wealth].filter(Boolean);
+    // 忌生扶: 比劫(同我)、印星(生我)
+    jiShen = [dayElement, sealer].filter(Boolean);
+    // 喜神: 用神中优先补的 + 辅助用神的元素
+    xiShen = [wealth, restrainer].filter(e => !jiShen.includes(e) && !yongShen.includes(e));
   } else {
-    const shengElement = Object.entries(ELEMENT_CYCLE).find(([, target]) => target === dayElement)?.[0] || '';
-    yongShen = [shengElement, dayElement].filter(Boolean);
-    jiShen = [restrainer];
+    // 身弱宜生扶: 印星(生我)、比劫(同我)
+    yongShen = [sealer, dayElement].filter(Boolean);
+    // 忌克泄: 官杀(克我)、财星(我克)
+    jiShen = [restrainer, wealth].filter(Boolean);
+    // 喜神: 辅助用神的元素 — 食伤泄秀可调候
+    xiShen = [producer].filter(e => !jiShen.includes(e) && !yongShen.includes(e));
   }
-  xiShen = yongShen.filter((e) => !jiShen.includes(e));
 
+  // 调候元素纳入喜神
   for (const e of climate.elements || []) {
     if (!yongShen.includes(e) && !jiShen.includes(e)) xiShen = [...new Set([...xiShen, e])];
   }
@@ -630,6 +639,6 @@ function deriveYongJi(dayStrength, energy, pillars) {
     jiShen: [...new Set(jiShen)],
     xiShen: [...new Set(xiShen)],
     climate,
-    summary: `日主${level}，用神取${yongShen.join('、') || '调候'}，忌${jiShen.join('、') || '过旺'}。调候：${climate.detail}`
+    summary: `日主${level}，用神取${yongShen.join('、') || '调候'}，忌${jiShen.join('、') || '过旺'}，喜${xiShen.join('、') || '中和'}。调候：${climate.detail}`
   };
 }

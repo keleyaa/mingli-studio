@@ -79,8 +79,11 @@ export function generateNames(rawInput = {}) {
   const [primary, secondary, tertiary] = analysis.needs;
   const priorityElements = [primary, secondary, tertiary];
 
-  // Select candidates: weighted by element priority
-  const chars = selectTopCandidates(allChars, analysis.needs, 300);
+  // Select candidates: weighted by element priority. Keep the pool proportional
+  // to the requested output so common 20-name runs do not score tens of
+  // thousands of low-value combinations.
+  const candidateLimit = clampInt(input.count * 8, 160, 120, 240);
+  const chars = selectTopCandidates(allChars, analysis.needs, candidateLimit);
 
   const pairs = [];
 
@@ -112,22 +115,25 @@ export function generateNames(rawInput = {}) {
       }
     }
 
-    // 三字名: derive pool from already-sorted chars (avoid redundant O(n log n) sort)
-    const threeCharPool = chars.slice(0, 20);
-    let threeCharCount = 0;
-    const MAX_THREE_CHAR = 3000;
-    for (const first of threeCharPool) {
-      const fP = priorityElements.includes(first.element);
-      for (const second of threeCharPool) {
-        if (first.char === second.char) continue;
-        const sP = priorityElements.includes(second.element);
-        for (const third of threeCharPool) {
-          if (threeCharCount >= MAX_THREE_CHAR) break;
-          if (third.char === first.char || third.char === second.char) continue;
-          const tP = priorityElements.includes(third.element);
-          if ((fP ? 1 : 0) + (sP ? 1 : 0) + (tP ? 1 : 0) >= 2) {
-            pairs.push([first, second, third]);
-            threeCharCount++;
+    // 三字名: 仅复姓(2字姓)生成，单姓跳过
+    if (surname.text.length >= 2) {
+      const threeCharPool = chars.slice(0, 20);
+      let threeCharCount = 0;
+      const MAX_THREE_CHAR = 3000;
+      outer:
+      for (const first of threeCharPool) {
+        for (const second of threeCharPool) {
+          if (first.char === second.char) continue;
+          for (const third of threeCharPool) {
+            if (threeCharCount >= MAX_THREE_CHAR) break outer;
+            if (third.char === first.char || third.char === second.char) continue;
+            const hits = (priorityElements.includes(first.element) ? 1 : 0) +
+                         (priorityElements.includes(second.element) ? 1 : 0) +
+                         (priorityElements.includes(third.element) ? 1 : 0);
+            if (hits >= 2) {
+              pairs.push([first, second, third]);
+              threeCharCount++;
+            }
           }
         }
       }
@@ -216,7 +222,9 @@ function getCandidateChars(input) {
   return CHARACTERS.filter((item) => {
     const genderOk = input.gender === 'neutral' || item.gender === 'neutral' || item.gender === input.gender;
     const styleOk = input.style === 'balanced' || item.tags.includes(input.style) || item.tags.includes('balanced');
-    return genderOk && styleOk;
+    // Only chars with curated style tags (not auto-generated 'kangxi')
+    const hasStyleTag = item.tags.some(t => t !== 'kangxi');
+    return genderOk && styleOk && hasStyleTag;
   });
 }
 
@@ -259,14 +267,18 @@ function diversifyTopNames(scored, count) {
     for (const item of scored) {
       if (selected.length >= count) break;
       if (selectedSet.has(item.fullName)) continue;
-      const [first = '', second = ''] = [...item.givenName];
+      const chars = [...item.givenName];
+      const [first = '', second = ''] = chars;
       const pattern = item.elements.join('/');
       if ((firstCounts.get(first) || 0) >= pass.firstLimit) continue;
       if (second && (secondCounts.get(second) || 0) >= pass.secondLimit) continue;
       if ((patternCounts.get(pattern) || 0) >= pass.patternLimit) continue;
+      const swapped = getSwappedPairName(item, chars);
+      if (swapped && selectedSet.has(swapped)) continue;
 
       selected.push(item);
       selectedSet.add(item.fullName);
+      if (swapped) selectedSet.add(swapped);
       firstCounts.set(first, (firstCounts.get(first) || 0) + 1);
       if (second) secondCounts.set(second, (secondCounts.get(second) || 0) + 1);
       patternCounts.set(pattern, (patternCounts.get(pattern) || 0) + 1);
@@ -274,6 +286,11 @@ function diversifyTopNames(scored, count) {
   }
 
   return selected;
+}
+
+function getSwappedPairName(item, chars = [...item.givenName]) {
+  if (chars.length !== 2) return '';
+  return `${item.surname}${chars[1]}${chars[0]}`;
 }
 
 function stripSurname(name, surname) {

@@ -3,6 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
+async function cardName(card) {
+  const value = await card.getAttribute('data-name');
+  expect(value).toBeTruthy();
+  return value;
+}
+
 test('complete naming workflow stays interactive', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -35,7 +41,7 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   await expect(page.getByTestId('workshop-count')).toHaveValue('20');
   await expect(page.getByTestId('result-count')).toContainText('共 20 个结果');
   await expect(page.locator('.name-card').first()).toBeVisible();
-  const firstOverallName = await page.locator('.name-card h2').first().innerText();
+  const firstOverallName = await cardName(page.locator('.name-card').first());
   expect(firstOverallName.length).toBeGreaterThan(1);
   await page.getByTestId('workshop-grade').selectOption('top');
   await expect(page.getByTestId('result-count')).toContainText('共');
@@ -60,8 +66,8 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   await expect(page.locator('.name-card').first().getByTestId('assessment')).toContainText('专业研判');
 
   const batchNames = [
-    await page.locator('.name-card h2').nth(0).innerText(),
-    await page.locator('.name-card h2').nth(1).innerText()
+    await cardName(page.locator('.name-card').nth(0)),
+    await cardName(page.locator('.name-card').nth(1))
   ];
   await page.locator('.name-card').nth(0).getByLabel('加入对比').check();
   await page.locator('.name-card').nth(1).getByLabel('加入对比').check();
@@ -86,7 +92,7 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   await expect(page.getByTestId('final-advice-board')).toContainText('偏好命中');
   await page.getByRole('button', { name: '工作台' }).click();
 
-  const candidateName = await page.locator('.name-card h2').first().innerText();
+  const candidateName = await cardName(page.locator('.name-card').first());
   await page.locator('.name-card').first().getByRole('button', { name: '拿去对比' }).click();
   await expect(page).toHaveURL(/#compare/);
   await expect(page.getByTestId('selected-compare')).toContainText(candidateName);

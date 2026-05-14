@@ -74,7 +74,7 @@ export function getHexagram(totalStrokes) {
 }
 
 export function getHexagramFortune(hexagram) {
-  const map = { '大吉': 10, '吉': 6, '半吉': 2, '平': 0, '半凶': -4, '凶': -8 };
+  const map = { '大吉': 4, '吉': 2, '半吉': 1, '平': 0, '半凶': -2, '凶': -4 };
   return map[hexagram.fortune] || 0;
 }
 

@@ -27,29 +27,35 @@ export function scoreName(surname, givenChars, analysis) {
   const yongJiBonus = scoreYongJi(elements, analysis.yongJi);
   const tenGodBonus = scoreTenGodCompatibility(elements, analysis.bazi?.dayStem, analysis.bazi?.dayElement, analysis.bazi?.pattern);
   const daYunBonus = scoreDaYunBonus(elements, analysis.bazi?.fortunes);
-  const weighted =
+  const hexagramBonus = getHexagramFortune(hexagram);
+  // Core weighted: 6 main dimensions × their weights
+  const coreWeighted =
     breakdown.element * NAME_SCORE_WEIGHTS.element +
     breakdown.phonetic * NAME_SCORE_WEIGHTS.phonetic +
     breakdown.strokes * NAME_SCORE_WEIGHTS.strokes +
     breakdown.meaning * NAME_SCORE_WEIGHTS.meaning +
     breakdown.shape * NAME_SCORE_WEIGHTS.shape +
-    sancaiEval.score * NAME_SCORE_WEIGHTS.sancai +
-    yongJiBonus +
-    tenGodBonus +
-    daYunBonus +
-    getHexagramFortune(hexagram);
-  const baseScore = clampInt(50 + (weighted - 70) * 2.1, 0, 30, 99);
+    sancaiEval.score * NAME_SCORE_WEIGHTS.sancai;
+  // Base score from core dimensions only (0-99 range)
+  const baseScore = clampInt(50 + (coreWeighted - 70) * 1.6, 0, 30, 88);
+  // Bonuses added AFTER the multiplier (avoid score inflation)
+  const bonusTotal = yongJiBonus + tenGodBonus + daYunBonus + hexagramBonus;
   const confidence = calcNameConfidence(givenChars);
   const confidencePenalty = Math.round((100 - confidence) / 6);
-  const score = clampInt(baseScore - confidencePenalty, 0, 30, 99);
+  // Diminishing returns: bonuses contribute less as baseScore rises
+  const bonusFactor = Math.max(0.4, 1 - baseScore / 150);
+  const score = clampInt(baseScore + Math.round(bonusTotal * bonusFactor) - confidencePenalty, 0, 30, 99);
+  const weighted = coreWeighted + bonusTotal;
   const scoringModel = {
     weights: NAME_SCORE_WEIGHTS,
-    weightedRaw: Math.round(weighted),
+    weightedRaw: Math.round(coreWeighted),
+    bonusTotal,
     yongJiBonus,
     tenGodBonus,
     daYunBonus,
+    hexagramBonus,
     confidencePenalty,
-    note: `评分口径：五行28% + 音律14% + 数理28% + 寓意12% + 字形8% + 三才10% + 用神${yongJiBonus >= 0 ? '+' : ''}${yongJiBonus} + 十神${tenGodBonus >= 0 ? '+' : ''}${tenGodBonus} + 大运${daYunBonus >= 0 ? '+' : ''}${daYunBonus} + 卦象${getHexagramFortune(hexagram) >= 0 ? '+' : ''}${getHexagramFortune(hexagram)}；置信扣分${confidencePenalty}。`
+    note: `评分口径：五行${(NAME_SCORE_WEIGHTS.element*100)|0}% + 音律${(NAME_SCORE_WEIGHTS.phonetic*100)|0}% + 数理${(NAME_SCORE_WEIGHTS.strokes*100)|0}% + 寓意${(NAME_SCORE_WEIGHTS.meaning*100)|0}% + 字形${(NAME_SCORE_WEIGHTS.shape*100)|0}% + 三才${(NAME_SCORE_WEIGHTS.sancai*100)|0}% = 基础${baseScore} + 加成${bonusTotal >= 0 ? '+' : ''}${bonusTotal}；置信扣分${confidencePenalty}。`
   };
 
   return {
@@ -119,15 +125,6 @@ function scoreElement(elements, needs, yongJi) {
   if (matches >= 2) score += 10;
   else if (!matches) score -= 8;
 
-  // 用神/忌神 bonus — integrates yongJi analysis into element scoring
-  if (yongJi) {
-    for (const element of elements) {
-      if (yongJi.yongShen?.includes(element)) score += 10;
-      if (yongJi.xiShen?.includes(element)) score += 6;
-      if (yongJi.jiShen?.includes(element)) score -= 20;
-    }
-  }
-
   return clampInt(score, 0, 18, 100);
 }
 
@@ -136,11 +133,11 @@ function scoreYongJi(elements, yongJi) {
   if (!yongJi) return 0;
   let score = 0;
   for (const element of elements) {
-    if (yongJi.yongShen?.includes(element)) score += 14;
-    if (yongJi.xiShen?.includes(element)) score += 8;
-    if (yongJi.jiShen?.includes(element)) score -= 28;
+    if (yongJi.yongShen?.includes(element)) score += 6;
+    if (yongJi.xiShen?.includes(element)) score += 4;
+    if (yongJi.jiShen?.includes(element)) score -= 14;
   }
-  return clampInt(score, 0, -20, 24);
+  return clampInt(score, 0, -12, 12);
 }
 
 // 大运 bonus: check name-element compatibility with current/future 大运
@@ -169,7 +166,7 @@ function scoreDaYunBonus(elements, fortunes) {
       else if (rel === '克出') score -= 6;
     }
   }
-  return clampInt(score, -8, -8, 14);
+  return clampInt(score, -6, -6, 8);
 }
 
 // 十神契合度: name element → 十神 relation to 日主, scored per pattern
@@ -182,7 +179,7 @@ function scoreTenGodCompatibility(elements, dayStem, dayElement, pattern) {
     const favorable = getFavorableTenGods(pattern.pattern);
     if (favorable.includes(tg)) score += 8;
   }
-  return clampInt(score, -8, -8, 16);
+  return clampInt(score, -4, -4, 8);
 }
 
 function getTenGod(dayElement, targetElement, dayStem) {

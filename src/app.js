@@ -493,6 +493,7 @@ function renderCompareResult(result) {
     <div class="actions compare-actions">
       <button type="button" data-action="print-report" data-testid="print-report">打印专业报告</button>
       <button type="button" data-action="export-compare" data-testid="export-compare">导出文本报告</button>
+      ${targets.length > 1 ? '<button type="button" data-action="export-final-advice" data-testid="export-final-advice">导出最终建议单</button>' : ''}
     </div>
     ${targets.length > 1 ? renderCompareRanking(result.original, targets) : ''}
     <div class="compare-pair">
@@ -631,8 +632,11 @@ function renderCompareNameResult(label, name, analysis, baselineName = null) {
       ${renderSelectionReasons(name, analysis)}
       ${baselineName ? renderCompareDelta(name, baselineName) : ''}
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
-      ${renderWuge(name)}
-      ${renderAssessment(name)}
+      <details class="name-details" open>
+        <summary>五格三才与专业研判</summary>
+        ${renderWuge(name)}
+        ${renderAssessment(name)}
+      </details>
     </article>
   `;
 }
@@ -1033,13 +1037,17 @@ function renderBaziChart(analysis) {
           return `
           <article class="pillar-card-traditional">
             <span class="pillar-label">${pillar.label}</span>
-            <div class="pillar-stems">
+            <div class="pillar-row pillar-row-stem">
               <strong>${coloredText(pillar.stem, pillar.stemElement)}</strong>
+            </div>
+            <div class="pillar-row pillar-row-god">
               <span>${pillar.tenGod}</span>
             </div>
-            <div class="pillar-branches">
+            <div class="pillar-row pillar-row-branch">
               <strong>${coloredText(pillar.branch, pillar.branchElement)}</strong>
-              ${stage ? `<span class="pillar-stage">${escapeHtml(stage.stage)}</span>` : ''}
+            </div>
+            <div class="pillar-row pillar-row-stage">
+              ${stage ? `<span class="pillar-stage">${escapeHtml(stage.stage)}</span>` : '<span class="pillar-stage">&nbsp;</span>'}
             </div>
             <div class="pillar-meta">
               <small>纳音${renderNaYin(pillar.naYin)}</small>
@@ -1390,14 +1398,17 @@ function renderNameCard(name, app, fromFavorite = false) {
         ${renderConfidenceTag(name)}
       </div>
       <p class="meaning">${colorElementsInText(name.meaning)}</p>
-      ${renderWuge(name)}
-      ${renderAssessment(name)}
       <div class="metrics">
         ${metric('五行', name.breakdown.element)}
         ${metric('音律', name.breakdown.phonetic)}
         ${metric('数理', name.breakdown.strokes)}
         ${metric('寓意', name.breakdown.meaning)}
       </div>
+      <details class="name-details">
+        <summary>五格三才与专业研判</summary>
+        ${renderWuge(name)}
+        ${renderAssessment(name)}
+      </details>
       ${name.scoringModel?.note ? `<p class="score-model">${escapeHtml(name.scoringModel.note)}</p>` : ''}
       <div class="card-actions">
         ${fromFavorite ? '' : `
@@ -1481,7 +1492,7 @@ function renderWuge(name) {
   if (!name.wuge) return '';
   const lucky = name.wugeLucky || { lucky: 0, total: 5 };
   const chars = buildNameParts(name);
-  const wugeRows = [
+  const wugeNums = [
     ['天格', name.wuge.tiange, '祖运'],
     ['人格', name.wuge.renge, '主运'],
     ['地格', name.wuge.dige, '前运'],
@@ -1494,52 +1505,46 @@ function renderWuge(name) {
         <span>五格剖象 · 三才五行</span>
         <b>${name.score}分</b>
       </div>
-      <div class="paper-layout">
-        <div class="paper-block char-block">
-          <strong>姓名拆字</strong>
-          <div class="char-rows">
-            ${chars.map((part) => `
-        <div>
-          <span>${part.role}</span>
-          <b>${escapeHtml(part.char)}</b>
-          <em>${part.strokes}画</em>
-          ${elementBadge(part.element, 'i')}
-              </div>
-            `).join('')}
-          </div>
+      <div class="paper-section">
+        <div class="paper-section-title">姓名拆字</div>
+        <div class="paper-char-grid">
+          ${chars.map((part) => `
+            <div class="paper-char-cell">
+              <span class="char-role">${part.role}</span>
+              <b class="char-glyph">${escapeHtml(part.char)}</b>
+              <span class="char-strokes">${part.strokes}画</span>
+              ${elementBadge(part.element, 'span')}
+            </div>
+          `).join('')}
         </div>
-        <div class="paper-block wuge-block">
-          <strong>五格</strong>
-          ${wugeRows.map(([label, value, domain]) => {
-            const meaning = getNumberMeaning(value);
-            return `
-            <div class="paper-line">
-              <span>${label}<em>${domain}</em></span>
-              <b class="grid-number">${value}</b>
+      </div>
+      <div class="paper-section">
+        <div class="paper-section-title">五格数理</div>
+        ${wugeNums.map(([label, value, domain]) => {
+          const meaning = getNumberMeaning(value);
+          return `
+          <div class="paper-wuge-row">
+            <div class="wuge-main">
+              <span class="wuge-label">${label}<em>${domain}</em></span>
+              <b class="wuge-num">${value}</b>
               ${elementBadge(numberElement(value), 'em')}
               <i class="num-tag ${meaning.lucky ? 'lucky' : 'unlucky'}">${meaning.lucky ? '吉' : '凶'}</i>
             </div>
-            <div class="paper-line num-meaning">
-              <span>${escapeHtml(meaning.meaning)}</span>
-            </div>`;
-          }).join('')}
-        </div>
-        <div class="paper-block sancai-block">
-          <strong>三才</strong>
-          <div class="sancai-large">${renderSancaiText(name.sancai)}</div>
-          ${name.sancaiEval ? `<div class="sancai-eval"><b>${escapeHtml(name.sancaiEval.label)}</b></div>` : ''}
-          <div class="paper-line"><span>天</span>${elementBadge(name.sancai?.tiange || '未', 'b')}<em>${name.wuge.tiange}</em></div>
-          <div class="paper-line"><span>人</span>${elementBadge(name.sancai?.renge || '未', 'b')}<em>${name.wuge.renge}</em></div>
-          <div class="paper-line"><span>地</span>${elementBadge(name.sancai?.dige || '未', 'b')}<em>${name.wuge.dige}</em></div>
+            <div class="wuge-detail">${escapeHtml(meaning.meaning)}</div>
+          </div>`;
+        }).join('')}
+        <div class="wuge-summary">
+          吉数${lucky.lucky}/${lucky.total} · 总格${name.wuge.zongge}属${elementBadge(numberElement(name.wuge.zongge))}
         </div>
       </div>
-      <div class="paper-summary">
-        <span>命五行：${name.elements.map((element) => elementBadge(element)).join('')}</span>
-        <span>五格吉数：${lucky.lucky}/${lucky.total}</span>
-        <span>总格${name.wuge.zongge}属${elementBadge(numberElement(name.wuge.zongge))}</span>
+      <div class="paper-section">
+        <div class="paper-section-title">三才配置</div>
+        <div class="paper-sancai">
+          <span class="sancai-large">${renderSancaiText(name.sancai)}</span>
+          <b class="sancai-label">${escapeHtml(name.sancaiEval?.label || '—')}</b>
+          ${name.sancaiEval?.detail ? `<span class="sancai-detail">${escapeHtml(name.sancaiEval.detail)}</span>` : ''}
+        </div>
       </div>
-      ${name.sancaiEval?.detail ? `<div class="sancai-brief"><b>三才解读：</b><span>${escapeHtml(name.sancaiEval.detail)}</span></div>` : ''}
-      ${renderSancaiDetails(name.sancaiEval)}
       ${name.hexagram ? `
         <div class="hexagram-strip">
           <b>${name.hexagram.symbol} ${name.hexagram.name}</b>
@@ -1548,7 +1553,6 @@ function renderWuge(name) {
           <p>${escapeHtml(name.hexagram.detail)}</p>
         </div>
       ` : ''}
-      <p>结论：${colorElementsInText(name.note)}</p>
     </div>
   `;
 }
