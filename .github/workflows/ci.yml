@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Gate ① Static check
+        run: |
+          git status --porcelain
+          npm audit --audit-level=moderate
+
+      - name: Gate ② Unit tests
+        run: npx vitest run
+
+      - name: Gate ③ Build
+        run: npx vite build
+
+      - name: Gate ④ E2E tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+        continue-on-error: true

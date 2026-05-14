@@ -350,6 +350,7 @@ function getInitial(pinyin) {
 
 function getFinal(pinyin) {
   if (!pinyin) return '';
+  pinyin = pinyin.replace(/v/g, 'ü'); // input method convention: v = ü
   const initials = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's'];
   let remainder = pinyin;
   const matchedInit = initials.find(i => remainder.startsWith(i));
