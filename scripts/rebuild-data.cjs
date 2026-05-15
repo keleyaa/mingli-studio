@@ -84,6 +84,56 @@ if (fs.existsSync(NAMING_CHARS_PATH)) {
 console.log(`  ${manualMeanings.size} manual meanings preserved`);
 
 // ═══ 外部数据加载函数 ═══
+// 通用规范汉字表 (国家标准 8105 字, 6,773 有五行)
+function loadGscCsv() {
+  const path = '/tmp/gsc_pinyin.csv';
+  if (!fs.existsSync(path)) { console.log('  GSC CSV: not found, skipping'); return null; }
+  const csv = fs.readFileSync(path, 'utf8');
+  const lines = csv.split('\n');
+  const map = new Map(); // char → { strokes, element, radical }
+  let count = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const parts = lines[i].split(',');
+    if (parts.length < 7) continue;
+    const char = parts[1], wuxing = parts[5], strokes = parseInt(parts[4]) || 0, radical = parts[3];
+    if (!char || char.length !== 1) continue;
+    const validElements = new Set(['金','木','水','火','土']);
+    const elem = validElements.has(wuxing) ? wuxing : '';
+    map.set(char, { strokes, element: elem, radical });
+    if (elem) count++;
+  }
+  console.log(`  GSC CSV: ${map.size} chars (${count} with 五行)`);
+  return map;
+}
+
+// mapull 汉语大辞典 (21,041 字, 含康熙+说文专业释义)
+function loadMapullDict() {
+  const detailPath = '/tmp/char_detail.jsonl';
+  if (!fs.existsSync(detailPath)) { console.log('  mapull dict: not found, skipping'); return null; }
+  const data = fs.readFileSync(detailPath, 'utf8');
+  const fixed = '[' + data.replace(/},\s*$/, '}') + ']';
+  const entries = JSON.parse(fixed);
+  const map = new Map(); // char → { meaning, citations }
+  for (const e of entries) {
+    if (!e.char || e.char.length !== 1) continue;
+    const p0 = e.pronunciations?.[0];
+    const expls = p0?.explanations || [];
+    if (!expls.length) continue;
+    // Primary meaning: first explanation content
+    const primary = expls[0].content?.replace(/[\(（].*?[\)）]/g, '').trim() || '';
+    // Citations: collect from all explanations
+    const citations = [];
+    for (const expl of expls) {
+      for (const d of expl.detail || []) {
+        if (d.text && d.book) citations.push({ text: d.text.substring(0, 40), book: d.book });
+      }
+    }
+    map.set(e.char, { primary, citations: citations.slice(0, 3) });
+  }
+  console.log(`  mapull dict: ${map.size} chars with professional meanings`);
+  return map;
+}
+
 function loadWuxingDict() {
   const path = '/tmp/qiming-data/data/wuxing_dict_fanti.json';
   if (!fs.existsSync(path)) { console.log('  wuxing_dict: not found, skipping'); return null; }
@@ -163,6 +213,8 @@ const BAD = new Set([
 ]);
 
 // ═══ 外部数据源加载 ═══
+const gscMap = loadGscCsv();         // 通用规范汉字表: 6,773 五行
+const mapullMap = loadMapullDict();  // 汉语大辞典: 21,041 专业释义
 const csdnMap = loadCsdnDb();
 const wuxingMap = loadWuxingDict();
 
@@ -430,21 +482,40 @@ for (const char of allChars) {
     tags = manualTags.get(char);
   } else {
     gender = assignGender(radical, element);
+    // Check GSC for element override (国标五行优先)
+    const gsc = gscMap?.get(char);
+    const elemFromGsc = gsc?.element;
+    // If GSC has a different valid element, use it (overrides cnchar-info)
+    if (elemFromGsc && elemFromGsc !== element && VALID_ELEMENTS.has(elemFromGsc)) {
+      element = elemFromGsc; // override with national standard wuxing
+    }
     tags = assignTags(char, radical, element, tone);
-    // Check external data sources for enriched meaning
+
+    // Quality tier: enriched (mapull/GSC) > radical > kangxi
+    const mapull = mapullMap?.get(char);
     const csdn = csdnMap?.get(char);
-    if (csdn?.meaning) {
+
+    if (mapull?.primary && gsc?.element) {
+      // Both mapull meaning + GSC wuxing = best quality
+      tier = 'enriched';
+      meaning = mapull.primary;
+      if (mapull.citations?.length) {
+        nameExamples = mapull.citations.map(c => `「${c.text}」—${c.book}`).join('; ');
+      }
+    } else if (mapull?.primary) {
+      tier = 'enriched';
+      meaning = mapull.primary;
+    } else if (csdn?.meaning) {
       tier = 'enriched';
       meaning = csdn.meaning;
       if (csdn.fortune) nameExamples = csdn.fortune;
-    } else if (wuxingMap?.has(char)) {
-      // Verified by external wuxing dictionary
+    } else if (gsc?.element || wuxingMap?.has(char)) {
+      // Verified by external dictionary
       tier = 'radical';
       meaning = generateRadicalMeaning(char, element, strokes, tone);
     } else {
       // Default: use radical-aware meaning engine
       meaning = generateRadicalMeaning(char, element, strokes, tone);
-      // Check if radical was found in RADICAL_MEANING_MAP (not a template fallback)
       let hasRadicalMeaning = false;
       try {
         const ri = cnchar.radical(char);
@@ -490,6 +561,7 @@ const COMPOUND_SURNAMES = [
 ];
 
 function fmt(arr) { return `[${arr.map(s => `'${s}'`).join(', ')}]`; }
+function esc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 
 let output = `export const ELEMENTS = ['木', '火', '土', '金', '水'];
 
@@ -556,10 +628,10 @@ for (const tier of ['manual','enriched','radical','kangxi']) {
   output += `\n  // === ${tierLabels[tier]} (${group.length}字) ===\n`;
   for (const c of group) {
     const meaningStr = typeof c.meaning === 'string'
-      ? `'${c.meaning}'`
-      : `{ primary: '${(c.meaning?.primary||'').replace(/'/g,"\\'")}', secondary: '${(c.meaning?.secondary||'').replace(/'/g,"\\'")}', source: '${c.meaning?.source||tier}' }`;
-    const examplesStr = c.nameExamples ? `'${c.nameExamples}'` : 'null';
-    output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: ${meaningStr}, tier: '${tier}', nameExamples: ${examplesStr} },\n`;
+      ? `'${esc(c.meaning)}'`
+      : `{ primary: '${esc(c.meaning?.primary||'')}', secondary: '${esc(c.meaning?.secondary||'')}', source: '${esc(c.meaning?.source||tier)}' }`;
+    const examplesStr = c.nameExamples ? `'${esc(c.nameExamples)}'` : 'null';
+    output += `  { char: '${esc(c.char)}', strokes: ${c.strokes}, element: '${esc(c.element)}', tone: ${c.tone}, pinyin: '${esc(c.pinyin)}', gender: '${esc(c.gender)}', tags: ${fmt(c.tags)}, meaning: ${meaningStr}, tier: '${esc(tier)}', nameExamples: ${examplesStr} },\n`;
   }
 }
 
