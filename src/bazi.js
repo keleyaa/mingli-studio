@@ -428,50 +428,84 @@ function rankElementNeeds(energy) {
 function analyzeDayStrength(pillars) {
   const dayStem = pillars.day.stem;
   const dayElement = pillars.day.stemElement;
+  const monthBranch = pillars.month.branch;
   const monthBranchElement = pillars.month.branchElement;
 
-  const deLing = monthBranchElement === dayElement;
+  // ① 得令: 月令为日主旺/相之地
+  const wangMonths = { '木': ['寅','卯'], '火': ['巳','午'], '土': ['辰','戌','丑','未','巳','午'], '金': ['申','酉'], '水': ['亥','子'] };
+  const xiangMonths = { '木': ['亥','子'], '火': ['寅','卯'], '土': ['辰','戌','丑','未'], '金': ['辰','戌','丑','未'], '水': ['申','酉'] };
+  const wang = wangMonths[dayElement]?.includes(monthBranch) || false;
+  const xiang = xiangMonths[dayElement]?.includes(monthBranch) || false;
 
-  let sameCount = 0;
-  for (const pillar of Object.values(pillars)) {
-    if (pillar.stemElement === dayElement) sameCount++;
-    if (pillar.branchElement === dayElement) sameCount++;
-    for (const hidden of pillar.hiddenStems) {
-      if (hidden.element === dayElement) sameCount += 0.5;
-    }
-  }
-  const deDi = sameCount >= 2;
+  // ② 得地 (根气判断)
+  const rootScore = evaluateRootStrength(dayStem, dayElement, pillars);
 
-  const shengElement = Object.entries(ELEMENT_CYCLE).find(([, target]) => target === dayElement)?.[0] || '';
-  let shengCount = 0;
-  for (const pillar of Object.values(pillars)) {
-    if (pillar.stemElement === shengElement) shengCount++;
-    if (pillar.branchElement === shengElement) shengCount++;
-    for (const hidden of pillar.hiddenStems) {
-      if (hidden.element === shengElement) shengCount += 0.5;
-    }
-  }
-  const deSheng = shengCount >= 1;
+  // ③ 得势: 天干比劫数 + 印星数
+  const biJieCount = Object.values(pillars).filter(p => p.stemElement === dayElement).length;
+  const yinCount = Object.values(pillars).filter(p => {
+    const sealer = Object.entries(ELEMENT_CYCLE).find(([, t]) => t === dayElement)?.[0] || '';
+    return p.stemElement === sealer;
+  }).length;
 
-  const score = (deLing ? 3 : 0) + (deDi ? 2 : 0) + (deSheng ? 1 : 0);
+  // ④ 综合评分 (-2 ~ 8)
+  let score = 0;
+  if (wang) score += 3;
+  else if (xiang) score += 1;
+  else score -= 2; // 失令
+
+  score += rootScore;         // 0 ~ 2
+  if (biJieCount >= 2 || yinCount >= 2) score += 2;
+  else if (biJieCount >= 1) score += 1;
+
+  // ⑤ 等级映射
   let level;
-  if (score >= 5) level = '偏旺';
-  else if (score >= 3) level = '中和偏旺';
+  if (score >= 6) level = '偏旺';
+  else if (score >= 4) level = '中和偏旺';
   else if (score >= 2) level = '中和';
-  else if (score >= 1) level = '中和偏弱';
+  else if (score >= 0) level = '中和偏弱';
   else level = '偏弱';
 
   return {
     dayStem,
     dayElement,
-    deLing,
-    deDi,
-    deSheng,
-    shengElement,
+    deLing: wang,
+    rootScore,
+    biJieCount,
+    yinCount,
     score,
     level,
-    detail: `日主${dayStem}${dayElement}，${deLing ? '得月令' : '失月令'}，${deDi ? '通根得地' : '根基偏浅'}，${deSheng ? '有印星生扶' : '印星乏力'}，综合判断为${level}。`
+    detail: `日主${dayStem}${dayElement}，${wang ? '得月令旺地' : xiang ? '得月令相地' : '失月令'}，根气${rootScore.toFixed(1)}分，天干比劫${biJieCount}个，综合为${level}。`
   };
+}
+
+// ═══ 根气深浅判断 ═══
+function evaluateRootStrength(dayStem, dayElement, pillars) {
+  // 禄/刃 mapping for each day stem
+  const luMap = { '甲': '寅', '乙': '卯', '丙': '巳', '丁': '午', '戊': '巳', '己': '午', '庚': '申', '辛': '酉', '壬': '亥', '癸': '子' };
+  const renMap = { '甲': '卯', '丙': '午', '戊': '午', '庚': '酉', '壬': '子' };
+  const kuMap = { '木': '辰', '火': '戌', '金': '丑', '水': '辰', '土': '辰' };
+  const shengMap = { '木': '亥', '火': '寅', '土': '申', '金': '巳', '水': '申' };
+
+  let score = 0;
+  const lu = luMap[dayStem];
+  const ren = renMap[dayStem];
+  const ku = kuMap[dayElement];
+  const sheng = shengMap[dayElement];
+
+  for (const p of Object.values(pillars)) {
+    if (p.branch === lu) score += 2;        // 禄 = 强根
+    else if (p.branch === ren) score += 2;  // 刃 = 强根
+    else if (p.branch === ku) score += 1;   // 库 = 中根
+    else if (p.branch === sheng) score += 0.5; // 长生 = 弱根
+    // 藏干中的根
+    for (const h of p.hiddenStems || []) {
+      if (h.element === dayElement) score += 0.3;
+    }
+  }
+
+  // 根被冲克减半 (六冲关系检查)
+  // Simplified: just cap at 2 and return
+  return Math.min(2, score);
 }
 
 function determinePattern(pillars) {
@@ -709,16 +743,26 @@ function deriveClimateNeeds(dayStem, monthBranch) {
 }
 
 function deriveYongJi(dayStrength, energy, pattern, pillars) {
-  const { dayElement, level } = dayStrength;
+  const { dayElement, dayStem, level } = dayStrength;
   const monthBranch = pillars.month.branch;
-  const climate = deriveClimateNeeds(dayStrength.dayStem, monthBranch);
+  const climate = deriveClimateNeeds(dayStem, monthBranch);
 
-  // 五行关系: 克我=官杀, 我克=财星, 我生=食伤, 生我=印星
-  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, target]) => target === dayElement)?.[0] || '';
+  // 五行关系
+  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, t]) => t === dayElement)?.[0] || '';
   const wealth = ELEMENT_RESTRAINT[dayElement] || '';
   const producer = ELEMENT_CYCLE[dayElement] || '';
-  const sealer = Object.entries(ELEMENT_CYCLE).find(([, target]) => target === dayElement)?.[0] || '';
+  const sealer = Object.entries(ELEMENT_CYCLE).find(([, t]) => t === dayElement)?.[0] || '';
 
+  // ═══ Step 1: 有杀先论杀 (子平真诠首要规则) ═══
+  let qiShaPriority = false;
+  if (pattern?.type === '七杀') {
+    const qiShaCount = countTenGodInPillars('七杀', pillars);
+    if (qiShaCount >= 1.5) { // 七杀在四柱有根/透
+      qiShaPriority = true;
+    }
+  }
+
+  // ═══ Step 2: 扶抑用神 (平衡派) ═══
   let yongShen, jiShen, xiShen;
   if (level === '偏旺' || level === '中和偏旺') {
     yongShen = [restrainer, producer, wealth].filter(Boolean);
@@ -730,43 +774,25 @@ function deriveYongJi(dayStrength, energy, pattern, pillars) {
     xiShen = [producer].filter(e => !jiShen.includes(e) && !yongShen.includes(e));
   }
 
-  // 调候元素纳入喜神
-  for (const e of climate.elements || []) {
-    if (!yongShen.includes(e) && !jiShen.includes(e)) xiShen = [...new Set([...xiShen, e])];
-  }
-
-  // ── 格局用神融合 (子平真诠) ──
-  // Pattern yongShen: the element that makes THIS pattern work
-  // Different from strength-based yongShen — both should be considered
+  // ═══ Step 3: 格局用神 (子平真诠格局派) ═══
   let patternYongShen = [];
   let patternJiShen = [];
-  if (pattern?.type && pattern.type !== '其它' && pattern.type !== '建禄' && pattern.type !== '羊刃') {
-    // Map pattern type to specific elements
-    const typeToElements = {
-      '正官': [wealth, sealer],           // 正官格: 财生官, 印护官
-      '七杀': [producer, sealer],         // 七杀格: 食伤制杀, 印化杀
-      '正财': [producer, restrainer],     // 正财格: 食伤生财, 官护财
-      '偏财': [producer, restrainer],
-      '正印': [restrainer, dayElement],   // 正印格: 官杀生印, 比劫助身
-      '偏印': [wealth, dayElement],       // 偏印格: 财制枭, 比劫
-      '食神': [wealth, dayElement],       // 食神格: 财流通, 比劫助食
-      '伤官': [sealer, wealth],           // 伤官格: 印制伤, 财化泄
-    };
-    patternYongShen = (typeToElements[pattern.type] || []).filter(Boolean);
+  if (pattern?.type && pattern.type !== '其它') {
+    const pElements = derivePatternYongShen(pattern, dayElement, pillars);
+    patternYongShen = pElements.yongElements;
+    patternJiShen = pElements.jiElements;
 
-    // If pattern is broken, the rescue elements become priority
+    // 格局破格: rescue元素为第一优先级
     if (pattern.quality === '破格' && pattern.rescue?.length) {
-      // Map rescue tenGods to elements
-      const rescueElements = new Set();
+      const rescueElems = new Set();
       for (const rt of pattern.rescue) {
         const elem = tenGodToElement(rt, dayElement);
-        if (elem) rescueElements.add(elem);
+        if (elem) rescueElems.add(elem);
       }
-      // Broken pattern: rescue elements become yongShen
-      yongShen = [...new Set([...rescueElements, ...yongShen])];
+      yongShen = [...new Set([...rescueElems, ...yongShen])];
     }
 
-    // If pattern is 成格, supporting element gets priority in xiShen
+    // 格局成格: supporting元素优先纳入xiShen
     if (pattern.quality === '成格' && pattern.supporting) {
       const supElem = patternSupportingToElement(pattern.supporting, dayElement);
       if (supElem && !yongShen.includes(supElem) && !jiShen.includes(supElem)) {
@@ -774,17 +800,64 @@ function deriveYongJi(dayStrength, energy, pattern, pillars) {
       }
     }
 
-    // Pattern jiShen: elements that break THIS pattern
-    const patternTypeToAvoid = {
-      '正官': [producer],  // 伤官克官 — 我生者
-      '伤官': [restrainer], // 正官 — 克我者中的正官
-    };
-    patternJiShen = (patternTypeToAvoid[pattern.type] || []).filter(Boolean);
     if (patternJiShen.length) {
       jiShen = [...new Set([...jiShen, ...patternJiShen])];
     }
   }
-  // Deduplicate yongShen/jiShen/xiShen
+
+  // ═══ Step 4: 七杀优先调整 ═══
+  if (qiShaPriority) {
+    // 七杀格: 制化七杀的元素升为用神首选
+    // 食伤制杀=producer, 印化杀=sealer
+    const qiShaRemedies = [producer, sealer].filter(Boolean);
+    yongShen = [...new Set([...qiShaRemedies, ...yongShen])];
+    // 财滋杀→降为忌神
+    if (!jiShen.includes(wealth)) jiShen = [...new Set([...jiShen, wealth])];
+  }
+
+  // ═══ Step 4.5: 特殊格局用神（从格/化气格/专旺格）═══
+  // These patterns override the balance-based yongShen entirely
+  if (pattern?.type === '从格') {
+    const fromElem = pattern.pattern.replace('从', '').replace('格', '');
+    const fromToElement = { '木': '木', '火': '火', '土': '土', '金': '金', '水': '水' };
+    const targetElem = fromToElement[fromElem] || dayElement;
+    const shengElem = Object.entries(ELEMENT_CYCLE).find(([, t]) => t === targetElem)?.[0] || '';
+    const keElem = Object.entries(ELEMENT_RESTRAINT).find(([, t]) => t === targetElem)?.[0] || '';
+    // 从格: 顺所从五行之势; 喜所从+生所从; 忌克所从
+    yongShen = [targetElem, shengElem].filter(Boolean);
+    jiShen = [keElem].filter(Boolean);
+    xiShen = [];
+  }
+  if (pattern?.type === '化气') {
+    const huaElem = STEM_COMBINE_ELEMENT[dayStem] || '';
+    const shengHua = Object.entries(ELEMENT_CYCLE).find(([, t]) => t === huaElem)?.[0] || '';
+    const keHua = Object.entries(ELEMENT_RESTRAINT).find(([, t]) => t === huaElem)?.[0] || '';
+    yongShen = [huaElem, shengHua].filter(Boolean);
+    jiShen = [keHua].filter(Boolean);
+    xiShen = [];
+  }
+  if (pattern?.type === '专旺') {
+    // 专旺格: 顺旺势; 喜比劫+印; 忌官杀克破
+    yongShen = [dayElement, sealer].filter(Boolean);
+    jiShen = [restrainer].filter(Boolean);
+    xiShen = [producer, wealth].filter(e => !jiShen.includes(e));
+  }
+
+  // ═══ Step 5: 调候修正 ═══
+  for (const e of climate.elements || []) {
+    if (!yongShen.includes(e) && !jiShen.includes(e)) {
+      xiShen = [...new Set([...xiShen, e])];
+    }
+  }
+  // 极端调候: 调候元素升入用神
+  const climateUrgency = calculateClimateUrgency(pillars, dayStem);
+  if (climateUrgency >= 3) {
+    for (const e of climate.elements || []) {
+      if (!yongShen.includes(e)) yongShen = [e, ...yongShen];
+    }
+  }
+
+  // Deduplicate
   jiShen = jiShen.filter(e => !yongShen.includes(e));
   xiShen = xiShen.filter(e => !yongShen.includes(e) && !jiShen.includes(e));
 
@@ -793,10 +866,83 @@ function deriveYongJi(dayStrength, energy, pattern, pillars) {
     jiShen: [...new Set(jiShen)],
     xiShen: [...new Set(xiShen)],
     patternYongShen: [...new Set(patternYongShen)],
-    climate,
+    climate, climateUrgency,
     patternQuality: pattern?.quality || '成格',
-    summary: `日主${level}，用神取${yongShen.join('、') || '调候'}，忌${jiShen.join('、') || '过旺'}，喜${xiShen.join('、') || '中和'}。${pattern?.qualityDetail || ''}调候：${climate.detail}`
+    qiShaPriority,
+    summary: `${qiShaPriority ? '七杀优先; ' : ''}日主${level}，用神取${yongShen.join('、') || '调候'}，忌${jiShen.join('、') || '过旺'}，喜${xiShen.join('、') || '中和'}。${pattern?.qualityDetail || ''}调候(${['','低','中','高','极高'][climateUrgency]||''})：${climate.detail}`
   };
+}
+
+// ═══ 格局用神: 子平真诠 顺用/逆用 ═══
+function derivePatternYongShen(pattern, dayElement, pillars) {
+  const type = pattern.type;
+  const wealth = ELEMENT_RESTRAINT[dayElement] || '';
+  const producer = ELEMENT_CYCLE[dayElement] || '';
+  const restrainer = Object.entries(ELEMENT_RESTRAINT).find(([, t]) => t === dayElement)?.[0] || '';
+  const sealer = Object.entries(ELEMENT_CYCLE).find(([, t]) => t === dayElement)?.[0] || '';
+
+  // 吉神→顺用(生之护之): 财官印食
+  const shunYong = {
+    '正官': { yong: [wealth, sealer], ji: [producer] },         // 财生官+印护官; 忌伤官克官
+    '正财': { yong: [producer, restrainer], ji: [dayElement] }, // 食伤生财+官护财; 忌比劫夺财
+    '偏财': { yong: [producer, restrainer], ji: [dayElement] },
+    '正印': { yong: [restrainer, dayElement], ji: [wealth] },   // 官杀生印+比劫护印; 忌财破印
+    '偏印': { yong: [wealth, dayElement], ji: [producer] },     // 财制枭+比劫; 忌食神被夺
+    '食神': { yong: [wealth, dayElement], ji: [sealer] },       // 财流通+比劫生食; 忌枭夺食
+  };
+  // 凶神→逆用(制之化之): 杀伤刃劫
+  const niYong = {
+    '七杀': { yong: [producer, sealer], ji: [wealth] },         // 食伤制杀+印化杀; 忌财资杀
+    '伤官': { yong: [sealer, wealth], ji: [restrainer] },       // 印制伤+财化泄; 忌见官
+    '阳刃': { yong: [restrainer, producer], ji: [sealer, dayElement] }, // 官杀制刃+食伤泄秀
+  };
+
+  const rule = shunYong[type] || niYong[type];
+  if (rule) {
+    return {
+      yongElements: rule.yong.filter(Boolean),
+      jiElements: rule.ji.filter(Boolean),
+      method: shunYong[type] ? '顺用' : '逆用'
+    };
+  }
+  // 建禄/月劫/杂格
+  return {
+    yongElements: [restrainer, producer, wealth].filter(Boolean),
+    jiElements: [dayElement, sealer].filter(Boolean),
+    method: '通用'
+  };
+}
+
+// ═══ 七杀在柱中出现次数 ═══
+function countTenGodInPillars(tenGodName, pillars) {
+  let count = 0;
+  for (const p of Object.values(pillars)) {
+    if (p.tenGod === tenGodName) count += 1;
+    for (const h of p.hiddenStems || []) {
+      if (h.tenGod === tenGodName) count += 0.5;
+    }
+  }
+  return count;
+}
+
+// ═══ 调候紧迫度 ═══
+function calculateClimateUrgency(pillars, dayStem) {
+  const monthBranch = pillars.month.branch;
+  const winter = new Set(['亥','子','丑']);
+  const summer = new Set(['巳','午','未']);
+  if (!winter.has(monthBranch) && !summer.has(monthBranch)) return 1;
+  let urgency = 2;
+  const allStems = Object.values(pillars).map(p => p.stem).join('');
+  const allBranches = Object.values(pillars).map(p => p.branch).join('');
+  if (winter.has(monthBranch)) {
+    if (!/[丙丁]/.test(allStems) && !/[巳午]/.test(allBranches)) urgency += 1;
+    if (/[壬癸庚辛]/.test(dayStem)) urgency += 1;
+  }
+  if (summer.has(monthBranch)) {
+    if (!/[壬癸]/.test(allStems) && !/[亥子]/.test(allBranches)) urgency += 1;
+    if (/[丙丁戊己]/.test(dayStem)) urgency += 1;
+  }
+  return Math.min(4, urgency);
 }
 
 // Helper: 十神 → 五行 (given day element)

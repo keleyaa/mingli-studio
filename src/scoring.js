@@ -69,7 +69,8 @@ export function scoreName(surname, givenChars, analysis) {
     daYunBonus,
     zodiacBonus,
     confidencePenalty,
-    note: `评分口径：用神${(NAME_SCORE_WEIGHTS.yongJi*100)|0}% + 五行${(NAME_SCORE_WEIGHTS.element*100)|0}% + 格局${(NAME_SCORE_WEIGHTS.pattern*100)|0}% + 通关${(NAME_SCORE_WEIGHTS.bridge*100)|0}% + 调候${(NAME_SCORE_WEIGHTS.climate*100)|0}% + 五格${(NAME_SCORE_WEIGHTS.wuge*100)|0}% + 音律${(NAME_SCORE_WEIGHTS.phonetic*100)|0}% + 三才${(NAME_SCORE_WEIGHTS.sancai*100)|0}% + 寓意${(NAME_SCORE_WEIGHTS.meaning*100)|0}% + 字形${(NAME_SCORE_WEIGHTS.shape*100)|0}% = 基础${baseScore}；置信扣分${confidencePenalty}。`
+    diagnosis: diagnoseBingYao(elements, analysis),
+    note: buildBingYaoNote(elements, analysis, breakdown, wuge, sancaiEval, score)
   };
 
   return {
@@ -519,6 +520,60 @@ function getGrade(score) {
   if (score >= 80) return '稳妥';
   if (score >= 70) return '可用';
   return '备选';
+}
+
+// ═══ 病药法诊断（滴天髓）═══
+function diagnoseBingYao(elements, analysis) {
+  const diseases = [];
+  const remedies = [];
+  if (!analysis) return { diseases, remedies, score_penalty: 0 };
+
+  // 1. 扶抑之病
+  const { level } = analysis.bazi?.dayStrength || {};
+  if (level === '偏旺') diseases.push({ type: '扶抑', severity: 2, desc: '日主偏旺，气势过强需泄耗' });
+  else if (level === '偏弱') diseases.push({ type: '扶抑', severity: 2, desc: '日主偏弱，根基不足需生扶' });
+
+  // 2. 调候之病
+  const urgency = analysis.yongJi?.climateUrgency || 0;
+  if (urgency >= 3) diseases.push({ type: '调候', severity: urgency, desc: urgency >= 4 ? '极端气候，调候为急' : '气候失调，需优先调候' });
+
+  // 3. 格局之病
+  const pq = analysis.bazi?.pattern?.quality;
+  if (pq === '破格') diseases.push({ type: '格局', severity: 3, desc: `格局被${analysis.bazi.pattern.breaking}所破` });
+  else if (pq === '待救应') diseases.push({ type: '格局', severity: 1, desc: '格局待救应' });
+
+  // 4. 药
+  if (analysis.yongJi?.yongShen?.length) {
+    const hits = elements.filter(e => analysis.yongJi.yongShen.includes(e)).length;
+    remedies.push({ type: '用神', desc: `名字中${hits}个字取中用神`, effective: hits >= 1 });
+  }
+  if (pq === '破格' && analysis.yongJi?.patternYongShen?.length) {
+    const patternHits = elements.filter(e => analysis.yongJi.patternYongShen.includes(e)).length;
+    remedies.push({ type: '救应', desc: `名字中${patternHits}个字取中救应元素`, effective: patternHits >= 1 });
+  }
+
+  const score_penalty = diseases.reduce((s, d) => s + d.severity * 2, 0) -
+    remedies.filter(r => r.effective).length * 6;
+  return { diseases, remedies, score_penalty: Math.max(0, score_penalty) };
+}
+
+// ═══ 用神派评分note ═══
+function buildBingYaoNote(elements, analysis, breakdown, wuge, sancaiEval, score) {
+  if (!analysis?.bazi) return '';
+  const ds = analysis.bazi.dayStrength || {};
+  const yj = analysis.yongJi || {};
+  const pat = analysis.bazi.pattern || {};
+  const yHits = elements.filter(e => yj.yongShen?.includes(e)).length;
+
+  const parts = [
+    `【八字】日主${ds.dayStem || ''}${ds.dayElement || ''}，${ds.level || '? '}(${ds.detail || ''})`,
+    `【用神】${yj.yongShen?.join('、') || '?'}，忌${yj.jiShen?.join('、') || '?'}`,
+    `【格局】${pat.pattern || '?'}(${pat.quality || '?'})`,
+  ];
+  if (yHits >= 1) parts.push(`【命中】名中含${elements.filter(e => yj.yongShen?.includes(e)).join('、')}，用神${yHits >= elements.length ? '全' : '半'}中`);
+  parts.push(`【品质】五格${wuge}分，三才${sancaiEval?.label || '?'}，综合${score}分`);
+  if (yj.patternQuality === '破格') parts.push(`【救应】格局破格，${yHits >= 1 ? '名字提供救应' : '名字未提供救应'}`);
+  return parts.join('。\n');
 }
 
 function buildNote(givenChars, needs, score) {
