@@ -818,9 +818,7 @@ function deriveYongJi(dayStrength, energy, pattern, pillars) {
   // ═══ Step 4.5: 特殊格局用神（从格/化气格/专旺格）═══
   // These patterns override the balance-based yongShen entirely
   if (pattern?.type === '从格') {
-    const fromElem = pattern.pattern.replace('从', '').replace('格', '');
-    const fromToElement = { '木': '木', '火': '火', '土': '土', '金': '金', '水': '水' };
-    const targetElem = fromToElement[fromElem] || dayElement;
+    const targetElem = pattern.pattern.replace('从', '').replace('格', '') || dayElement;
     const shengElem = Object.entries(ELEMENT_CYCLE).find(([, t]) => t === targetElem)?.[0] || '';
     const keElem = Object.entries(ELEMENT_RESTRAINT).find(([, t]) => t === targetElem)?.[0] || '';
     // 从格: 顺所从五行之势; 喜所从+生所从; 忌克所从

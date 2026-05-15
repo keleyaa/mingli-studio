@@ -23,8 +23,8 @@ export function scoreName(surname, givenChars, analysis) {
     yongJi:   scoreYongJiCore(elements, analysis.yongJi),
     element:  scoreElement(elements, analysis.needs),
     pattern:  scorePatternAlignment(elements, analysis.bazi),
-    bridge:   scoreBridgeContribution(elements, analysis.energy, analysis.yongJi),
-    climate:  scoreClimateAlignment(elements, analysis.yongJi?.climate, analysis.bazi?.pillars),
+    bridge:   scoreBridgeContribution(elements, analysis.energy),
+    climate:  scoreClimateAlignment(elements, analysis.yongJi?.climate, analysis.yongJi?.climateUrgency),
     wuge:     scoreWuge(wuge, sancaiEval),
     phonetic: scorePhonetic(surname.text, givenChars),
     sancai:   sancaiEval.score,
@@ -172,22 +172,26 @@ function scoreYongJiCore(elements, yongJi) {
 // 格局顺应: pattern-tenGod + pattern quality → 0-100
 function scorePatternAlignment(elements, bazi) {
   if (!bazi?.dayStem || !bazi?.dayElement || !bazi?.pattern) return 50;
+  // For 化气格, use the combined element (not original day element) for tenGod mapping
+  let dayElement = bazi.dayElement;
+  if (bazi.pattern.type === '化气') {
+    dayElement = STEM_COMBINE_ELEMENT[bazi.dayStem] || bazi.dayElement;
+  }
   const { favor, avoid } = getFavorableTenGods(bazi.pattern.pattern);
   const quality = bazi.pattern.quality || '成格';
-  // Base score by pattern quality: 成格 gets higher baseline
   let base = quality === '成格' ? 45 : quality === '破格' ? 30 : 38;
   for (const e of elements) {
-    const tg = getTenGod(bazi.dayElement, e, bazi.dayStem);
+    const tg = getTenGod(dayElement, e, bazi.dayStem);
     if (!tg) continue;
-    if (favor.includes(tg)) base += 26;       // 格局喜神命中: 高加分
-    else if (avoid.includes(tg)) base -= 18;   // 格局忌神: 显著扣分
-    else base += 8;                            // 中性十神: 小加分
+    if (favor.includes(tg)) base += 26;
+    else if (avoid.includes(tg)) base -= 18;
+    else base += 8;
   }
   return clampInt(base, 0, 15, 100);
 }
 
 // 通关调和: bridge element contribution → 0-100
-function scoreBridgeContribution(elements, energy, yongJi) {
+function scoreBridgeContribution(elements, energy) {
   if (!energy) return 50;
   const sorted = Object.entries(energy).sort(([,a], [,b]) => b - a);
   const strongest = sorted[0][0];
@@ -205,12 +209,10 @@ function scoreBridgeContribution(elements, energy, yongJi) {
 }
 
 // 调候修正: climate alignment → 0-100
-function scoreClimateAlignment(elements, climate, pillars) {
+function scoreClimateAlignment(elements, climate, urgency = 0) {
   if (!climate?.elements?.length) return 50;
-  // Urgency: winter (亥子丑) and summer (巳午未) months need more climate adjustment
-  const monthBranch = pillars?.month?.branch || '';
-  const urgentMonths = new Set(['巳','午','未','亥','子','丑']);
-  const urgencyBonus = urgentMonths.has(monthBranch) ? 15 : 0;
+  // urgency: 0-4 from calculateClimateUrgency (winter/summer + stem/branch check)
+  const urgencyBonus = urgency >= 4 ? 20 : urgency >= 3 ? 15 : urgency >= 2 ? 8 : 0;
   let score = 40 + urgencyBonus;
   for (const e of elements) {
     if (climate.elements.includes(e)) score += 30;
@@ -328,19 +330,19 @@ function getFavorableTenGods(patternName) {
     '建禄格': { favor: ['食神','伤官','正财','偏财','正官','七杀'], avoid: ['比肩','劫财','正印','偏印'] },
     '月刃格': { favor: ['正官','七杀','食神','伤官'], avoid: ['比肩','劫财'] },
     '杂格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
-    // 专旺格: 宜顺其势, 喜食伤泄秀 + 财星耗身
-    '曲直格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
-    '炎上格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
-    '稼穑格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
-    '从革格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
-    '润下格': { favor: ['食神','伤官','正财','偏财'], avoid: [] },
+    // 专旺格: 喜印比顺旺势 (aligned with deriveYongJi)
+    '曲直格': { favor: ['比肩','劫财','正印','偏印'], avoid: ['正官','七杀'] },
+    '炎上格': { favor: ['比肩','劫财','正印','偏印'], avoid: ['正官','七杀'] },
+    '稼穑格': { favor: ['比肩','劫财','正印','偏印'], avoid: ['正官','七杀'] },
+    '从革格': { favor: ['比肩','劫财','正印','偏印'], avoid: ['正官','七杀'] },
+    '润下格': { favor: ['比肩','劫财','正印','偏印'], avoid: ['正官','七杀'] },
     // 从格: 从旺势, 喜生扶旺神
     '从木格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
     '从火格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
     '从土格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
     '从金格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
     '从水格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
-    '化气格': { favor: ['正印','偏印','比肩','劫财'], avoid: [] },
+    '化气格': { favor: ['比肩','劫财','正印','偏印'], avoid: [] }, // aligned with deriveYongJi: combined-elem 比劫+印
   };
   return map[patternName] || { favor: ['正印','偏印','比肩','劫财'], avoid: [] };
 }
@@ -566,13 +568,13 @@ function buildBingYaoNote(elements, analysis, breakdown, wuge, sancaiEval, score
   const yHits = elements.filter(e => yj.yongShen?.includes(e)).length;
 
   const parts = [
-    `【八字】日主${ds.dayStem || ''}${ds.dayElement || ''}，${ds.level || '? '}(${ds.detail || ''})`,
-    `【用神】${yj.yongShen?.join('、') || '?'}，忌${yj.jiShen?.join('、') || '?'}`,
-    `【格局】${pat.pattern || '?'}(${pat.quality || '?'})`,
+    `【八字】日主${ds.dayStem || ''}${ds.dayElement || ''}，${ds.level || '?'}`,
+    `【用神】${yj.yongShen?.join('、') || '?'}` + (yj.qiShaPriority ? '（七杀优先）' : ''),
+    `【格局】${pat.pattern || '?'}(${pat.quality || '?'})${yj.patternQuality === '破格' ? '-需救应' : ''}`,
   ];
+  if (yj.climateUrgency >= 3) parts.push(`【调候】紧迫度${'🔥'.repeat(yj.climateUrgency-1)}，调候优先`);
   if (yHits >= 1) parts.push(`【命中】名中含${elements.filter(e => yj.yongShen?.includes(e)).join('、')}，用神${yHits >= elements.length ? '全' : '半'}中`);
   parts.push(`【品质】五格${wuge}分，三才${sancaiEval?.label || '?'}，综合${score}分`);
-  if (yj.patternQuality === '破格') parts.push(`【救应】格局破格，${yHits >= 1 ? '名字提供救应' : '名字未提供救应'}`);
   return parts.join('。\n');
 }
 

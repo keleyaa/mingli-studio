@@ -77,7 +77,8 @@ export function generateNames(rawInput = {}) {
   const surname = getSurname(input.surname);
   const allChars = getCandidateChars(input);
   const [primary, secondary, tertiary] = analysis.needs;
-  const priorityElements = [primary, secondary, tertiary];
+  // Merge needs with yongShen for broader candidate coverage
+  const priorityElements = [...new Set([primary, secondary, tertiary, ...(analysis.yongJi?.yongShen || []), ...(analysis.yongJi?.xiShen || [])])];
 
   // Select candidates: weighted by element priority. Keep the pool proportional
   // to the requested output so common 20-name runs do not score tens of
