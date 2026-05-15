@@ -85,7 +85,7 @@ console.log(`  ${manualMeanings.size} manual meanings preserved`);
 
 // ═══ 外部数据加载函数 ═══
 function loadWuxingDict() {
-  const path = '/tmp/qiming-data/wuxing_dict_fanti.json';
+  const path = '/tmp/qiming-data/data/wuxing_dict_fanti.json';
   if (!fs.existsSync(path)) { console.log('  wuxing_dict: not found, skipping'); return null; }
   const raw = JSON.parse(fs.readFileSync(path, 'utf8'));
   const map = new Map(); // char → { element, strokes }
@@ -437,6 +437,10 @@ for (const char of allChars) {
       tier = 'enriched';
       meaning = csdn.meaning;
       if (csdn.fortune) nameExamples = csdn.fortune;
+    } else if (wuxingMap?.has(char)) {
+      // Verified by external wuxing dictionary
+      tier = 'radical';
+      meaning = generateRadicalMeaning(char, element, strokes, tone);
     } else {
       // Default: use radical-aware meaning engine
       meaning = generateRadicalMeaning(char, element, strokes, tone);
