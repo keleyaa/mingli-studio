@@ -83,6 +83,36 @@ if (fs.existsSync(NAMING_CHARS_PATH)) {
 }
 console.log(`  ${manualMeanings.size} manual meanings preserved`);
 
+// ═══ 外部数据加载函数 ═══
+function loadWuxingDict() {
+  const path = '/tmp/qiming-data/wuxing_dict_fanti.json';
+  if (!fs.existsSync(path)) { console.log('  wuxing_dict: not found, skipping'); return null; }
+  const raw = JSON.parse(fs.readFileSync(path, 'utf8'));
+  const map = new Map(); // char → { element, strokes }
+  for (const [elem, strokeMap] of Object.entries(raw)) {
+    for (const [strokes, chars] of Object.entries(strokeMap)) {
+      for (const char of chars) map.set(char, { element: elem, strokes: parseInt(strokes) });
+    }
+  }
+  console.log(`  wuxing_dict: ${map.size} chars loaded`);
+  return map;
+}
+
+function loadCsdnDb() {
+  const path = '/tmp/hanzi-db.sql';
+  if (!fs.existsSync(path)) { console.log('  CSDN db: not found, skipping'); return null; }
+  const sql = fs.readFileSync(path, 'utf8');
+  const map = new Map(); // char → { meaning, fortune }
+  const re = /VALUES\s*\((\d+),'([^']*)','([^']*)','([^']*)',(\d+),'([^']*)','([^']*)','([^']*)'/g;
+  let m;
+  while ((m = re.exec(sql)) !== null) {
+    const meaning = m[7] || m[8] || '';
+    if (meaning) map.set(m[2], { meaning, fortune: m[6] || '' });
+  }
+  console.log(`  CSDN db: ${map.size} chars loaded`);
+  return map;
+}
+
 // ── BAD_WORDS ──
 const BAD = new Set([
   // 传统凶字
@@ -132,11 +162,9 @@ const BAD = new Set([
   '嗨','噢','哇','咦','呦','喏','嗬'
 ]);
 
-// ── Curated naming pool: only chars in naming-chars list (minus BAD words) ──
-const CURATED_POOL = new Set(
-  [...NAMING_CHARS].filter(c => !BAD.has(c))
-);
-console.log(`  Curated naming pool: ${CURATED_POOL.size} chars (${NAMING_CHARS.size - CURATED_POOL.size} bad words excluded)`);
+// ═══ 外部数据源加载 ═══
+const csdnMap = loadCsdnDb();
+const wuxingMap = loadWuxingDict();
 
 // ── Tone from pinyin ──
 function toneFromPinyin(s) {
@@ -343,7 +371,6 @@ let skippedNoElement = 0;
 let skippedNoTone = 0;
 let skippedBadWord = 0;
 let skippedStrokeRange = 0;
-let skippedNotCurated = 0;
 
 for (const char of allChars) {
   processed++;
@@ -387,9 +414,6 @@ for (const char of allChars) {
   // Correct Kangxi stroke
   const strokes = correctKangxiStroke(char, rawStrokes);
 
-  // Curation gate: only include chars in the curated naming pool
-  if (!CURATED_POOL.has(char)) { skippedNotCurated++; continue; }
-
   // Get radical for meaning generation
   let radical = '';
   try {
@@ -397,19 +421,42 @@ for (const char of allChars) {
     radical = ri?.[0]?.radical || '';
   } catch {}
 
-  // Use manual meaning if available, else radical-aware generated meaning
-  const meaning = manualMeanings.get(char)
-    || generateRadicalMeaning(char, element, strokes, tone);
-  const gender = manualGenders.get(char) || assignGender(radical, element);
-  const existingTags = manualTags.get(char);
-  const tags = existingTags || assignTags(char, radical, element, tone);
+  // ═══ Quality tier assignment ═══
+  let tier, meaning, nameExamples, tags, gender;
+  if (manualMeanings.has(char)) {
+    tier = 'manual';
+    meaning = manualMeanings.get(char);
+    gender = manualGenders.get(char);
+    tags = manualTags.get(char);
+  } else {
+    gender = assignGender(radical, element);
+    tags = assignTags(char, radical, element, tone);
+    // Check external data sources for enriched meaning
+    const csdn = csdnMap?.get(char);
+    if (csdn?.meaning) {
+      tier = 'enriched';
+      meaning = csdn.meaning;
+      if (csdn.fortune) nameExamples = csdn.fortune;
+    } else {
+      // Default: use radical-aware meaning engine
+      meaning = generateRadicalMeaning(char, element, strokes, tone);
+      // Check if radical was found in RADICAL_MEANING_MAP (not a template fallback)
+      let hasRadicalMeaning = false;
+      try {
+        const ri = cnchar.radical(char);
+        const r = ri?.[0]?.radical;
+        if (r && RADICAL_MEANING_MAP[r]) hasRadicalMeaning = true;
+      } catch {}
+      tier = hasRadicalMeaning ? 'radical' : 'kangxi';
+    }
+  }
 
-  results.push({ char, strokes, element, tone, pinyin, gender, tags, meaning });
+  results.push({ char, strokes, element, tone, pinyin, gender, tags, meaning, tier, nameExamples });
 }
 
 console.log(`\nDone processing.`);
 console.log(`  Total kept: ${results.length}`);
-console.log(`  Skipped: noElement=${skippedNoElement}, noTone=${skippedNoTone}, badWord=${skippedBadWord}, strokeRange=${skippedStrokeRange}, notCurated=${skippedNotCurated}`);
+console.log(`  Skipped: noElement=${skippedNoElement}, noTone=${skippedNoTone}, badWord=${skippedBadWord}, strokeRange=${skippedStrokeRange}`);
 
 // ── Count stats ──
 const elemCounts = {}, toneCounts = {}, genderCounts = {};
@@ -495,23 +542,20 @@ output += `];
 export const CHARACTERS = [
 `;
 
-// Sort: manual chars first, then radical-generated chars grouped by element
-const manualOut = results.filter(c => manualMeanings.has(c.char));
-const promotedOut = results.filter(c => !manualMeanings.has(c.char));
+// Sort by tier: manual → enriched → radical → kangxi, grouped by element
+const tierOrder = { manual: 0, enriched: 1, radical: 2, kangxi: 3 };
+const tierLabels = { manual: '🥇 手工精选', enriched: '🥈 字典增强', radical: '🥉 部首释义', kangxi: '🏅 康熙基础' };
 
-// Write manual chars first
-output += `  // === 手工精选字 (${manualOut.length}字) ===\n`;
-for (const c of manualOut) {
-  output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
-}
-
-// Write radical-generated chars grouped by element
-for (const elem of ['木','火','土','金','水']) {
-  const group = promotedOut.filter(c => c.element === elem);
+for (const tier of ['manual','enriched','radical','kangxi']) {
+  const group = results.filter(c => c.tier === tier);
   if (group.length === 0) continue;
-  output += `\n  // === ${elem}元素 · 部首释义 (${group.length}字) ===\n`;
+  output += `\n  // === ${tierLabels[tier]} (${group.length}字) ===\n`;
   for (const c of group) {
-    output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: '${c.meaning}' },\n`;
+    const meaningStr = typeof c.meaning === 'string'
+      ? `'${c.meaning}'`
+      : `{ primary: '${(c.meaning?.primary||'').replace(/'/g,"\\'")}', secondary: '${(c.meaning?.secondary||'').replace(/'/g,"\\'")}', source: '${c.meaning?.source||tier}' }`;
+    const examplesStr = c.nameExamples ? `'${c.nameExamples}'` : 'null';
+    output += `  { char: '${c.char}', strokes: ${c.strokes}, element: '${c.element}', tone: ${c.tone}, pinyin: '${c.pinyin}', gender: '${c.gender}', tags: ${fmt(c.tags)}, meaning: ${meaningStr}, tier: '${tier}', nameExamples: ${examplesStr} },\n`;
   }
 }
 
@@ -539,4 +583,5 @@ export const BAD_WORDS = [
 fs.writeFileSync('src/data.js', output, 'utf8');
 const size = (fs.statSync('src/data.js').size / 1024).toFixed(1);
 console.log(`Generated src/data.js: ${size} KB`);
-console.log(`Total characters: ${results.length} (manual: ${manualOut.length}, promoted: ${promotedOut.length})`);
+const tierCounts = {}; results.forEach(c => tierCounts[c.tier] = (tierCounts[c.tier]||0)+1);
+console.log(`Total characters: ${results.length} (${Object.entries(tierCounts).map(([t,n]) => `${t}=${n}`).join(', ')})`);

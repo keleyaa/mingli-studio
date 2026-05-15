@@ -240,10 +240,10 @@ function selectTopCandidates(chars, needs, limit, style) {
     if (c.strokes >= 5 && c.strokes <= 22) score += 1;
     // Style/quality tier: style-match (+8) > balanced (+4) > curated (+2)
     // Note: yongShen matching is handled in scoring, not pre-selection
-    const hasStyleTag = c.tags.some(t => t !== 'kangxi');
-    if (c.tags.includes(style)) score += 8;
-    else if (c.tags.includes('balanced')) score += 4;
-    else if (hasStyleTag) score += 2;
+    // Tier priority: manual(+8) > radical(+4) > kangxi(+0)
+    const tierBonus = { manual: 8, radical: 4, kangxi: 0 };
+    score += tierBonus[c.tier] || 0;
+    if (c.tags.includes(style)) score += 6;
     return { char: c, score };
   });
   scored.sort((a, b) => b.score - a.score);
