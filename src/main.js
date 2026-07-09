@@ -1,4 +1,5 @@
 import './style.css';
-import { createApp } from './app.js';
+import { createApp } from 'vue';
+import App from './App.vue';
 
-createApp(document.querySelector('#app'));
+createApp(App).mount('#app');

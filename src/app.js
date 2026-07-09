@@ -1,10 +1,12 @@
-import { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './data.js';
-import { BRANCH_ELEMENTS, ELEMENT_CYCLE, ELEMENT_RESTRAINT, STEM_ELEMENTS } from './constants.js';
-import { PROVINCE_CITY_DATA } from './places.js';
+import { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './domain/data.js';
+import { BRANCH_ELEMENTS, ELEMENT_CYCLE, ELEMENT_RESTRAINT, STEM_ELEMENTS, TEN_GOD_TERMS, elementForTenGod } from './domain/constants.js';
+import { PROVINCE_CITY_DATA } from './domain/places.js';
 import { analyzeProfile, compareName, generateNames, getZodiacNamingAdvice, normalizeProfile, numberElement, getNumberMeaning } from './engine.js';
-import { createFavorite, loadState, saveState, upsertRecent } from './storage.js';
-import { LunarYear } from 'lunar-javascript';
-import { buildCompareSummary, buildPreferenceHitText, buildPreferenceWeightModel, rankTargetsByPreference, buildPreferenceModel, normalizePreferenceMix } from './compare-engine.js';
+import { createFavorite, loadState, saveState, upsertRecent } from './domain/storage.js';
+import { buildCompareSummary, buildPreferenceHitText, buildPreferenceWeightModel, rankTargetsByPreference, buildPreferenceModel, normalizePreferenceMix } from './domain/compare-engine.js';
+import { renderElementRadar, renderCompareRadar } from './lib/radar-svg.js';
+import { workshopSortLabel, workshopGradeLabel, workshopNeedLabel, workshopSancaiLabel, workshopEstimatedLabel, workshopLengthLabel, comparePreferenceLabel, comparePreferenceComboLabel } from './lib/labels.js';
+import { parseLunarInputDate, formatLunarInputDisplay, formatLunarMonthValue, parseLunarMonthValue, daysInLunarMonth, getLunarMonthOptions, timeModeLabel } from './lib/format.js';
 
 export function createApp(root) {
   const persisted = loadState();
@@ -53,42 +55,32 @@ export function createApp(root) {
       window.history.pushState(null, '', `#${route}`);
     }
     setState({ route });
+    // Dispatch a hashchange so Vue router stays in sync
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
 
   const render = () => {
     const focusState = captureFocus(root);
     document.title = titleFor(app.route);
-    root.innerHTML = `
-      <div class="shell">
-        <aside class="sidebar">
-          <div class="brand">
-            <div class="seal" aria-hidden="true">明</div>
-            <div>
-              <strong>明理起名</strong>
-              <span>姓名推演工作台</span>
-            </div>
+    // During migration: render only the route content (Vue App.vue owns the shell/sidebar)
+    root.innerHTML = renderRoute(app);
+
+    // Update recent history sidebar slot managed by Vue
+    const sidebarRecent = document.getElementById('sidebar-recent');
+    if (sidebarRecent) {
+      sidebarRecent.innerHTML = `
+        <div class="side-block">
+          <div class="side-title">
+            <h2>最近推演</h2>
+            ${app.recent.length ? '<button type="button" data-action="clear-recent-sidebar">清除</button>' : ''}
           </div>
-          <nav class="nav" aria-label="主导航">
-            ${navButton('home', '录入', app.route)}
-            ${navButton('workshop', '工作台', app.route)}
-            ${navButton('compare', '对比', app.route)}
-            ${navButton('favorites', `收藏 ${app.favorites.length}`, app.route)}
-          </nav>
-          <div class="side-block">
-            <div class="side-title">
-              <h2>最近推演</h2>
-              ${app.recent.length ? '<button type="button" data-action="clear-recent">清除</button>' : ''}
-            </div>
-            ${renderRecent(app.recent)}
-          </div>
-        </aside>
-        <main class="main" id="main-content">
-          ${app.toast ? `<div class="toast" role="status">${escapeHtml(app.toast)}</div>` : ''}
-          ${renderRoute(app)}
-        </main>
-      </div>
-    `;
+          ${renderRecent(app.recent)}
+        </div>
+      `;
+    }
+
     bindEvents(root, app, setState, go);
+    if (sidebarRecent) bindEvents(sidebarRecent, app, setState, go);
     restoreFocus(root, focusState);
   };
 
@@ -731,7 +723,7 @@ function renderAnalysis(analysis) {
       ${renderBaziChart(analysis)}
       <div class="energy-viz-row">
         ${renderElementBars(analysis.energy)}
-        ${renderRadarChart(analysis.energy)}
+        ${renderElementRadar(analysis.energy)}
       </div>
       ${renderZodiacAdvice(analysis)}
     </div>
@@ -1016,59 +1008,6 @@ function renderElementBars(energy) {
   `;
 }
 
-function renderRadarChart(energy) {
-  const elements = ['木', '火', '土', '金', '水'];
-  const values = elements.map(e => energy[e] || 0);
-  const maxVal = Math.max(...values, 1);
-  const cx = 88, cy = 88, r = 64;
-  const angles = elements.map((_, i) => (Math.PI * 2 * i) / 5 - Math.PI / 2);
-  const points = angles.map((a, i) => {
-    const ratio = values[i] / maxVal;
-    return { x: cx + r * ratio * Math.cos(a), y: cy + r * ratio * Math.sin(a) };
-  });
-  const gridRings = [0.25, 0.5, 0.75, 1.0];
-  const scaleLabels = [Math.round(maxVal * 0.25), Math.round(maxVal * 0.5), Math.round(maxVal * 0.75), maxVal];
-
-  const polyPoints = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const axisLines = angles.map((a, i) => {
-    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
-    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#d8d0c0" stroke-width="0.5"/>`;
-  }).join('');
-
-  const gridPolygons = gridRings.map(ratio => {
-    const pts = angles.map(a => {
-      const x = cx + r * ratio * Math.cos(a), y = cy + r * ratio * Math.sin(a);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    return `<polygon points="${pts}" fill="none" stroke="#e8e0d0" stroke-width="0.5"/>`;
-  }).join('');
-
-  const labels = elements.map((el, i) => {
-    const x = cx + (r + 20) * Math.cos(angles[i]), y = cy + (r + 20) * Math.sin(angles[i]);
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="${ELEMENT_COLORS[el]}">${el}</text>`;
-  }).join('');
-
-  const valueDots = points.map((p, i) =>
-    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${ELEMENT_COLORS[elements[i]]}" stroke="white" stroke-width="1.5"/>`
-  ).join('');
-
-  return `
-    <section class="radar-chart" aria-label="五行雷达图">
-      <div class="bars-title"><h3>五行分布</h3></div>
-      <svg viewBox="0 0 176 176" class="radar-svg">
-        ${gridPolygons}
-        ${axisLines}
-        <polygon points="${polyPoints}" fill="${ELEMENT_COLORS['木']}22" stroke="${ELEMENT_COLORS['木']}" stroke-width="1.5"/>
-        ${valueDots}
-        ${labels}
-      </svg>
-      <div class="radar-legend">
-        ${elements.map((el, i) => `<span style="color:${ELEMENT_COLORS[el]}">${el} ${values[i]}</span>`).join(' · ')}
-      </div>
-    </section>
-  `;
-}
-
 function renderStrategyStrip(strategy) {
   if (!strategy?.primary) return '';
   return `
@@ -1086,66 +1025,6 @@ function renderStrategyStrip(strategy) {
           备选策略：${strategy.alternatives.map(s => `<em>${escapeHtml(s.name)}（${escapeHtml(s.reasoning)}）</em>`).join(' · ')}
         </div>
       ` : ''}
-    </section>
-  `;
-}
-
-function renderCompareRadar(original, target) {
-  if (!original?.breakdown || !target?.breakdown) return '';
-  const dims = [
-    { key: 'element', label: '五行' },
-    { key: 'phonetic', label: '音律' },
-    { key: 'strokes', label: '数理' },
-    { key: 'meaning', label: '寓意' },
-    { key: 'shape', label: '字形' },
-  ];
-  const origValues = dims.map(d => original.breakdown[d.key] || 50);
-  const targValues = dims.map(d => target.breakdown[d.key] || 50);
-  const maxVal = 100;
-  const cx = 88, cy = 88, r = 60;
-  const angles = dims.map((_, i) => (Math.PI * 2 * i) / dims.length - Math.PI / 2);
-
-  const poly = (values, color, opacity) => {
-    const pts = angles.map((a, i) => {
-      const ratio = values[i] / maxVal;
-      return `${(cx + r * ratio * Math.cos(a)).toFixed(1)},${(cy + r * ratio * Math.sin(a)).toFixed(1)}`;
-    }).join(' ');
-    return `<polygon points="${pts}" fill="${color}" fill-opacity="${opacity}" stroke="${color}" stroke-width="1.5"/>`;
-  };
-
-  const gridPolygons = [0.25, 0.5, 0.75, 1].map(ratio => {
-    const pts = angles.map(a => {
-      const x = cx + r * ratio * Math.cos(a), y = cy + r * ratio * Math.sin(a);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    return `<polygon points="${pts}" fill="none" stroke="#e0d8c8" stroke-width="0.5"/>`;
-  }).join('');
-
-  const axisLines = angles.map(a => {
-    const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
-    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#d8d0c0" stroke-width="0.5"/>`;
-  }).join('');
-
-  const labels = dims.map((d, i) => {
-    const x = cx + (r + 18) * Math.cos(angles[i]), y = cy + (r + 18) * Math.sin(angles[i]);
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#5a5145">${d.label}</text>`;
-  }).join('');
-
-  return `
-    <section class="compare-radar" data-testid="compare-radar">
-      <div class="compare-radar-title"><h4>六维对比</h4><span>原名 vs 推荐名</span></div>
-      <div class="compare-radar-body">
-        <svg viewBox="0 0 176 176" class="compare-radar-svg">
-          ${gridPolygons}${axisLines}
-          ${poly(origValues, '#c2410c', '0.15')}
-          ${poly(targValues, '#2f855a', '0.2')}
-          ${labels}
-        </svg>
-        <div class="compare-radar-legend">
-          <span><i style="background:#c2410c"></i>原名</span>
-          <span><i style="background:#2f855a"></i>推荐名</span>
-        </div>
-      </div>
     </section>
   `;
 }
@@ -1412,30 +1291,12 @@ function branchElement(branch) {
   return BRANCH_ELEMENTS[String(branch || '')] || '';
 }
 
-const TEN_GOD_TERMS = [
-  '正印', '偏印', '印绶', '印星', '枭印', '枭神',
-  '正官', '七杀', '官杀', '官星',
-  '正财', '偏财', '财星',
-  '食神', '伤官', '食伤',
-  '比肩', '劫财', '比劫'
-];
-
 function findElementByProduces(target) {
   return Object.keys(ELEMENT_CYCLE).find((element) => ELEMENT_CYCLE[element] === target) || '';
 }
 
 function findElementByRestrains(target) {
   return Object.keys(ELEMENT_RESTRAINT).find((element) => ELEMENT_RESTRAINT[element] === target) || '';
-}
-
-function elementForTenGod(term, dayElement) {
-  if (!dayElement) return '';
-  if (['比肩', '劫财', '比劫'].includes(term)) return dayElement;
-  if (['食神', '伤官', '食伤'].includes(term)) return ELEMENT_CYCLE[dayElement] || '';
-  if (['正印', '偏印', '印绶', '印星', '枭印', '枭神'].includes(term)) return findElementByProduces(dayElement);
-  if (['正财', '偏财', '财星'].includes(term)) return ELEMENT_RESTRAINT[dayElement] || '';
-  if (['正官', '七杀', '官杀', '官星'].includes(term)) return findElementByRestrains(dayElement);
-  return '';
 }
 
 function colorElementsInText(text, analysis = null) {
@@ -1879,7 +1740,7 @@ function bindEvents(root, app, setState, go) {
     if (action === 'clear-favorites') {
       el.addEventListener('click', () => setState({ favorites: [], toast: '收藏已清空' }));
     }
-    if (action === 'clear-recent') {
+    if (action === 'clear-recent' || action === 'clear-recent-sidebar') {
       el.addEventListener('click', () => setState({ recent: [], toast: '最近推演已清除' }));
     }
     if (action === 'toggle-fortune') {
@@ -2338,72 +2199,6 @@ function buildExportBaziMetaLines(profile, analysis) {
   return lines;
 }
 
-function workshopSortLabel(value) {
-  return {
-    overall: '综合优先',
-    element: '五行补益',
-    strokes: '数理稳度',
-    phonetic: '音律顺口',
-    shape: '字形书写',
-    meaning: '寓意表达'
-  }[value] || '综合优先';
-}
-
-function workshopGradeLabel(value) {
-  return {
-    all: '全部',
-    top: '只看优选',
-    steady: '稳妥及以上',
-    usable: '可用及以上'
-  }[value] || '全部';
-}
-
-function workshopNeedLabel(value) {
-  if (!value || value === 'all') return '全部补益';
-  return value;
-}
-
-function workshopSancaiLabel(value) {
-  return {
-    all: '全部等级',
-    great: '大吉优先',
-    good: '吉及以上',
-    safe: '平及以上'
-  }[value] || '全部等级';
-}
-
-function workshopEstimatedLabel(value) {
-  return {
-    all: '全部保留',
-    exclude: '排除估算字'
-  }[value] || '全部保留';
-}
-
-function workshopLengthLabel(value) {
-  return {
-    all: '单双都看',
-    double: '只看双名',
-    single: '只看单名'
-  }[value] || '单双都看';
-}
-
-function comparePreferenceLabel(value) {
-  return {
-    none: '不叠加',
-    balanced: '综合平衡',
-    steady: '偏稳妥',
-    element: '偏补命局',
-    daily: '偏日常顺口',
-    business: '偏商务正式'
-  }[value] || '综合平衡';
-}
-
-function comparePreferenceComboLabel(primary, secondary, mix = 70) {
-  const normalizedMix = normalizePreferenceMix(mix);
-  if (!secondary || secondary === 'none' || secondary === primary) return comparePreferenceLabel(primary);
-  return `${comparePreferenceLabel(primary)} + ${comparePreferenceLabel(secondary)}（${normalizedMix}/${100 - normalizedMix}）`;
-}
-
 function renderMixLabel(mix) {
   const normalized = normalizePreferenceMix(mix);
   return `主/次 ${normalized}/${100 - normalized}`;
@@ -2472,10 +2267,6 @@ function timeModeOptions(useTrueSolarTime) {
   ].join('');
 }
 
-function timeModeLabel(useTrueSolarTime) {
-  return useTrueSolarTime === false ? '标准时' : '真太阳时';
-}
-
 function renderBirthDateSelects(dateStr) {
   const { year, month, day } = parseLunarInputDate(dateStr);
   const monthOptions = getLunarMonthOptions(year);
@@ -2496,58 +2287,6 @@ function renderDayOptions(year, month, selectedDay) {
   const days = [];
   for (let i = 1; i <= maxDay; i++) days.push(String(i).padStart(2, '0'));
   return days.map((value) => option(value, `${parseInt(value, 10)}日`, String(day).padStart(2, '0'))).join('');
-}
-
-function daysInLunarMonth(year, monthValue) {
-  const month = parseLunarMonthValue(monthValue);
-  const lunarYear = LunarYear.fromYear(Number(year));
-  const monthInfo = lunarYear.getMonth(month);
-  return monthInfo ? monthInfo.getDayCount() : 30;
-}
-
-function getLunarMonthOptions(year) {
-  const lunarYear = LunarYear.fromYear(Number(year));
-  const leapMonth = lunarYear.getLeapMonth();
-  const options = [];
-  for (let month = 1; month <= 12; month++) {
-    options.push({ value: formatLunarMonthValue(month), label: `${month}月` });
-    if (leapMonth === month) {
-      options.push({ value: formatLunarMonthValue(-month), label: `闰${month}月` });
-    }
-  }
-  return options;
-}
-
-function formatLunarMonthValue(month) {
-  const value = Number(month);
-  if (value < 0) return `L${String(Math.abs(value)).padStart(2, '0')}`;
-  return String(value || 1).padStart(2, '0');
-}
-
-function parseLunarMonthValue(monthValue) {
-  const value = String(monthValue || '01').toUpperCase();
-  if (value.startsWith('L')) return -Number(value.slice(1));
-  return Number(value);
-}
-
-function parseLunarInputDate(dateStr) {
-  const text = String(dateStr || '').trim().toUpperCase();
-  const match = text.match(/^(\d{4})-(L?\d{2})-(\d{2})$/);
-  if (!match) {
-    return { year: 2024, month: 5, day: 20 };
-  }
-  const year = Number(match[1]);
-  const monthToken = match[2];
-  const day = Number(match[3]);
-  const month = monthToken.startsWith('L') ? -Number(monthToken.slice(1)) : Number(monthToken);
-  return { year, month, day };
-}
-
-function formatLunarInputDisplay(dateStr) {
-  const { year, month, day } = parseLunarInputDate(dateStr);
-  if (!year || !month || !day) return String(dateStr || '');
-  const prefix = month < 0 ? `闰${Math.abs(month)}` : String(month);
-  return `${year}年${prefix}月${day}日`;
 }
 
 function renderPlaceSelects(profile) {

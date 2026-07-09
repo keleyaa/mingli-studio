@@ -15,14 +15,16 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
+    "@vitejs/plugin-vue": "^5.2.4",
     "cnchar": "^3.2.6",
     "cnchar-info": "^3.2.6",
     "cnchar-radical": "^3.2.6",
     "cnchar-trad": "^3.2.6",
-    "vite": "^8.0.0",
-    "vitest": "^4.0.0"
+    "vite": "8.0.12",
+    "vitest": "4.1.6"
   },
   "dependencies": {
-    "lunar-javascript": "^1.7.7"
+    "lunar-javascript": "^1.7.7",
+    "vue": "^3.5.39"
   }
 }
