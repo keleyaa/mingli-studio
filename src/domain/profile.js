@@ -7,10 +7,18 @@ import { getCityLongitude } from './places.js';
 let _cachedToday = '';
 let _cacheDate = '';
 
+export function getLocalCalendarKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function getTodayLunar() {
-  const calDate = new Date().toISOString().slice(0, 10);
+  const currentDate = new Date();
+  const calDate = getLocalCalendarKey(currentDate);
   if (_cacheDate !== calDate) {
-    const lunar = Solar.fromDate(new Date()).getLunar();
+    const lunar = Solar.fromDate(currentDate).getLunar();
     _cachedToday = formatLunarInput(lunar.getYear(), lunar.getMonth(), lunar.getDay());
     _cacheDate = calDate;
   }
@@ -27,12 +35,15 @@ export function normalizeProfile(input = {}) {
     : rawOriginalName;
   const birthProvince = String(input.birthProvince || '').trim();
   const birthCity = String(input.birthCity || '').trim();
+  const parsedLongitude = Number(input.birthLongitude);
   const hasExplicitLongitude = input.birthLongitude !== null
     && input.birthLongitude !== undefined
     && String(input.birthLongitude).trim() !== ''
-    && Number.isFinite(Number(input.birthLongitude));
+    && Number.isFinite(parsedLongitude)
+    && parsedLongitude >= -180
+    && parsedLongitude <= 180;
   const birthLongitude = hasExplicitLongitude
-    ? Number(input.birthLongitude)
+    ? parsedLongitude
     : getCityLongitude(birthCity, birthProvince);
   return {
     surname,
