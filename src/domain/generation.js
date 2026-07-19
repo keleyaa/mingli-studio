@@ -1,10 +1,7 @@
 import { ELEMENTS, SURNAMES, CHARACTERS, BAD_WORDS } from './data.js';
 import { STROKES, estimateStrokesRaw } from './strokes.js';
 import { clampInt, positiveMod } from './constants.js';
-import { calcBaziAnalysis } from './bazi.js';
-import { scoreName, hasBadWord, buildCompareVerdict } from './scoring.js';
-import { normalizeProfile } from './profile.js';
-import { deriveNamingStrategy } from './strategy.js';
+import { scoreName, hasBadWord, buildCompareVerdict } from './scoring/index.js';
 import { isProfessionalMeaning } from './meaning.js';
 
 export { estimateStrokesRaw };
@@ -62,20 +59,10 @@ function estimateElement(strokes) {
   return ELEMENTS[positiveMod(strokes, ELEMENTS.length)];
 }
 
-export function generateNames(rawInput = {}) {
-  const input = normalizeProfile(rawInput);
-  const analysisResult = calcBaziAnalysis(input);
-  if (analysisResult.error) {
-    return { analysis: { input, ...analysisResult }, names: [] };
+export function generateNamesForAnalysis(input, analysis) {
+  if (analysis.error) {
+    return { analysis, names: [] };
   }
-  const analysis = { input, ...analysisResult };
-  const namingStrategy = deriveNamingStrategy(
-    analysis.bazi?.dayStrength,
-    analysis.yongJi,
-    analysis.energy,
-    analysis.bazi?.pillars
-  );
-  analysis.namingStrategy = namingStrategy;
 
   const surname = getSurname(input.surname);
   const allChars = getCandidateChars(input);
@@ -164,13 +151,10 @@ export function generateNames(rawInput = {}) {
   };
 }
 
-export function compareName(rawInput = {}) {
-  const input = normalizeProfile(rawInput);
-  const analysisResult = calcBaziAnalysis(input);
-  if (analysisResult.error) {
-    return { analysis: { input, ...analysisResult }, original: null, target: null, targets: [], alternatives: [], verdict: '排盘失败，无法对比。请检查出生日期。' };
+export function compareNameForAnalysis(input, analysis, rawInput = {}) {
+  if (analysis.error) {
+    return { analysis, original: null, target: null, targets: [], alternatives: [], verdict: '排盘失败，无法对比。请检查出生日期。' };
   }
-  const analysis = { input, ...analysisResult };
   const surname = getSurname(input.surname);
   const rawSurname = String(rawInput.surname || input.surname).trim();
   const maxGivenChars = MAX_GIVEN_CHARS;
@@ -189,7 +173,7 @@ export function compareName(rawInput = {}) {
   const targets = targetTexts.map((targetText) => scoreName(surname, [...targetText].map(findOrCreateChar), analysis));
   const target = targets[0] || null;
   const excludedNames = new Set([original?.fullName, ...targets.map((item) => item.fullName)].filter(Boolean));
-  const generated = generateNames({ ...input, count: Math.max(input.count, 20) }).names;
+  const generated = generateNamesForAnalysis({ ...input, count: Math.max(input.count, 20) }, analysis).names;
   const alternatives = generated
     .filter((item) => !excludedNames.has(item.fullName))
     .slice(0, 6);

@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { generateNames as generateNamesFromEngine } from '../src/engine.js';
+import {
+  compareNameFromContext,
+  createNamingContext,
+  generateNames,
+  generateNamesFromContext
+} from '../src/application/naming-workflow.js';
+
+const BASE_PROFILE = {
+  surname: '李',
+  gender: 'neutral',
+  birthDate: '2024-05-20',
+  birthHour: 9,
+  useTrueSolarTime: true,
+  birthProvince: '北京市',
+  style: 'balanced',
+  count: 20
+};
+
+describe('naming workflow', () => {
+  it('reuses one analysis context for generation and comparison', () => {
+    const rawInput = {
+      ...BASE_PROFILE,
+      originalName: '李若曦',
+      compareTargetNames: ['李清言']
+    };
+    const context = createNamingContext(rawInput);
+
+    const generated = generateNamesFromContext(context);
+    const compared = compareNameFromContext(context);
+
+    expect(generated.analysis).toBe(context.analysis);
+    expect(compared.analysis).toBe(context.analysis);
+    expect(generated.names).toHaveLength(20);
+    expect(compared.alternatives.length).toBeGreaterThan(0);
+  });
+
+  it('preserves failed-analysis result shapes when using a context', () => {
+    const context = createNamingContext({
+      ...BASE_PROFILE,
+      birthDate: '1899-12-01'
+    });
+
+    expect(generateNamesFromContext(context)).toEqual({
+      analysis: context.analysis,
+      names: []
+    });
+    expect(compareNameFromContext(context).verdict).toContain('排盘失败');
+  });
+
+  it('keeps the engine generation facade compatible with the workflow wrapper', () => {
+    const input = {
+      ...BASE_PROFILE,
+      originalName: '李若曦',
+      compareTargetNames: ['李清言']
+    };
+
+    const fromEngine = generateNamesFromEngine(input);
+    const fromWorkflow = generateNames(input);
+
+    expect(fromEngine.names.map((item) => item.fullName))
+      .toEqual(fromWorkflow.names.map((item) => item.fullName));
+  });
+});
