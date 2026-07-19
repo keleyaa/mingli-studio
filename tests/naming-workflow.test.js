@@ -108,7 +108,8 @@ describe('naming workflow', () => {
     rawInput.compareTargetNames = ['李安然'];
 
     expect(context.rawInput.surname).toBe('李');
-    expect(context.input.birthHour).toBe(9);
+    expect(context.rawInput.birthHour).toBe(9);
+    expect(context.rawInput.compareTargetNames).toEqual(['李清言']);
     expect(compareNameFromContext(context).targets.map((item) => item.fullName))
       .toEqual(['李清言']);
   });
