@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
     "build-data": "node scripts/rebuild-data.cjs && node scripts/rebuild-strokes.cjs",
     "build:full": "npm run build-data && vite build"
   },
