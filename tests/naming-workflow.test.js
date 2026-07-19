@@ -94,6 +94,25 @@ describe('naming workflow', () => {
       .toEqual(['李清言']);
   });
 
+  it('snapshots top-level raw input fields when creating a context', () => {
+    const rawInput = {
+      ...BASE_PROFILE,
+      surname: '李',
+      birthHour: 9,
+      originalName: '李若曦',
+      compareTargetNames: ['李清言']
+    };
+    const context = createNamingContext(rawInput);
+    rawInput.surname = '王';
+    rawInput.birthHour = 21;
+    rawInput.compareTargetNames = ['李安然'];
+
+    expect(context.rawInput.surname).toBe('李');
+    expect(context.input.birthHour).toBe(9);
+    expect(compareNameFromContext(context).targets.map((item) => item.fullName))
+      .toEqual(['李清言']);
+  });
+
   it('keeps naming strategy private to generated naming results', () => {
     const analysis = analyzeProfile(BASE_PROFILE);
     const comparison = compareName({
