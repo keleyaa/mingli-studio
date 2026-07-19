@@ -134,10 +134,15 @@ function styleLabel(style) { return STYLE_LABELS[style] || style || ''; }
 
 // ── Event handlers ──────────────────────────────────────────
 
-function validateAndGenerate(profile) {
-  const analysis = analyzeProfile(profile);
+function assertSuccessfulAnalysis(analysis) {
   if (analysis?.error) throw new RangeError(analysis.error);
-  return generateNames(profile);
+  return analysis;
+}
+
+function validateAndGenerate(profile) {
+  const result = generateNames(profile);
+  assertSuccessfulAnalysis(result.analysis);
+  return result;
 }
 
 function onHomeSubmit(profile) {
@@ -153,7 +158,7 @@ function onHomeSubmit(profile) {
 
 function onQuickCompare(profile) {
   try {
-    analyzeProfile(profile);
+    assertSuccessfulAnalysis(analyzeProfile(profile));
     patch({ profile, compareResult: null });
     navigate('compare');
   } catch (e) {
@@ -164,8 +169,7 @@ function onQuickCompare(profile) {
 function onGenerate() {
   try {
     const profile = normalizeProfile(state.profile);
-    analyzeProfile(profile);
-    const result = generateNames(profile);
+    const result = validateAndGenerate(profile);
     const next = upsertRecent(state, profile);
     patch({ profile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已重新生成 ${result.names.length} 个候选名` });
   } catch (e) {
@@ -176,8 +180,7 @@ function onGenerate() {
 function onChangeCount(count) {
   try {
     const profile = normalizeProfile({ ...state.profile, count });
-    analyzeProfile(profile);
-    const result = generateNames(profile);
+    const result = validateAndGenerate(profile);
     patch({ profile, analysis: result.analysis, names: result.names, search: '' });
   } catch (e) {
     patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
@@ -186,9 +189,9 @@ function onChangeCount(count) {
 
 function onCompareSubmit({ profile, manualCompareNames, comparePreference, compareSecondaryPreference, comparePreferenceMix }) {
   try {
-    analyzeProfile(profile);
     const selectedNames = state.selectedNames.length ? state.selectedNames : state.selectedName ? [state.selectedName] : [];
     const result = compareName({ ...profile, compareTargetNames: [...selectedNames.map(n => n.fullName), manualCompareNames] });
+    assertSuccessfulAnalysis(result.analysis);
     patch({
       profile,
       comparePreference,
@@ -248,8 +251,7 @@ function clearRecent() { patch({ recent: [], toast: '最近推演已清除' }); 
 function loadRecent(item) {
   try {
     const profile = normalizeProfile(item.profile);
-    analyzeProfile(profile);
-    const result = generateNames(profile);
+    const result = validateAndGenerate(profile);
     patch({ profile, analysis: result.analysis, names: result.names, search: '', toast: '已载入最近推演' });
     navigate('workshop');
   } catch (e) {
