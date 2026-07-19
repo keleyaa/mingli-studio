@@ -4,7 +4,8 @@ import { deriveNamingStrategy } from '../domain/strategy.js';
 import { compareNameForAnalysis, generateNamesForAnalysis } from '../domain/generation.js';
 
 export function createNamingContext(rawInput = {}) {
-  const input = normalizeProfile(rawInput);
+  const rawInputSnapshot = snapshotRawInput(rawInput);
+  const input = normalizeProfile(rawInputSnapshot);
   const result = calcBaziAnalysis(input);
   const analysis = { input, ...result };
 
@@ -17,19 +18,19 @@ export function createNamingContext(rawInput = {}) {
     );
   }
 
-  return { rawInput, input, analysis };
+  return { rawInput: rawInputSnapshot, input, analysis };
 }
 
 export function analyzeProfile(rawInput = {}) {
-  return createNamingContext(rawInput).analysis;
+  return omitNamingStrategy(createNamingContext(rawInput).analysis);
 }
 
 export function generateNamesFromContext(context) {
   return generateNamesForAnalysis(context.input, context.analysis);
 }
 
-export function compareNameFromContext(context) {
-  return compareNameForAnalysis(context.input, context.analysis, context.rawInput);
+export function compareNameFromContext(context, rawInput = context.rawInput) {
+  return compareNameForAnalysis(context.input, context.analysis, rawInput);
 }
 
 export function generateNames(rawInput = {}) {
@@ -37,5 +38,19 @@ export function generateNames(rawInput = {}) {
 }
 
 export function compareName(rawInput = {}) {
-  return compareNameFromContext(createNamingContext(rawInput));
+  const result = compareNameFromContext(createNamingContext(rawInput));
+  return { ...result, analysis: omitNamingStrategy(result.analysis) };
+}
+
+function snapshotRawInput(rawInput) {
+  const snapshot = { ...rawInput };
+  if (Array.isArray(rawInput.compareTargetNames)) {
+    snapshot.compareTargetNames = [...rawInput.compareTargetNames];
+  }
+  return snapshot;
+}
+
+function omitNamingStrategy(analysis) {
+  const { namingStrategy, ...publicAnalysis } = analysis;
+  return publicAnalysis;
 }
