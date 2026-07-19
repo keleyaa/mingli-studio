@@ -136,10 +136,12 @@ src/
     constants.js                 # 共享常量和查找表
     data.js                       # 字库(8,847字)、姓氏、五行基础数据
 
-  bazi.js / scoring.js / wuge.js / glyph.js / zodiac.js / hexagram.js /
-  storage.js / data.js / engine.js
-                    # 根级转发壳，保留供旧测试直接 import；engine.js 额外
-                    # 聚合导出常用函数并提供 analyzeProfile() 组合入口
+  application/     # 应用层编排
+    naming-workflow.js  # 一次性创建画像分析并编排生成/对比
+
+  engine.js        # UI 与测试使用的应用 facade
+  data.js / wuge.js / glyph.js / zodiac.js / hexagram.js / storage.js
+                    # 旧测试兼容转发壳
 
 scripts/
   rebuild-data.cjs      # 从康熙CSV重建 domain/data.js
