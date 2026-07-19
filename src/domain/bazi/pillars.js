@@ -43,10 +43,29 @@ export function parseLocalDate(value) {
   return date;
 }
 
+export function formatLocalDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function shiftLocalDate(date, days) {
+  if (!days) return date;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+// Returns the true-solar-time-corrected hour (0-24) plus the calendar-day
+// offset (-1, 0, +1, ...) that the correction rolls the clock across, so
+// callers can shift the date used for pillars/solar-terms/fortunes/labels
+// consistently instead of silently wrapping past midnight.
 export function calcTrueSolarHour(date, clockHour, longitude) {
-  const meanSolarMinutes = clockHour * 60 + (longitude - 120) * 4;
+  const meanSolarMinutes = Number(clockHour) * 60 + (longitude - 120) * 4;
   const eot = approxEquationOfTime(date);
-  return (((meanSolarMinutes + eot) / 60) % 24 + 24) % 24;
+  const totalMinutes = meanSolarMinutes + eot;
+  const dayOffset = Math.floor(totalMinutes / 1440);
+  const hour = (totalMinutes - dayOffset * 1440) / 60;
+  return { hour, dayOffset };
 }
 
 function approxEquationOfTime(date) {

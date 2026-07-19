@@ -116,19 +116,7 @@ export const SURNAMES = [
   { text: '贺', strokes: 12, element: '水' },
   { text: '赖', strokes: 16, element: '火' },
   { text: '龚', strokes: 22, element: '木' },
-  { text: '文', strokes: 4, element: '水' },
-
-  // 复姓 (Kangxi strokes verified)
-  { text: '欧阳', strokes: 32, element: '土' },
-  { text: '司马', strokes: 15, element: '金' },
-  { text: '上官', strokes: 11, element: '金' },
-  { text: '诸葛', strokes: 31, element: '金' },
-  { text: '慕容', strokes: 25, element: '水' },
-  { text: '令狐', strokes: 14, element: '火' },
-  { text: '司徒', strokes: 15, element: '金' },
-  { text: '宇文', strokes: 10, element: '土' },
-  { text: '长孙', strokes: 18, element: '火' },
-  { text: '独孤', strokes: 25, element: '金' },
+  { text: '文', strokes: 4, element: '水' }
 ];
 
 export const CHARACTERS = [

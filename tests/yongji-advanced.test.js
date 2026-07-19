@@ -77,19 +77,8 @@ describe('scoreYongJiCore floor at 0', () => {
   });
 });
 
-describe('three-character name generation', () => {
-  it('compound surname generates 3-char names', { timeout: 15000 }, () => {
-    const { names } = generateNames({
-      ...BASE,
-      surname: '欧阳',
-      count: 20
-    });
-    const threeChar = names.filter(n => [...n.givenName].length === 2);
-    // With compound surname, 3-char names (2 given chars) should appear
-    expect(threeChar.length).toBeGreaterThan(0);
-  });
-
-  it('single surname only generates 1-2 char given names', () => {
+describe('given-name length', () => {
+  it('only generates one- or two-character given names', () => {
     const { names } = generateNames({ ...BASE, count: 40 });
     for (const n of names) {
       const givenLength = [...n.givenName].length;

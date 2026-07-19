@@ -5,7 +5,7 @@
       <div class="form-grid">
         <label for="hv-surname">
           <span>姓氏</span>
-          <input id="hv-surname" name="surname" :value="profile.surname" maxlength="2" required aria-required="true" />
+          <input id="hv-surname" name="surname" :value="profile.surname" maxlength="1" required aria-required="true" />
         </label>
         <label for="hv-gender">
           <span>性别偏向</span>
@@ -90,7 +90,7 @@ import { STYLE_LABELS } from '../domain/data.js';
 import { PROVINCE_CITY_DATA } from '../domain/places.js';
 import { analyzeProfile } from '../engine.js';
 import { normalizeProfile } from '../domain/profile.js';
-import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth } from '../lib/format.js';
+import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth, renderDayOptions } from '../lib/format.js';
 import AnalysisPanel from '../components/AnalysisPanel.vue';
 
 const props = defineProps({ profile: { type: Object, required: true } });
@@ -153,12 +153,10 @@ function buildDateSelectsHtml(dateStr) {
   for (let i = 2100; i >= 1900; i--) years.push(i);
   const opt = (v, l, sel) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${l}</option>`;
   const maxDay = daysInLunarMonth(year, monthValue);
-  const clampedDay = Math.min(Number(day) || 1, maxDay);
-  const days = Array.from({ length: maxDay }, (_, i) => i + 1);
   return `
     <select name="birthYear" data-action="sync-birth-date">${years.map(v => opt(String(v), `${v}年`, String(year))).join('')}</select>
     <select name="birthMonth" data-action="sync-birth-date">${monthOptions.map(m => opt(m.value, m.label, monthValue)).join('')}</select>
-    <select name="birthDay">${days.map(d => opt(String(d).padStart(2, '0'), `${d}日`, String(clampedDay).padStart(2, '0'))).join('')}</select>
+    <select name="birthDay">${renderDayOptions(day, maxDay)}</select>
   `;
 }
 
@@ -175,12 +173,7 @@ function bindDateSync() {
   const syncDays = () => {
     const prev = daySel.value;
     const max = daysInLunarMonth(yearSel.value, monthSel.value);
-    const days = Array.from({ length: max }, (_, i) => i + 1);
-    const opt = (d) => {
-      const v = String(d).padStart(2, '0');
-      return `<option value="${v}"${v === prev ? ' selected' : ''}>${d}日</option>`;
-    };
-    daySel.innerHTML = days.map(opt).join('');
+    daySel.innerHTML = renderDayOptions(prev, max);
   };
 
   const syncMonths = () => {

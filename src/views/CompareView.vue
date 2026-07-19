@@ -4,7 +4,7 @@
       <form class="panel form-panel compare-form" @submit.prevent="submit">
         <div class="section-title"><h1>原名对比</h1></div>
         <div class="form-grid">
-          <label for="cv-surname"><span>姓氏</span><input id="cv-surname" name="surname" :value="profile.surname" maxlength="2" required aria-required="true" /></label>
+          <label for="cv-surname"><span>姓氏</span><input id="cv-surname" name="surname" :value="profile.surname" maxlength="1" required aria-required="true" /></label>
           <label for="cv-original"><span>原名</span><input id="cv-original" name="originalName" :value="profile.originalName" placeholder="填写当前使用名" required aria-required="true" /></label>
           <div role="group" aria-labelledby="cv-birthdate-label">
             <span id="cv-birthdate-label">出生日期（农历）</span>
@@ -131,7 +131,7 @@ import { STYLE_LABELS } from '../domain/data.js';
 import { PROVINCE_CITY_DATA } from '../domain/places.js';
 import { normalizeProfile } from '../domain/profile.js';
 import { normalizePreferenceMix } from '../domain/compare-engine.js';
-import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth } from '../lib/format.js';
+import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth, renderDayOptions } from '../lib/format.js';
 import { printReport, exportCompareReport, exportFinalAdvice } from '../lib/export.js';
 import NameCard from '../components/NameCard.vue';
 import CompareResult from '../components/CompareResult.vue';
@@ -192,12 +192,10 @@ function buildDateSelectsHtml(dateStr) {
   for (let i = 2100; i >= 1900; i--) years.push(i);
   const opt = (v, l, sel) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${l}</option>`;
   const maxDay = daysInLunarMonth(year, monthValue);
-  const clampedDay = Math.min(Number(day) || 1, maxDay);
-  const days = Array.from({ length: maxDay }, (_, i) => i + 1);
   return `
     <select name="birthYear" data-action="sync-birth-date">${years.map(v => opt(String(v), `${v}年`, String(year))).join('')}</select>
     <select name="birthMonth" data-action="sync-birth-date">${monthOptions.map(m => opt(m.value, m.label, monthValue)).join('')}</select>
-    <select name="birthDay">${days.map(d => opt(String(d).padStart(2, '0'), `${d}日`, String(clampedDay).padStart(2, '0'))).join('')}</select>
+    <select name="birthDay">${renderDayOptions(day, maxDay)}</select>
   `;
 }
 
@@ -212,11 +210,7 @@ function bindDateSync() {
   const syncDays = () => {
     const prev = daySel.value;
     const max = daysInLunarMonth(yearSel.value, monthSel.value);
-    const days = Array.from({ length: max }, (_, i) => i + 1);
-    daySel.innerHTML = days.map(d => {
-      const v = String(d).padStart(2, '0');
-      return `<option value="${v}"${v === prev ? ' selected' : ''}>${d}日</option>`;
-    }).join('');
+    daySel.innerHTML = renderDayOptions(prev, max);
   };
   yearSel.addEventListener('change', () => {
     const { year } = parseLunarInputDate(`${yearSel.value}-01-01`);

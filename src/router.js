@@ -2,12 +2,16 @@ import { ref } from 'vue';
 
 const VALID_ROUTES = ['home', 'workshop', 'compare', 'favorites'];
 
+// Returns the matching route, or null when the current hash isn't one of
+// ours — e.g. the "#main-content" accessibility skip-link anchor. Returning
+// null (instead of defaulting to 'home') lets callers leave the current
+// route untouched instead of silently navigating away.
 function parseRoute() {
   const hash = window.location.hash.replace('#/', '').replace('#', '');
-  return VALID_ROUTES.includes(hash) ? hash : 'home';
+  return VALID_ROUTES.includes(hash) ? hash : null;
 }
 
-const route = ref(parseRoute());
+const route = ref(parseRoute() || 'home');
 
 export function useRouter() {
   function navigate(target) {
@@ -26,5 +30,10 @@ export function useRouter() {
   return { route, navigate };
 }
 
-window.addEventListener('popstate', () => { route.value = parseRoute(); });
-window.addEventListener('hashchange', () => { route.value = parseRoute(); });
+function syncRouteFromHash() {
+  const next = parseRoute();
+  if (next) route.value = next;
+}
+
+window.addEventListener('popstate', syncRouteFromHash);
+window.addEventListener('hashchange', syncRouteFromHash);

@@ -37,6 +37,19 @@ export function daysInLunarMonth(year, monthValue) {
   return monthInfo ? monthInfo.getDayCount() : 30;
 }
 
+// Shared by HomeView/CompareView date selects: renders the `<option>`s for
+// the day <select>, clamping the previously-selected day to the target
+// month's day count so a long→short month switch (e.g. leap month) keeps a
+// valid day selected instead of silently falling back to day 1.
+export function renderDayOptions(selectedDay, maxDay) {
+  const clampedDay = Math.min(Number(selectedDay) || 1, maxDay);
+  const days = Array.from({ length: maxDay }, (_, i) => i + 1);
+  return days.map((d) => {
+    const value = String(d).padStart(2, '0');
+    return `<option value="${value}"${d === clampedDay ? ' selected' : ''}>${d}日</option>`;
+  }).join('');
+}
+
 export function getLunarMonthOptions(year) {
   const lunarYear = LunarYear.fromYear(Number(year));
   const leapMonth = lunarYear.getLeapMonth();

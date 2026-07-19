@@ -58,10 +58,7 @@ describe('compareName normalizeCompareTargets', () => {
       originalName: '李明',
       compareTargetNames: ['清(言/語)']
     });
-    const names = [result.original, ...(result.targets || [result.target].filter(Boolean)), ...result.alternatives];
-    const found = names.some(n => n?.fullName.includes('言') || n?.fullName.includes('語') || n?.fullName.includes('语'));
-    // The bracket expansion should produce at least one of the variants
-    expect(result.targets?.length || (result.target ? 1 : 0)).toBeGreaterThanOrEqual(0);
+    expect(result.targets.map((name) => name.fullName)).toEqual(['李清言', '李清語']);
   });
 
   it('handles comma-separated targets', () => {

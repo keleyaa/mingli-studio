@@ -70,24 +70,19 @@ describe('engine', () => {
     expect(Math.max(...Object.values(secondCharCounts))).toBeLessThanOrEqual(2);
   });
 
-  it('keeps compound-surname three-character given names valid during diversification', () => {
+  it('normalizes multi-character surname input before generation', () => {
     const result = generateNames({
       surname: '欧阳',
       gender: 'neutral',
       birthDate: '2024-05-20',
       birthHour: 9,
       style: 'balanced',
-      count: 50
+      count: 20
     });
-    const tripleNames = result.names.filter((item) => [...item.givenName].length === 3);
-    const doubleNames = result.names.filter((item) => [...item.givenName].length === 2);
-    const doubleNameSet = new Set(doubleNames.map((item) => item.fullName));
 
-    expect(tripleNames.length).toBeGreaterThan(0);
-    for (const item of doubleNames) {
-      const [first, second] = [...item.givenName];
-      expect(doubleNameSet.has(`${item.surname}${second}${first}`)).toBe(false);
-    }
+    expect(result.analysis.input.surname).toBe('欧');
+    expect(result.names.every((item) => item.surname === '欧')).toBe(true);
+    expect(result.names.every((item) => [...item.givenName].length <= 2)).toBe(true);
   });
 
   it('honors generation character', () => {

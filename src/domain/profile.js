@@ -19,10 +19,19 @@ function getTodayLunar() {
 
 export function normalizeProfile(input = {}) {
   const today = getTodayLunar();
-  const surname = String(input.surname || '李').trim().slice(0, 2) || '李';
+  const rawSurname = String(input.surname || '李').trim();
+  const surname = [...rawSurname][0] || '李';
+  const rawOriginalName = String(input.originalName || '').trim();
+  const originalName = rawSurname.length > surname.length && rawOriginalName.startsWith(rawSurname)
+    ? surname + rawOriginalName.slice(rawSurname.length)
+    : rawOriginalName;
   const birthProvince = String(input.birthProvince || '').trim();
   const birthCity = String(input.birthCity || '').trim();
-  const birthLongitude = Number.isFinite(Number(input.birthLongitude))
+  const hasExplicitLongitude = input.birthLongitude !== null
+    && input.birthLongitude !== undefined
+    && String(input.birthLongitude).trim() !== ''
+    && Number.isFinite(Number(input.birthLongitude));
+  const birthLongitude = hasExplicitLongitude
     ? Number(input.birthLongitude)
     : getCityLongitude(birthCity, birthProvince);
   return {
@@ -37,7 +46,7 @@ export function normalizeProfile(input = {}) {
     style: STYLE_LABELS[input.style] ? input.style : 'balanced',
     generationChar: String(input.generationChar || '').trim().slice(0, 1),
     count: clampInt(input.count, 20, 10, 80),
-    originalName: String(input.originalName || '').trim(),
+    originalName,
     ancestorNames: String(input.ancestorNames || '').trim()
   };
 }

@@ -15,7 +15,9 @@
         </label>
         <label class="search-control">
           <span>筛选</span>
-          <input class="search" :value="search" @input="onSearch" placeholder="输入名字或寓意" />
+          <input class="search" :value="search" @input="onSearch"
+            @compositionstart="onSearchCompositionStart" @compositionend="onSearchCompositionEnd"
+            placeholder="输入名字或寓意" data-action="search" />
         </label>
         <label class="inline-control">
           <span>排序视角</span>
@@ -159,7 +161,24 @@ const filtered = useWorkshopFilter(computed(() => props.names), filters);
 function isFavorite(name) { return props.favorites.some(f => f.name.fullName === name.fullName); }
 function isSelected(name) { return props.selectedNames.some(s => s.fullName === name.fullName); }
 
+// Guard against CJK IME composition: while the user is composing pinyin
+// into characters, the native input value is a transient, unfinished
+// string (e.g. "bu" before it resolves to a character) — filtering on it
+// would flash a "no results" state mid-typing. Suppress updates until
+// composition ends, then emit the final composed value.
+let isComposing = false;
+
 function onSearch(e) {
+  if (isComposing) return;
+  emit('update:search', e.target.value);
+}
+
+function onSearchCompositionStart() {
+  isComposing = true;
+}
+
+function onSearchCompositionEnd(e) {
+  isComposing = false;
   emit('update:search', e.target.value);
 }
 

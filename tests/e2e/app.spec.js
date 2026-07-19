@@ -43,9 +43,18 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   await expect(page.locator('.name-card').first()).toBeVisible();
   const firstOverallName = await cardName(page.locator('.name-card').first());
   expect(firstOverallName.length).toBeGreaterThan(1);
+  // 优选 (top grade) is not guaranteed to be non-empty for every generated
+  // batch — assert the result-count semantics instead of assuming a
+  // populated result, and cover both the populated and empty-state UI.
   await page.getByTestId('workshop-grade').selectOption('top');
-  await expect(page.getByTestId('result-count')).toContainText('共');
-  await expect(page.locator('.name-card').first()).toBeVisible();
+  const topCountText = await page.getByTestId('result-count').innerText();
+  const topCount = Number(topCountText.match(/共\s*(\d+)\s*个结果/)?.[1] ?? NaN);
+  expect(Number.isFinite(topCount)).toBe(true);
+  if (topCount > 0) {
+    await expect(page.locator('.name-card').first()).toBeVisible();
+  } else {
+    await expect(page.locator('.empty.panel')).toContainText('当前没有可展示的名字');
+  }
   await page.getByTestId('workshop-grade').selectOption('all');
   await expect(page.getByTestId('result-count')).toContainText('共 20 个结果');
   await page.getByTestId('workshop-sort').selectOption('shape');
@@ -64,6 +73,8 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   await expect(page.locator('.name-card').first().getByTestId('wuge')).toContainText('总格');
   await expect(page.locator('.name-card').first().getByTestId('wuge')).toContainText('三才');
   await expect(page.locator('.name-card').first().getByTestId('assessment')).toContainText('专业研判');
+  await expect(page.locator('.name-card').first()).not.toContainText('[object Object]');
+  await expect(page.locator('.name-grid')).not.toContainText(/——见|本义[:：]|省声/);
 
   const batchNames = [
     await cardName(page.locator('.name-card').nth(0)),
@@ -117,6 +128,8 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   expect(compareText).toContain('用户原名');
   expect(compareText).toContain(candidateName);
   expect(compareText).toContain('维度差值（相对原名）');
+  expect(compareText).toContain('适用建议：');
+  expect(compareText).toMatch(/当前推荐名：.+\d+分/);
   expect(compareText).toContain('出生（农历输入）：');
   expect(compareText).toContain('排盘农历：');
   expect(compareText).toContain('换算公历：');
@@ -140,6 +153,8 @@ test('complete naming workflow stays interactive', async ({ page }) => {
   expect(finalAdviceText).toContain('时辰：输入');
   expect(finalAdviceText).toContain('权重口径：');
   expect(finalAdviceText).toContain('时制：真太阳时');
+  expect(finalAdviceText).toContain(candidateName);
+  expect(finalAdviceText).toContain('总建议：');
   expect(finalAdviceText).not.toContain('商务气质');
   expect(finalAdviceText).toContain('首选');
   expect(finalAdviceText).toContain('保留观察');
@@ -248,6 +263,20 @@ test('manual external names can be compared directly', async ({ page }) => {
   await expect(page.getByTestId('compare-output')).toContainText('李俊玗');
   await expect(page.getByTestId('compare-output')).toContainText('李俊玙');
   expect(errors).toEqual([]);
+});
+
+test('skip link preserves the active view and moves focus to main content', async ({ page }) => {
+  await page.goto('/#workshop');
+  const main = page.locator('main#main-content');
+
+  await expect(page.getByRole('heading', { name: '李姓候选' })).toBeVisible();
+  const skipLink = page.getByRole('link', { name: '跳到主要内容' });
+  await skipLink.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(/#main-content$/);
+  await expect(page.getByRole('heading', { name: '李姓候选' })).toBeVisible();
+  await expect(main).toBeFocused();
 });
 
 test('lunar date selects support leap month and day clamp', async ({ page }) => {

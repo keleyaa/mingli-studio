@@ -6,6 +6,7 @@ import { scoreGlyphBalance, getGlyphDescription } from '../glyph.js';
 import { getHexagram, getHexagramFortune } from '../hexagram.js';
 import { scorePhonetic, buildToneText } from './phonetic.js';
 import { buildAssessment, diagnoseBingYao, buildBingYaoNote } from './assessment.js';
+import { formatProfessionalMeaning } from '../meaning.js';
 
 export function scoreName(surname, givenChars, analysis) {
   const fullName = `${surname.text}${givenChars.map((item) => item.char).join('')}`;
@@ -104,7 +105,7 @@ export function scoreName(surname, givenChars, analysis) {
     scoringModel,
     assessment: buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score),
     estimatedChars: givenChars.filter((item) => item.source === 'estimated').map((item) => item.char),
-    meaning: givenChars.map((item) => `${item.char}：${item.meaning}`).join('；'),
+    meaning: givenChars.map((item) => `${item.char}：${formatProfessionalMeaning(item.meaning)}`).join('；'),
     note: buildNote(givenChars, analysis.needs, score)
   };
 }
@@ -378,7 +379,8 @@ function scoreMeaning(givenChars, style) {
   for (const item of givenChars) {
     if (item.tags.includes(style)) score += 16;
     else if (item.tags.includes('balanced')) score += 10;
-    if (item.meaning.length >= 4) score += 4;
+    const professionalMeaning = formatProfessionalMeaning(item.meaning);
+    if (professionalMeaning !== '字义需结合语境审慎考察' && professionalMeaning.length >= 4) score += 4;
     if (item.source === 'estimated') score -= 12;
   }
   if (new Set(givenChars.map((item) => item.meaning)).size === givenChars.length) score += 4;

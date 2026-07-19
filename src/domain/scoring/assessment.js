@@ -76,7 +76,7 @@ export function buildBingYaoNote(elements, analysis, breakdown, wuge, sancaiEval
   ];
   if (yj.climateUrgency >= 3) parts.push(`【调候】紧迫度${'🔥'.repeat(yj.climateUrgency-1)}，调候优先`);
   if (yHits >= 1) parts.push(`【命中】名中含${elements.filter(e => yj.yongShen?.includes(e)).join('、')}，用神${yHits >= elements.length ? '全' : '半'}中`);
-  parts.push(`【品质】五格${wuge}分，三才${sancaiEval?.label || '?'}，综合${score}分`);
+  parts.push(`【品质】数理${breakdown.wuge}分，三才${sancaiEval?.label || '?'}，综合${score}分`);
   return parts.join('。\n');
 }
 

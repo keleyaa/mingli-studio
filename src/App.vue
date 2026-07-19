@@ -26,7 +26,7 @@
         </div>
       </div>
     </aside>
-    <main class="main" id="main-content">
+    <main class="main" id="main-content" tabindex="-1" ref="mainRef">
       <div v-if="state.toast" class="toast" role="status">{{ state.toast }}</div>
       <HomeView v-if="route === 'home'" :profile="state.profile"
         @submit="onHomeSubmit" @quick-compare="onQuickCompare" />
@@ -84,7 +84,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from './router.js';
 import { useAppStore } from './store/useAppStore.js';
 import { generateNames, compareName } from './engine.js';
@@ -101,6 +101,27 @@ import FavoritesView from './views/FavoritesView.vue';
 
 const { route, navigate } = useRouter();
 const { state, patch } = useAppStore();
+
+// The "跳到主要内容" skip link only changes the URL hash, which does not by
+// itself move keyboard focus (hash-linking to a non-anchor element is not
+// reliably focused by browsers). Explicitly focus <main> whenever the hash
+// points at it, both on initial load (deep link) and on subsequent activations.
+const mainRef = ref(null);
+
+function focusMainIfSkipped() {
+  if (window.location.hash === '#main-content') {
+    mainRef.value?.focus();
+  }
+}
+
+onMounted(() => {
+  focusMainIfSkipped();
+  window.addEventListener('hashchange', focusMainIfSkipped);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('hashchange', focusMainIfSkipped);
+});
 
 const navItems = computed(() => [
   { route: 'home', label: '录入' },

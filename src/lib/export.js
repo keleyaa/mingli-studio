@@ -123,7 +123,7 @@ export function exportCompareReport(profile, analysis, result, pref) {
   const nameBlock = (title, name, baseline = null) => [
     `${title}：${name.fullName}  ${name.score}分  ${name.grade}`,
     `五行：${name.elements.join(' / ')}   三才：${name.sancaiEval?.label || '未定'}`,
-    baseline ? `维度差值：总分${signed(name.score - baseline.score)} / 五行${signed(name.breakdown.element - baseline.breakdown.element)} / 音律${signed(name.breakdown.phonetic - baseline.breakdown.phonetic)} / 数理${signed(name.breakdown.strokes - baseline.breakdown.strokes)} / 寓意${signed(name.breakdown.meaning - baseline.breakdown.meaning)} / 字形${signed(name.breakdown.shape - baseline.breakdown.shape)}` : '',
+    baseline ? `维度差值（相对原名）：总分${signed(name.score - baseline.score)} / 五行${signed(name.breakdown.element - baseline.breakdown.element)} / 音律${signed(name.breakdown.phonetic - baseline.breakdown.phonetic)} / 数理${signed(name.breakdown.strokes - baseline.breakdown.strokes)} / 寓意${signed(name.breakdown.meaning - baseline.breakdown.meaning)} / 字形${signed(name.breakdown.shape - baseline.breakdown.shape)}` : '',
     `结论：${name.note}`,
     `适用建议：${name.assessment?.advice || '未提供'}`
   ].filter(Boolean).join('\n');

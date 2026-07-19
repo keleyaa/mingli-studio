@@ -5,8 +5,11 @@ import { calcBaziAnalysis } from './bazi.js';
 import { scoreName, hasBadWord, buildCompareVerdict } from './scoring.js';
 import { normalizeProfile } from './profile.js';
 import { deriveNamingStrategy } from './strategy.js';
+import { isProfessionalMeaning } from './meaning.js';
 
 export { estimateStrokesRaw };
+
+const MAX_GIVEN_CHARS = 2;
 
 // O(1) character lookup map, built once at module init
 const charMap = new Map();
@@ -113,30 +116,6 @@ export function generateNames(rawInput = {}) {
         }
       }
     }
-
-    // 三字名: 仅复姓(2字姓)生成，单姓跳过
-    if (surname.text.length >= 2) {
-      const threeCharPool = chars.slice(0, 20);
-      let threeCharCount = 0;
-      const MAX_THREE_CHAR = 3000;
-      outer:
-      for (const first of threeCharPool) {
-        for (const second of threeCharPool) {
-          if (first.char === second.char) continue;
-          for (const third of threeCharPool) {
-            if (threeCharCount >= MAX_THREE_CHAR) break outer;
-            if (third.char === first.char || third.char === second.char) continue;
-            const hits = (priorityElements.includes(first.element) ? 1 : 0) +
-                         (priorityElements.includes(second.element) ? 1 : 0) +
-                         (priorityElements.includes(third.element) ? 1 : 0);
-            if (hits >= 2) {
-              pairs.push([first, second, third]);
-              threeCharCount++;
-            }
-          }
-        }
-      }
-    }
   }
 
   // Build ancestor avoidance set
@@ -193,13 +172,21 @@ export function compareName(rawInput = {}) {
   }
   const analysis = { input, ...analysisResult };
   const surname = getSurname(input.surname);
+  const rawSurname = String(rawInput.surname || input.surname).trim();
+  const maxGivenChars = MAX_GIVEN_CHARS;
   const givenText = stripSurname(input.originalName, input.surname);
-  const targetTexts = normalizeCompareTargets(rawInput.compareTargetNames ?? rawInput.compareTargetName, input.surname);
-  const givenChars = [...givenText].map(findOrCreateChar);
+  assertGivenNameLength(givenText);
+  const targetTexts = normalizeCompareTargets(
+    rawInput.compareTargetNames ?? rawInput.compareTargetName,
+    input.surname,
+    maxGivenChars,
+    rawSurname
+  );
+  const givenChars = [...givenText].slice(0, maxGivenChars).map(findOrCreateChar);
   const original = givenChars.length
-    ? scoreName(surname, givenChars.slice(0, 2), analysis)
+    ? scoreName(surname, givenChars, analysis)
     : null;
-  const targets = targetTexts.map((targetText) => scoreName(surname, [...targetText].map(findOrCreateChar).slice(0, 2), analysis));
+  const targets = targetTexts.map((targetText) => scoreName(surname, [...targetText].map(findOrCreateChar), analysis));
   const target = targets[0] || null;
   const excludedNames = new Set([original?.fullName, ...targets.map((item) => item.fullName)].filter(Boolean));
   const generated = generateNames({ ...input, count: Math.max(input.count, 20) }).names;
@@ -221,6 +208,7 @@ function getCandidateChars(input) {
   return CHARACTERS.filter((item) => {
     // Defensive: exclude kangxi-only chars (should not exist post-rebuild)
     if (!item.tags.some(t => t !== 'kangxi')) return false;
+    if (!isProfessionalMeaning(item.meaning)) return false;
     const genderOk = input.gender === 'neutral' || item.gender === 'neutral' || item.gender === input.gender;
     const styleOk = input.style === 'balanced' || item.tags.includes(input.style) || item.tags.includes('balanced');
     return genderOk && styleOk;
@@ -304,13 +292,19 @@ function stripSurname(name, surname) {
   return text;
 }
 
-function normalizeCompareTargets(value, surname) {
+function assertGivenNameLength(value) {
+  if ([...String(value || '')].length > MAX_GIVEN_CHARS) {
+    throw new RangeError('名字最多支持两个字，请重新输入。');
+  }
+}
+
+function normalizeCompareTargets(value, surname, maxGivenChars, rawSurname = surname) {
   const values = Array.isArray(value) ? value : [value];
   const seen = new Set();
   return values
     .flatMap((item) => splitCompareTargetText(item))
     .flatMap((item) => expandCompareTargetVariants(item))
-    .map((item) => normalizeCompareTarget(item, surname))
+    .map((item) => normalizeCompareTarget(item, surname, maxGivenChars, rawSurname))
     .filter(Boolean)
     .filter((item) => {
       if (seen.has(item)) return false;
@@ -320,12 +314,24 @@ function normalizeCompareTargets(value, surname) {
 }
 
 function splitCompareTargetText(value) {
-  return String(value || '')
+  const text = String(value || '')
     .replace(/\s*([（(])\s*/g, '$1')
-    .replace(/\s*([）)])\s*/g, '$1')
-    .split(/[\s,，、;；|/]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+    .replace(/\s*([）)])\s*/g, '$1');
+  const items = [];
+  let current = '';
+  let depth = 0;
+  for (const char of text) {
+    if (char === '(' || char === '（') depth++;
+    if (char === ')' || char === '）') depth = Math.max(0, depth - 1);
+    if (depth === 0 && /[\s,，、;；|/]/.test(char)) {
+      if (current.trim()) items.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim()) items.push(current.trim());
+  return items;
 }
 
 function expandCompareTargetVariants(value) {
@@ -335,18 +341,25 @@ function expandCompareTargetVariants(value) {
 
   const [, before, rawAlternates, after] = match;
   const primary = `${before}${after}`.trim();
-  const variants = rawAlternates
+  const alternates = rawAlternates
     .split(/[,\s，、;；|/]+/)
     .map((item) => item.trim())
-    .filter(Boolean)
-    .map((item) => `${replaceLastChar(before, item)}${after}`.trim());
+    .filter(Boolean);
+  if (alternates.length > 1) {
+    return alternates.map((item) => `${before}${item}${after}`.trim());
+  }
+  const variants = alternates.map((item) => `${replaceLastChar(before, item)}${after}`.trim());
   return [primary, ...variants].filter(Boolean);
 }
 
-function normalizeCompareTarget(value, surname) {
-  const stripped = stripSurname(value, surname);
-  if (stripped.length <= 2) return stripped;
-  return [...stripped].slice(-2).join('');
+function normalizeCompareTarget(value, surname, maxGivenChars, rawSurname) {
+  const text = String(value || '').trim();
+  const normalized = rawSurname.length > surname.length && text.startsWith(rawSurname)
+    ? surname + text.slice(rawSurname.length)
+    : text;
+  const stripped = stripSurname(normalized, surname);
+  assertGivenNameLength(stripped);
+  return [...stripped].slice(0, maxGivenChars).join('');
 }
 
 function replaceLastChar(text, replacement) {
