@@ -7,7 +7,7 @@
 ```bash
 npm install
 npm run dev          # 开发服务器 (localhost:5173)
-npm test             # 单元测试 (vitest, 138项)
+npm test             # 单元测试 (vitest, 192项)
 npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
 npm run build-data   # 从康熙CSV重建字库和笔画数据
@@ -175,14 +175,18 @@ tests/
   generation-pipeline.test.js     # 起名管道测试 (5项)
   storage.test.js                  # 持久化测试 (3项)
   strategy.test.js                  # 策略测试 (3项)
-  e2e/app.spec.js                    # E2E测试 (3项)
+  e2e/
+    naming-workflow.spec.js           # 命名工作台流程 (1项)
+    compare-export.spec.js            # 对比与导出流程 (2项)
+    accessibility.spec.js             # 跳转链接无障碍 (1项)
+    lunar-input.spec.js               # 农历输入边界 (2项，共 6 个 E2E 场景)
 ```
 
 ## 技术栈
 
 - Vue 3.5（Composition API + `<script setup>`）+ vue-router
 - Vite 8 + Rolldown
-- Vitest 4（138项单元测试）
+- Vitest 4（192项单元测试）
 - Playwright 1.60（E2E测试）
 - lunar-javascript 1.7.7（农历计算）
 - cnchar 系列（构建时数据生成）
