@@ -106,7 +106,8 @@ test('compares workshop candidates and exports decision artifacts', async ({ pag
   await page.getByRole('button', { name: '工作台' }).click();
   await page.getByTestId('shortlist-visible').click();
   await expect(page.getByTestId('compare-selected')).toContainText('对比已选 6');
-  await page.getByTestId('compare-selected').click();
+  await page.getByRole('button', { name: '对比', exact: true }).click();
+  await expect(page).toHaveURL(/#compare/);
   await page.getByTestId('compare-button').click();
   await expect(page.getByTestId('compare-summary')).toContainText('场景建议');
   await expect(page.getByTestId('compare-alternatives')).toContainText('推荐替代');
