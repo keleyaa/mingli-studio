@@ -1,5 +1,3 @@
-const KEY = 'mingli-studio-v1';
-
 const DEFAULT_STATE = {
   profile: {
     surname: '李',
@@ -20,23 +18,24 @@ const DEFAULT_STATE = {
   recent: []
 };
 
-export function loadState(storage = globalThis.localStorage) {
-  if (!storage) return structuredCloneSafe(DEFAULT_STATE);
-  try {
-    const value = JSON.parse(storage.getItem(KEY) || 'null');
-    return mergeState(value);
-  } catch {
-    return structuredCloneSafe(DEFAULT_STATE);
-  }
+export function createDefaultState() {
+  return {
+    profile: { ...DEFAULT_STATE.profile },
+    favorites: [],
+    recent: []
+  };
 }
 
-export function saveState(state, storage = globalThis.localStorage) {
-  if (!storage) return;
-  try {
-    storage.setItem(KEY, JSON.stringify(mergeState(state)));
-  } catch {
-    // Storage full or unavailable — silently degrade
-  }
+export function sanitizeState(value) {
+  const base = createDefaultState();
+  const record = isRecord(value) ? value : {};
+  const profile = isRecord(record.profile) ? record.profile : {};
+
+  return {
+    profile: { ...base.profile, ...profile },
+    favorites: Array.isArray(record.favorites) ? record.favorites.filter(isValidFavorite) : [],
+    recent: Array.isArray(record.recent) ? record.recent.filter(isValidRecentEntry) : []
+  };
 }
 
 export function createFavorite(name) {
@@ -65,13 +64,8 @@ export function upsertRecent(state, profile) {
   };
 }
 
-function mergeState(value) {
-  const base = structuredCloneSafe(DEFAULT_STATE);
-  return {
-    profile: { ...base.profile, ...(value?.profile || {}) },
-    favorites: Array.isArray(value?.favorites) ? value.favorites.filter(isValidFavorite) : [],
-    recent: Array.isArray(value?.recent) ? value.recent.filter(isValidRecentEntry) : []
-  };
+function isRecord(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 // Guards against malformed-but-syntactically-valid persisted entries (e.g. a
@@ -88,8 +82,4 @@ function isValidRecentEntry(item) {
   return !!item && typeof item === 'object'
     && typeof item.key === 'string' && item.key.length > 0
     && !!item.profile && typeof item.profile === 'object';
-}
-
-function structuredCloneSafe(value) {
-  return JSON.parse(JSON.stringify(value));
 }

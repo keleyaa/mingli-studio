@@ -109,6 +109,9 @@ src/
     html.js              # HTML 片段生成
     radar-svg.js          # 雷达图 SVG 渲染
 
+  infrastructure/  # 浏览器与外部 I/O 适配器
+    browser-storage.js  # localStorage/JSON 读写与失败降级
+
   domain/          # 领域逻辑（八字、评分、起名，均为纯函数）
     bazi/               # 排盘子模块
       pillars.js            # 四柱、真太阳时、藏干
@@ -132,7 +135,7 @@ src/
     strokes.js              # 康熙笔画映射
     profile.js               # 用户输入规范化
     places.js                  # 中国省市区划 + 经度数据
-    storage.js                  # localStorage 持久化
+    storage.js                  # 默认状态、清洗及收藏/最近记录规则
     constants.js                 # 共享常量和查找表
     data.js                       # 字库(8,847字)、姓氏、五行基础数据
 

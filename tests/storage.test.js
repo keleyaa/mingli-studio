@@ -11,6 +11,14 @@ function memoryStorage() {
 }
 
 describe('storage', () => {
+  it('keeps the root storage facade compatible', async () => {
+    const storage = await import('../src/storage.js');
+
+    expect(Object.keys(storage).sort()).toEqual([
+      'createFavorite', 'loadState', 'saveState', 'upsertRecent'
+    ]);
+  });
+
   it('round trips state with defaults merged in', () => {
     const storage = memoryStorage();
     const favorite = createFavorite({ fullName: '李清言', score: 92 });

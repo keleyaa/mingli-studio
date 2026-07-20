@@ -1,5 +1,5 @@
 import { reactive, readonly } from 'vue';
-import { loadState, saveState } from '../domain/storage.js';
+import { loadState, saveState } from '../infrastructure/browser-storage.js';
 import { normalizeProfile } from '../domain/profile.js';
 
 function createInitialState() {
