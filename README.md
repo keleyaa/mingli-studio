@@ -122,7 +122,8 @@ src/
       shensha-core.js            # 神煞、冲刑害合、十二长生
       index.js                    # calcBaziAnalysis 编排入口
     scoring/            # 评分子模块
-      core.js               # 六维评分主逻辑
+      core.js               # 评分结果编排
+      components.js         # 评分组件
       assessment.js          # 病药诊断、用神命中摘要
       phonetic.js             # 音律评分
       index.js                  # 评分入口
