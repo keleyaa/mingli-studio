@@ -126,7 +126,11 @@ src/
       assessment.js          # 病药诊断、用神命中摘要
       phonetic.js             # 音律评分
       index.js                  # 评分入口
-    generation.js       # 起名生成、候选字筛选、对比管道
+    generation.js       # 起名模块兼容 facade
+    generation/
+      characters.js       # 字符/姓氏
+      candidates.js       # 候选与排序
+      comparison.js       # 对比与目标名解析
     compare-engine.js   # 对比偏好加权引擎
     wuge.js / wuge-data.js  # 五格三才计算 + 81数理/125三才配置表
     hexagram.js          # 六十四卦卦象
