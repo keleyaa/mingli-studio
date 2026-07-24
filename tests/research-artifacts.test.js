@@ -34,6 +34,32 @@ const LEGACY_AUDIT_TARGETS = [
   'lunar-javascript',
   'cnchar',
 ];
+const LEGACY_DEPENDENCY_AUDIT = {
+  'lunar-javascript': [
+    'src/domain/bazi/pillars.js:1',
+    'src/domain/bazi/fortune.js:1',
+    'src/domain/profile.js:1',
+    'src/lib/format.js:1',
+  ],
+  cnchar: [
+    'scripts/rebuild-data.cjs:16',
+    'scripts/rebuild-strokes.cjs:6',
+  ],
+  'cnchar-info': ['scripts/rebuild-data.cjs:18-21'],
+  'cnchar-radical': ['scripts/rebuild-data.cjs:19-22'],
+  'cnchar-trad': [
+    'scripts/rebuild-data.cjs:17-20',
+    'scripts/rebuild-strokes.cjs:7-8',
+  ],
+};
+const DEPENDENCY_AUDIT_FIELDS = [
+  '当前职责与可观察输出',
+  '依赖入口',
+  '来源或许可证未知',
+  '为何不得直接继承',
+  '可保留的测试或差分样例',
+  '风险等级',
+];
 const ADR_BOUNDARY_TERMS = ['成人', '单字姓氏', '中国大陆', '本地优先', 'legacy'];
 const ADR_REQUIRED_SECTIONS = [
   '背景',
@@ -49,6 +75,15 @@ const EVIDENCE_LEVEL_PATTERN = /^证据等级：[ \t]*\S[^\r\n]*$/m;
 
 async function read(path) {
   return readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+}
+
+function dependencyAuditSection(audit, dependency) {
+  const heading = `### \`${dependency}\``;
+  const start = audit.indexOf(heading);
+  if (start === -1) return '';
+  const remainder = audit.slice(start + heading.length);
+  const end = remainder.search(/\n#{2,3} /);
+  return end === -1 ? remainder : remainder.slice(0, end);
 }
 
 describe('professional rebuild research artifacts', () => {
@@ -114,5 +149,22 @@ describe('professional rebuild research artifacts', () => {
     expect(adr).toMatch(/^最后核验：\d{4}-\d{2}-\d{2}$/m);
     expect(adr).toMatch(EVIDENCE_LEVEL_PATTERN);
     expect(adr).toMatch(/不得.{0,40}(facade|兼容导入).{0,40}legacy 领域模块/);
+  });
+
+  it('audits every legacy dependency with the same reviewable fields and known entries', async () => {
+    const audit = await read('docs/research/legacy-audit.md');
+
+    for (const [dependency, entries] of Object.entries(LEGACY_DEPENDENCY_AUDIT)) {
+      const heading = `### \`${dependency}\``;
+      const section = dependencyAuditSection(audit, dependency);
+
+      expect(audit).toContain(heading);
+      for (const field of DEPENDENCY_AUDIT_FIELDS) {
+        expect(section).toContain(`**${field}：**`);
+      }
+      for (const entry of entries) {
+        expect(section).toContain(entry);
+      }
+    }
   });
 });
