@@ -18,6 +18,8 @@ const SKELETON_DOCUMENTS = Object.keys(DOCUMENT_STATES)
 
 const REQUIRED_SECTIONS = ['用途', '证据范围', '当前结论'];
 const ALLOWED_STATUSES = ['已确认', '暂定', '有争议', '不可验证', '阻塞'];
+const TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*$/m;
+const EVIDENCE_LEVEL_PATTERN = /^证据等级：[ \t]*\S[^\r\n]*$/m;
 
 async function read(path) {
   return readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -27,11 +29,19 @@ describe('professional rebuild research artifacts', () => {
   it('keeps every required research document traceable', async () => {
     for (const [path, expectedStatus] of Object.entries(DOCUMENT_STATES)) {
       const content = await read(path);
-      expect(content).toMatch(/^#\s+\S.*$/m);
+      expect(content).toMatch(TITLE_PATTERN);
       expect(content).toMatch(new RegExp(`^状态：${expectedStatus}$`, 'm'));
       expect(content).toMatch(/^最后核验：\d{4}-\d{2}-\d{2}$/m);
-      expect(content).toMatch(/^证据等级：\s*\S.*$/m);
+      expect(content).toMatch(EVIDENCE_LEVEL_PATTERN);
     }
+  });
+
+  it('rejects a title whose value only begins on the next line', () => {
+    expect('#   \n状态：已确认').not.toMatch(TITLE_PATTERN);
+  });
+
+  it('rejects an evidence level whose value only begins on the next line', () => {
+    expect('证据等级：   \n## 用途').not.toMatch(EVIDENCE_LEVEL_PATTERN);
   });
 
   it('keeps every research skeleton document auditable', async () => {
