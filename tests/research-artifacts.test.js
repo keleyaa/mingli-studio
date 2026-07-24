@@ -25,6 +25,25 @@ const EVIDENCE_LEVEL_ALIGNMENT = [
   '开源或已授权不自动提升证据等级。',
   '开源实现可作为实现或差分验证候选，但不替代独立事实来源。',
 ];
+const LEGACY_AUDIT_TARGETS = [
+  'src/domain/bazi',
+  'src/domain/scoring',
+  'src/domain/generation',
+  'src/domain/wuge',
+  'src/domain/zodiac',
+  'lunar-javascript',
+  'cnchar',
+];
+const ADR_BOUNDARY_TERMS = ['成人', '单字姓氏', '中国大陆', '本地优先', 'legacy'];
+const ADR_REQUIRED_SECTIONS = [
+  '背景',
+  '决定',
+  '后果',
+  '明确不做事项',
+  '替代方案',
+  'legacy 隔离与不继承',
+  '后续条件',
+];
 const TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*$/m;
 const EVIDENCE_LEVEL_PATTERN = /^证据等级：[ \t]*\S[^\r\n]*$/m;
 
@@ -74,5 +93,26 @@ describe('professional rebuild research artifacts', () => {
     for (const requirement of EVIDENCE_LEVEL_ALIGNMENT) {
       expect(readme).toContain(requirement);
     }
+  });
+
+  it('audits legacy inputs and freezes the adult rebuild boundary', async () => {
+    const [audit, adr] = await Promise.all([
+      read('docs/research/legacy-audit.md'),
+      read('docs/adr/0001-adult-naming-rebuild-boundaries.md'),
+    ]);
+
+    for (const target of LEGACY_AUDIT_TARGETS) {
+      expect(audit).toContain(target);
+    }
+    for (const term of ADR_BOUNDARY_TERMS) {
+      expect(adr).toContain(term);
+    }
+    for (const section of ADR_REQUIRED_SECTIONS) {
+      expect(adr).toContain(`## ${section}`);
+    }
+    expect(adr).toMatch(/^状态：[ \t]*\S[^\r\n]*$/m);
+    expect(adr).toMatch(/^最后核验：\d{4}-\d{2}-\d{2}$/m);
+    expect(adr).toMatch(EVIDENCE_LEVEL_PATTERN);
+    expect(adr).toMatch(/不得.{0,40}(facade|兼容导入).{0,40}legacy 领域模块/);
   });
 });
