@@ -279,6 +279,7 @@ const RESEARCH_LEDGER_HEADERS = [
   '资产/依赖', '来源拥有方', '版本或日期', '直接 URL', '证据等级',
   '许可证/使用条件', '血缘结论', '处置', '状态',
 ];
+const RESEARCH_REQUIRED_LEDGER_ASSETS = ['lunar-javascript', 'cnchar', '当前字库', '当前经纬度数据'];
 const RESEARCH_BLOCKED_ASSETS = ['当前字库', '当前经纬度数据'];
 const RESEARCH_QUESTION_CONTRACTS = [
   { id: 'Q-01', title: '当前字库、笔画、字义、五行与拼音链路' },
@@ -417,17 +418,24 @@ function ledgerContractViolations(markdown) {
   if (error) return [error];
 
   const violations = [];
-  for (const asset of RESEARCH_BLOCKED_ASSETS) {
+  for (const asset of RESEARCH_REQUIRED_LEDGER_ASSETS) {
     const matchingRecords = records.filter(([recordedAsset]) => recordedAsset === asset);
     if (matchingRecords.length !== 1) {
       violations.push(`${asset}: expected exactly one asset record, found ${matchingRecords.length}`);
       continue;
     }
 
-    const [, , , , , licenseBoundary, lineageConclusion, , status] = matchingRecords[0];
-    if (status !== '阻塞') violations.push(`${asset}: expected 状态为阻塞`);
-    if (!licenseBoundary) violations.push(`${asset}: missing 许可证/使用条件`);
-    if (!lineageConclusion) violations.push(`${asset}: missing 血缘结论`);
+    const record = matchingRecords[0];
+    for (const [fieldIndex, field] of RESEARCH_LEDGER_HEADERS.entries()) {
+      if (fieldIndex > 0 && !record[fieldIndex]) violations.push(`${asset}: missing ${field}`);
+    }
+    const status = record[8];
+    if (status && !['已核验可用', '候选', '阻塞'].includes(status)) {
+      violations.push(`${asset}: invalid 状态`);
+    }
+    if (RESEARCH_BLOCKED_ASSETS.includes(asset) && status !== '阻塞') {
+      violations.push(`${asset}: expected 状态为阻塞`);
+    }
   }
   return violations;
 }
@@ -632,6 +640,25 @@ describe('professional rebuild research artifacts', () => {
 
     expect(ledgerContractViolations(ledgerFixture({ sectionTitle: '附录' })))
       .toContain('missing exact ## 台账记录 section');
+  });
+
+  it('requires every frozen ledger asset in the exact ledger table', () => {
+    const rowsWithoutPackages = ledgerRows()
+      .filter(([asset]) => !['lunar-javascript', 'cnchar'].includes(asset));
+    const violations = ledgerContractViolations(ledgerFixture({ rows: rowsWithoutPackages }));
+
+    expect(violations).toContain('lunar-javascript: expected exactly one asset record, found 0');
+    expect(violations).toContain('cnchar: expected exactly one asset record, found 0');
+  });
+
+  it('requires implementation-candidate ledger records to retain concrete fields', () => {
+    const rows = ledgerRows();
+    rows.find(([asset]) => asset === 'lunar-javascript')[5] = '';
+    rows.find(([asset]) => asset === 'cnchar')[8] = '';
+    const violations = ledgerContractViolations(ledgerFixture({ rows }));
+
+    expect(violations).toContain('lunar-javascript: missing 许可证/使用条件');
+    expect(violations).toContain('cnchar: missing 状态');
   });
 
   it('rejects open-question evidence that only occurs in another question or appendix', () => {
