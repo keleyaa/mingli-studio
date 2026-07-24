@@ -280,6 +280,7 @@ const RESEARCH_LEDGER_HEADERS = [
   '许可证/使用条件', '血缘结论', '处置', '状态',
 ];
 const RESEARCH_REQUIRED_LEDGER_ASSETS = ['lunar-javascript', 'cnchar', '当前字库', '当前经纬度数据'];
+const RESEARCH_IMPLEMENTATION_CANDIDATES = ['lunar-javascript', 'cnchar'];
 const RESEARCH_BLOCKED_ASSETS = ['当前字库', '当前经纬度数据'];
 const RESEARCH_QUESTION_CONTRACTS = [
   { id: 'Q-01', title: '当前字库、笔画、字义、五行与拼音链路' },
@@ -343,19 +344,34 @@ function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五
   ].filter(Boolean).join('\n\n');
 }
 
+function uniqueExactHeading(lines, heading) {
+  const headingIndexes = lines.reduce((indexes, line, index) => {
+    if (line === heading) indexes.push(index);
+    return indexes;
+  }, []);
+  if (headingIndexes.length === 0) return { error: `missing exact ${heading} section` };
+  if (headingIndexes.length > 1) {
+    const lineNumbers = headingIndexes.map((index) => index + 1).join(', ');
+    return { error: `duplicate exact ${heading} section: found ${headingIndexes.length} at lines ${lineNumbers}` };
+  }
+  return { index: headingIndexes[0] };
+}
+
 function exactMarkdownSection(markdown, heading) {
   const lines = markdown.split(/\r?\n/);
-  const sectionStart = lines.findIndex((line) => line === heading);
-  if (sectionStart === -1) return null;
+  const headingMatch = uniqueExactHeading(lines, heading);
+  if (headingMatch.error) return headingMatch;
+  const sectionStart = headingMatch.index;
 
   const sectionEndOffset = lines.slice(sectionStart + 1).findIndex((line) => /^#{1,2}[ \t]+/.test(line));
   const sectionEnd = sectionEndOffset === -1 ? lines.length : sectionStart + 1 + sectionEndOffset;
-  return lines.slice(sectionStart + 1, sectionEnd);
+  return { lines: lines.slice(sectionStart + 1, sectionEnd) };
 }
 
 function exactTableRecords(markdown, sectionHeading, headers, label) {
-  const sectionLines = exactMarkdownSection(markdown, sectionHeading);
-  if (!sectionLines) return { error: `missing exact ${sectionHeading} section`, records: [] };
+  const section = exactMarkdownSection(markdown, sectionHeading);
+  if (section.error) return { error: section.error, records: [] };
+  const sectionLines = section.lines;
 
   const header = `| ${headers.join(' | ')} |`;
   const divider = `| ${headers.map(() => '---').join(' | ')} |`;
@@ -384,6 +400,28 @@ function catalogRecords(markdown) {
 
 function ledgerRecords(markdown) {
   return exactTableRecords(markdown, '## 台账记录', RESEARCH_LEDGER_HEADERS, '台账记录');
+}
+
+function implementationCandidateContractViolations(asset, record) {
+  const evidenceLevel = record[4];
+  const license = record[5];
+  const disposition = record[7];
+  const status = record[8];
+  const hasLicenseBoundary = license.includes('MIT')
+    && (license.includes('仅覆盖包代码') || /不覆盖.{0,40}(数据|字库|事实|内容)/.test(license));
+  const limitsToImplementation = /(仅作|仅限).{0,40}(实现|差分验证)/.test(disposition);
+  const excludesFactSource = /(不作为|不得作为|不能作为).{0,80}事实来源/.test(disposition);
+  const excludesNewCore = /(不作为|不得作为|不能作为).{0,80}新核心依赖/.test(disposition);
+  const violations = [];
+
+  if (!evidenceLevel.startsWith('第四级')) violations.push(`${asset}: expected 第四级证据等级`);
+  if (status !== '候选') violations.push(`${asset}: expected 状态为候选`);
+  if (!hasLicenseBoundary) violations.push(`${asset}: missing MIT package-code/data boundary`);
+  if (!limitsToImplementation) violations.push(`${asset}: 处置必须仅限实现/差分验证`);
+  if (!excludesFactSource || !excludesNewCore) {
+    violations.push(`${asset}: 处置必须排除事实来源和新核心依赖`);
+  }
+  return violations;
 }
 
 function sourceCatalogContractViolations(markdown) {
@@ -433,6 +471,9 @@ function ledgerContractViolations(markdown) {
     if (status && !['已核验可用', '候选', '阻塞'].includes(status)) {
       violations.push(`${asset}: invalid 状态`);
     }
+    if (RESEARCH_IMPLEMENTATION_CANDIDATES.includes(asset)) {
+      violations.push(...implementationCandidateContractViolations(asset, record));
+    }
     if (RESEARCH_BLOCKED_ASSETS.includes(asset) && status !== '阻塞') {
       violations.push(`${asset}: expected 状态为阻塞`);
     }
@@ -443,23 +484,25 @@ function ledgerContractViolations(markdown) {
 function exactQuestionSection(markdown, id, title) {
   const lines = markdown.split(/\r?\n/);
   const heading = `### ${id}：${title}`;
-  const start = lines.findIndex((line) => line === heading);
-  if (start === -1) return null;
+  const headingMatch = uniqueExactHeading(lines, heading);
+  if (headingMatch.error) return headingMatch;
+  const start = headingMatch.index;
 
   const endOffset = lines.slice(start + 1).findIndex((line) => /^#{1,3}[ \t]+/.test(line));
   const end = endOffset === -1 ? lines.length : start + 1 + endOffset;
-  return lines.slice(start, end);
+  return { lines: lines.slice(start, end) };
 }
 
 function openQuestionsContractViolations(markdown) {
   const violations = [];
   for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
     const label = `${id}：${title}`;
-    const section = exactQuestionSection(markdown, id, title);
-    if (!section) {
-      violations.push(`missing exact ### ${label} section`);
+    const question = exactQuestionSection(markdown, id, title);
+    if (question.error) {
+      violations.push(question.error);
       continue;
     }
+    const section = question.lines;
 
     const statusLine = section.find((line) => /^状态：/.test(line));
     if (!/^状态：阻塞(?:。)?$/.test(statusLine ?? '')) {
@@ -617,6 +660,33 @@ describe('professional rebuild research artifacts', () => {
       .toContain('历法: missing 直接 URL');
   });
 
+  it('rejects a duplicate exact source-catalog heading', () => {
+    const duplicateCatalog = sourceCatalogFixture({
+      appendix: `## 目录记录\n\n${markdownTable(RESEARCH_SOURCE_CATALOG_HEADERS, sourceCatalogRows())}`,
+    });
+
+    expect(sourceCatalogContractViolations(duplicateCatalog).join('\n'))
+      .toContain('duplicate exact ## 目录记录 section: found 2');
+  });
+
+  it('rejects a duplicate exact ledger heading', () => {
+    const duplicateLedger = ledgerFixture({
+      appendix: `## 台账记录\n\n${markdownTable(RESEARCH_LEDGER_HEADERS, ledgerRows())}`,
+    });
+
+    expect(ledgerContractViolations(duplicateLedger).join('\n'))
+      .toContain('duplicate exact ## 台账记录 section: found 2');
+  });
+
+  it('rejects duplicate exact Q-01 and Q-02 headings', () => {
+    const duplicateQuestions = `${openQuestionsFixture()}\n\n${openQuestionsFixture()}`;
+    const violations = openQuestionsContractViolations(duplicateQuestions);
+
+    for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
+      expect(violations.join('\n')).toContain(`duplicate exact ### ${id}：${title} section: found 2`);
+    }
+  });
+
   it('rejects ledger blocker claims that only occur outside their asset records', () => {
     for (const asset of RESEARCH_BLOCKED_ASSETS) {
       const wrongStatusRows = ledgerRows();
@@ -659,6 +729,27 @@ describe('professional rebuild research artifacts', () => {
 
     expect(violations).toContain('lunar-javascript: missing 许可证/使用条件');
     expect(violations).toContain('cnchar: missing 状态');
+  });
+
+  it('locks implementation-candidate evidence levels and statuses', () => {
+    const rows = ledgerRows();
+    rows.find(([asset]) => asset === 'lunar-javascript')[4] = '一级（错误提升）';
+    rows.find(([asset]) => asset === 'cnchar')[8] = '已核验可用';
+    const violations = ledgerContractViolations(ledgerFixture({ rows }));
+
+    expect(violations).toContain('lunar-javascript: expected 第四级证据等级');
+    expect(violations).toContain('cnchar: expected 状态为候选');
+  });
+
+  it('locks implementation-candidate disposition and MIT data boundaries', () => {
+    const rows = ledgerRows();
+    rows.find(([asset]) => asset === 'lunar-javascript')[5] = 'MIT';
+    rows.find(([asset]) => asset === 'cnchar')[7] = '可作为事实来源和新核心依赖';
+    const violations = ledgerContractViolations(ledgerFixture({ rows }));
+
+    expect(violations).toContain('lunar-javascript: missing MIT package-code/data boundary');
+    expect(violations).toContain('cnchar: 处置必须仅限实现/差分验证');
+    expect(violations).toContain('cnchar: 处置必须排除事实来源和新核心依赖');
   });
 
   it('rejects open-question evidence that only occurs in another question or appendix', () => {
