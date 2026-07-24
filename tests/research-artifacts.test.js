@@ -20,6 +20,7 @@ const REQUIRED_SECTIONS = ['用途', '证据范围', '当前结论'];
 const ALLOWED_STATUSES = ['已确认', '暂定', '有争议', '不可验证', '阻塞'];
 const CALENDAR_GOLDEN_CASES_PATH = 'research/calendar-golden-cases.json';
 const CALENDAR_CASE_STATUSES = ['cross-validated', 'blocked'];
+const CALENDAR_MAX_VERIFIED_DATE = '2026-07-24';
 const CALENDAR_REQUIRED_COVERAGE = [
   '春节',
   '闰月',
@@ -547,6 +548,11 @@ function calendarGoldenCasesContractViolations(document) {
   if (document.cases.length === 0) return ['golden cases: cases array must not be empty'];
 
   const violations = [];
+  if (!isNonEmptyString(document.lastVerified) || !/^\d{4}-\d{2}-\d{2}$/.test(document.lastVerified)) {
+    violations.push('golden cases: missing lastVerified');
+  } else if (document.lastVerified > CALENDAR_MAX_VERIFIED_DATE) {
+    violations.push(`golden cases: lastVerified must not be later than ${CALENDAR_MAX_VERIFIED_DATE}`);
+  }
   const covered = new Set();
 
   for (const [index, calendarCase] of document.cases.entries()) {
@@ -593,11 +599,16 @@ function calendarGoldenCasesContractViolations(document) {
           violations.push(`${sourceLabel}: expected source object`);
           continue;
         }
+        if (!isNonEmptyString(source.name)) {
+          violations.push(`${sourceLabel}: missing name`);
+        }
         if (!isNonEmptyString(source.url) || !/^https?:\/\//.test(source.url)) {
           violations.push(`${sourceLabel}: missing traceable url`);
         }
         if (!isNonEmptyString(source.verifiedAt) || !/^\d{4}-\d{2}-\d{2}$/.test(source.verifiedAt)) {
           violations.push(`${sourceLabel}: missing verification date`);
+        } else if (source.verifiedAt > CALENDAR_MAX_VERIFIED_DATE) {
+          violations.push(`${sourceLabel}: verification date must not be later than ${CALENDAR_MAX_VERIFIED_DATE}`);
         }
         if (!isNonEmptyString(source.purpose)) {
           violations.push(`${sourceLabel}: missing purpose`);
@@ -623,6 +634,7 @@ function calendarGoldenCasesContractViolations(document) {
 function calendarGoldenCasesFixture() {
   return {
     schemaVersion: '1.0.0',
+    lastVerified: CALENDAR_MAX_VERIFIED_DATE,
     cases: CALENDAR_REQUIRED_COVERAGE.map((coverage, index) => ({
       id: `fixture-${coverage}`,
       input: { civilDate: `2024-01-${String(index + 1).padStart(2, '0')}` },
@@ -630,12 +642,14 @@ function calendarGoldenCasesFixture() {
       expectedOutputFields: ['sampleField'],
       sources: [
         {
+          name: `fixture source A ${index}`,
           url: `https://source-a.example.test/${index}`,
           verifiedAt: '2026-07-24',
           purpose: 'first independent verification source',
           independenceGroup: 'source-a',
         },
         {
+          name: `fixture source B ${index}`,
           url: `https://source-b.example.test/${index}`,
           verifiedAt: '2026-07-24',
           purpose: 'second independent verification source',
@@ -670,16 +684,29 @@ describe('professional rebuild research artifacts', () => {
     ]));
   });
 
-  it('requires two traceable sources with verification dates and purposes per calendar case', () => {
+  it('requires two traceable named sources with verification dates and purposes per calendar case', () => {
     const fixture = calendarGoldenCasesFixture();
     fixture.cases[0].sources = [fixture.cases[0].sources[0]];
+    delete fixture.cases[1].sources[1].name;
     delete fixture.cases[1].sources[1].verifiedAt;
     delete fixture.cases[2].sources[1].purpose;
 
     expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
       'fixture-春节: expected at least two sources',
+      'fixture-闰月: source 2: missing name',
       'fixture-闰月: source 2: missing verification date',
       'fixture-节气交界: source 2: missing purpose',
+    ]));
+  });
+
+  it('rejects top-level and source verification dates later than the frozen baseline', () => {
+    const fixture = calendarGoldenCasesFixture();
+    fixture.lastVerified = '2026-07-25';
+    fixture.cases[0].sources[0].verifiedAt = '2026-07-25';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      `golden cases: lastVerified must not be later than ${CALENDAR_MAX_VERIFIED_DATE}`,
+      `fixture-春节: source 1: verification date must not be later than ${CALENDAR_MAX_VERIFIED_DATE}`,
     ]));
   });
 
