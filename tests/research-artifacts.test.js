@@ -18,6 +18,13 @@ const SKELETON_DOCUMENTS = Object.keys(DOCUMENT_STATES)
 
 const REQUIRED_SECTIONS = ['用途', '证据范围', '当前结论'];
 const ALLOWED_STATUSES = ['已确认', '暂定', '有争议', '不可验证', '阻塞'];
+const EVIDENCE_LEVEL_ALIGNMENT = [
+  '二级：版本明确的传统典籍、可靠整理本、学术论文和研究机构资料。',
+  '第四级（线索）：博客、论坛、商业网站、GitHub 项目和 AI 输出。',
+  '来源权威性与证据等级、可复现与独立交叉验证状态、许可证与允许用途是不同维度。',
+  '开源或已授权不自动提升证据等级。',
+  '开源实现可作为实现或差分验证候选，但不替代独立事实来源。',
+];
 const TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*$/m;
 const EVIDENCE_LEVEL_PATTERN = /^证据等级：[ \t]*\S[^\r\n]*$/m;
 
@@ -60,5 +67,12 @@ describe('professional rebuild research artifacts', () => {
     }
     expect(readme).toContain('商业网站或 AI 输出不得单独作为生产证据');
     expect(readme).toContain('研究文件不是生产规则');
+  });
+
+  it('aligns evidence levels with the frozen research design', async () => {
+    const readme = await read('docs/research/README.md');
+    for (const requirement of EVIDENCE_LEVEL_ALIGNMENT) {
+      expect(readme).toContain(requirement);
+    }
   });
 });
