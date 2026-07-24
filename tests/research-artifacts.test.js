@@ -954,7 +954,7 @@ function calendarGoldenCasesContractViolations(document) {
         if (!isNonEmptyString(source.name)) {
           violations.push(`${sourceLabel}: missing name`);
         }
-        if (!isNonEmptyString(source.url) || !/^https?:\/\//.test(source.url)) {
+        if (!normalizeDirectHttpUrl(source.url)) {
           violations.push(`${sourceLabel}: missing traceable url`);
         }
         if (!isNonEmptyString(source.verifiedAt)) {
@@ -1260,6 +1260,13 @@ describe('professional rebuild research artifacts', () => {
     expect(calendarGoldenCasesContractViolations(fixture)).toContain(
       'fixture-春节: crossValidation participating sources fixture-source-a-0 and fixture-source-b-0 resolve to the same normalized URL',
     );
+  });
+
+  it('accepts a unique HTTP(S) source after standard URL normalization', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    fixture.cases[0].sources[1].url = 'HTTPS://SOURCE-B.EXAMPLE.TEST:443/0#source-fragment';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual([]);
   });
 
   it('rejects duplicate source ids that make observation references ambiguous', () => {
