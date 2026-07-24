@@ -382,6 +382,49 @@ const TRADITIONAL_RULE_ALLOWED_STATUS = new Map([
   ['大运', '阻塞'],
   ['流年', '阻塞'],
 ]);
+const TRADITIONAL_VERIFIED_SOURCE_URLS = {
+  sanming: 'https://ndlsearch.ndl.go.jp/books/R100000002-I000007566935',
+  yuanhai: 'https://ndlsearch.ndl.go.jp/books/R100000136-I1970304959960398639',
+  kumasaki: 'https://ndlsearch.ndl.go.jp/books/R100000002-I000000791028',
+  qiongtong: 'https://www.wul.waseda.ac.jp/kotenseki/html/bunko19/bunko19_f0111/',
+};
+const TRADITIONAL_MODULE_SOURCE_CONTRACTS = new Map([
+  ['子平八字', {
+    allowedSources: [
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming, versionMarker: 'NDLBibID 000007566935' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong, versionMarker: '文庫19 F0111' },
+    ],
+  }],
+  ['五格', {
+    allowedSources: [
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki, versionMarker: 'NDLBibID 000000791028' },
+    ],
+  }],
+  ['三才', {
+    allowedSources: [
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki, versionMarker: '同一书目记录' },
+    ],
+  }],
+  ['生肖', {
+    explicitGap: '缺口：尚无可核验直接 URL',
+    versionMarker: '未定位',
+  }],
+  ['神煞', {
+    allowedSources: [
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming, versionMarker: 'NDLBibID 000007566935' },
+    ],
+  }],
+  ['大运', {
+    allowedSources: [
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai, versionMarker: '[19--]' },
+    ],
+  }],
+  ['流年', {
+    allowedSources: [
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming, versionMarker: '仅书目层核验' },
+    ],
+  }],
+]);
 const TRADITIONAL_PRODUCT_BOUNDARIES = [
   '传统解释是文化解释。',
   '每个模块独立取证、独立关闭。',
@@ -391,11 +434,26 @@ const TRADITIONAL_PRODUCT_BOUNDARIES = [
   '子平八字的“研究候选”不等于生产规则。',
   '成人改名与新生儿场景不得混用。',
 ];
+const TRADITIONAL_GOLDEN_CASE_REQUIREMENT = '每条拟启用规则还必须建立规则级冻结黄金样例；黄金样例不能由正例、反例、边界测试或独立测试替代。';
 const COMPETITOR_AUDIT_HEADERS = [
   '产品/页面', '直接 URL', '访问日期', '可观察流程', '公开来源/声明', '隐私观察',
   '可解释性', '可借鉴边界', '禁止复制内容', '证据状态',
 ];
 const COMPETITOR_AUDIT_STATUSES = ['已核验公开页', '入口候选（未核验）'];
+const COMPETITOR_VERIFIED_PAGE_CONTRACTS = [
+  {
+    productPage: '起名网/姓名大全与测名入口',
+    url: 'https://www.yw11.com/ceming/',
+  },
+  {
+    productPage: '美名腾/智能起名官网首页',
+    url: 'https://www.meimingteng.com/',
+  },
+  {
+    productPage: '卜易居/姓名测试入口',
+    url: 'https://xm.buyiju.com/',
+  },
+];
 const COMPETITOR_AUDIT_BOUNDARIES = [
   '不得复制评分。',
   '不得复制字库。',
@@ -449,11 +507,48 @@ function ledgerRows() {
 }
 
 function traditionalRuleRows() {
+  const sources = new Map([
+    ['子平八字', {
+      source: '国立国会图书馆书目候选；规则级正文仍有缺口',
+      url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
+      version: 'NDLBibID 000007566935',
+    }],
+    ['五格', {
+      source: '熊崎健翁现代书目线索；规则级正文仍有缺口',
+      url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
+      version: 'NDLBibID 000000791028',
+    }],
+    ['三才', {
+      source: '与五格共用书目线索；规则级正文仍有缺口',
+      url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
+      version: '同一书目记录，不是独立证据',
+    }],
+    ['生肖', {
+      source: '可靠版本与规则级位置缺口',
+      url: '缺口：尚无可核验直接 URL',
+      version: '未定位版本或位置',
+    }],
+    ['神煞', {
+      source: '国立国会图书馆书目候选；规则级正文仍有缺口',
+      url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
+      version: 'NDLBibID 000007566935',
+    }],
+    ['大运', {
+      source: '国立国会图书馆书目候选；规则级正文仍有缺口',
+      url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai,
+      version: '书目年代 [19--]，规则页未定位',
+    }],
+    ['流年', {
+      source: '国立国会图书馆书目候选；规则级正文仍有缺口',
+      url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
+      version: '仅书目层核验，规则页未定位',
+    }],
+  ]);
   return TRADITIONAL_RULE_MODULES.map((module) => [
     module,
-    `${module} 来源候选`,
-    `https://example.test/traditions/${encodeURIComponent(module)}`,
-    '固定版本第 1 页',
+    sources.get(module).source,
+    sources.get(module).url,
+    sources.get(module).version,
     `${module}流派`,
     '二级且规则级定位',
     '只提供独立文化解释，不自动决定姓名选择',
@@ -481,9 +576,9 @@ function traditionalRuleFixture({
 }
 
 function competitorAuditRows() {
-  return ['甲产品/公开流程页', '乙产品/公开说明页', '丙产品/隐私页'].map((page, index) => [
-    page,
-    `https://competitor-${index + 1}.example.test/public`,
+  return COMPETITOR_VERIFIED_PAGE_CONTRACTS.map(({ productPage, url }) => [
+    productPage,
+    url,
     '2026-07-25',
     '公开页面可观察到输入、处理与结果入口',
     '只记录页面公开声明，不作传统事实来源',
@@ -511,21 +606,47 @@ function competitorAuditFixture({
   ].filter(Boolean).join('\n\n');
 }
 
+function researchQuestionSemanticFieldValues(id) {
+  if (id === 'Q-05') {
+    return {
+      直接证据: `矩阵 docs/research/traditional-rule-matrix.md；已核验书目 ${TRADITIONAL_VERIFIED_SOURCE_URLS.sanming}`,
+      版本或日期: '2026-07-25；NDLBibID 000007566935',
+      缺口: '缺少规则级位置、公式、流派、许可边界和冻结黄金样例。',
+      替代获取路径: '取得公共馆藏固定影像或固定版次，建立规则登记且不复制整部正文。',
+      验证方法: '固定底本后完成版本对读，并为规则建立样例、反例、边界测试和独立测试。',
+      关闭条件: '逐条具备固定文本版本、规则级位置、规则级冻结黄金样例和独立测试；模块可以单独关闭和撤回。',
+    };
+  }
+  if (id === 'Q-06') {
+    const [yw11, meimingteng, buyiju] = COMPETITOR_VERIFIED_PAGE_CONTRACTS.map(({ url }) => url);
+    return {
+      直接证据: `审计 docs/research/competitor-audit.md；${yw11}；${meimingteng}；${buyiju}`,
+      版本或日期: '2026-07-25 单次只读请求返回 HTTP 200；未登录且未提交资料。',
+      缺口: '后台算法与隐私处理保持未知，不能证明保存期限、共享或删除机制。',
+      替代获取路径: '只核验第一方公开页面，并且不提交真实敏感资料；不用搜索摘要替代。',
+      验证方法: '区分已观察、未观察到、未核验，并检查不复制评分、字库或文案。',
+      关闭条件: '无法观察的后台事实永久标作未知；同类产品永远不得作为传统规则或准确性真值来源。',
+    };
+  }
+  return {};
+}
+
 function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五行与拼音链路', q02Title = '行政区与经纬度', q01Status = '阻塞', q02Status = '阻塞', q01Fields = RESEARCH_QUESTION_FIELDS, q02Fields = RESEARCH_QUESTION_FIELDS, questionOverrides = {}, appendix = '' } = {}) {
-  const section = (id, title, status, fields) => [
+  const section = (id, title, status, fields, fieldValues = {}) => [
     `### ${id}：${title}`,
     `状态：${status}。`,
-    ...fields.map((field) => `- ${field}：${id} 的值`),
+    ...fields.map((field) => `- ${field}：${fieldValues[field] ?? `${id} 的值`}`),
   ].join('\n\n');
   const sections = RESEARCH_QUESTION_CONTRACTS.map(({ id, title }) => {
     const override = questionOverrides[id] ?? {};
+    const defaultFieldValues = researchQuestionSemanticFieldValues(id);
     if (id === 'Q-01') {
-      return section(id, override.title ?? q01Title, override.status ?? q01Status, override.fields ?? q01Fields);
+      return section(id, override.title ?? q01Title, override.status ?? q01Status, override.fields ?? q01Fields, override.fieldValues ?? defaultFieldValues);
     }
     if (id === 'Q-02') {
-      return section(id, override.title ?? q02Title, override.status ?? q02Status, override.fields ?? q02Fields);
+      return section(id, override.title ?? q02Title, override.status ?? q02Status, override.fields ?? q02Fields, override.fieldValues ?? defaultFieldValues);
     }
-    return section(id, override.title ?? title, override.status ?? '阻塞', override.fields ?? RESEARCH_QUESTION_FIELDS);
+    return section(id, override.title ?? title, override.status ?? '阻塞', override.fields ?? RESEARCH_QUESTION_FIELDS, override.fieldValues ?? defaultFieldValues);
   });
   return [
     '# 开放问题',
@@ -632,6 +753,24 @@ function traditionalRuleContractViolations(markdown) {
     if (!normalizeDirectHttpUrl(record[2]) && !`${record[1]} ${record[2]}`.includes('缺口')) {
       violations.push(`${module}: requires a direct HTTP(S) URL or an explicit source gap`);
     }
+    const sourceContract = TRADITIONAL_MODULE_SOURCE_CONTRACTS.get(module);
+    if (sourceContract.explicitGap) {
+      if (record[2] !== sourceContract.explicitGap) {
+        violations.push(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
+      } else if (!record[3]?.includes(sourceContract.versionMarker)) {
+        violations.push(`${module}: 版本/位置 missing required marker ${sourceContract.versionMarker}`);
+      }
+    } else {
+      const normalizedUrl = normalizeDirectHttpUrl(record[2]);
+      const allowedSource = sourceContract.allowedSources.find(({ url }) => (
+        normalizeDirectHttpUrl(url) === normalizedUrl
+      ));
+      if (!allowedSource) {
+        violations.push(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
+      } else if (!record[3]?.includes(allowedSource.versionMarker)) {
+        violations.push(`${module}: 版本/位置 missing required marker ${allowedSource.versionMarker}`);
+      }
+    }
     const expectedStatus = TRADITIONAL_RULE_ALLOWED_STATUS.get(module);
     if (record[7] !== expectedStatus) {
       violations.push(`${module}: expected 生产状态为${expectedStatus}`);
@@ -697,6 +836,17 @@ function competitorAuditContractViolations(markdown) {
     }
     if (cells[8] && !/不得复制/.test(cells[8])) {
       violations.push(`${label}: 禁止复制内容 must explicitly prohibit copying`);
+    }
+  }
+  for (const { productPage, url } of COMPETITOR_VERIFIED_PAGE_CONTRACTS) {
+    const normalizedExpectedUrl = normalizeDirectHttpUrl(url);
+    const matchingRecords = records.filter((record) => (
+      record[0] === productPage
+      && normalizeDirectHttpUrl(record[1]) === normalizedExpectedUrl
+      && record[9] === '已核验公开页'
+    ));
+    if (matchingRecords.length !== 1) {
+      violations.push(`${productPage}: expected exactly one frozen verified page record, found ${matchingRecords.length}`);
     }
   }
   violations.push(...exactSectionLineViolations(
@@ -799,6 +949,84 @@ function exactQuestionSection(markdown, id, title) {
   return { lines: lines.slice(start, end) };
 }
 
+function exactQuestionFieldValue(sectionLines, field) {
+  const prefix = `- ${field}：`;
+  const lines = sectionLines.filter((line) => line.startsWith(prefix));
+  if (lines.length !== 1) return null;
+  const value = lines[0].slice(prefix.length).trim();
+  return value || null;
+}
+
+function containsValidIsoCalendarDate(value) {
+  const dates = value?.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  return dates.some((date) => isValidIsoCalendarDate(date));
+}
+
+function questionSemanticContractViolations(id, label, sectionLines) {
+  const fields = Object.fromEntries(RESEARCH_QUESTION_FIELDS.map((field) => [
+    field,
+    exactQuestionFieldValue(sectionLines, field),
+  ]));
+  const validators = {};
+
+  if (id === 'Q-05') {
+    validators['直接证据'] = (value) => value?.includes('docs/research/traditional-rule-matrix.md')
+      && Object.values(TRADITIONAL_VERIFIED_SOURCE_URLS).some((url) => value.includes(url));
+    validators['版本或日期'] = (value) => containsValidIsoCalendarDate(value)
+      && value.includes('2026-07-25')
+      && /(NDLBibID|文庫19 F0111|\[19--\])/.test(value);
+    validators['缺口'] = (value) => value?.includes('规则级')
+      && /(位置|卷页)/.test(value)
+      && value.includes('公式')
+      && value.includes('流派')
+      && /(许可|使用边界)/.test(value)
+      && value.includes('黄金样例');
+    validators['替代获取路径'] = (value) => value?.includes('固定')
+      && /(公共馆藏|固定影像|固定版次)/.test(value)
+      && value.includes('规则登记')
+      && value.includes('不复制');
+    validators['验证方法'] = (value) => value?.includes('固定')
+      && value.includes('对读')
+      && value.includes('测试');
+    validators['关闭条件'] = (value) => value?.includes('固定文本版本')
+      && value.includes('规则级位置')
+      && value.includes('规则级冻结黄金样例')
+      && value.includes('独立测试')
+      && /(单独|独立).{0,12}关闭/.test(value)
+      && value.includes('撤回');
+  }
+
+  if (id === 'Q-06') {
+    validators['直接证据'] = (value) => value?.includes('docs/research/competitor-audit.md')
+      && COMPETITOR_VERIFIED_PAGE_CONTRACTS.every(({ url }) => value.includes(url));
+    validators['版本或日期'] = (value) => containsValidIsoCalendarDate(value)
+      && value.includes('2026-07-25')
+      && value.includes('只读')
+      && value.includes('HTTP 200')
+      && /(未|没有).{0,20}(登录|提交)/.test(value);
+    validators['缺口'] = (value) => value?.includes('后台')
+      && value.includes('隐私')
+      && /(未知|不能证明|无法观察)/.test(value);
+    validators['替代获取路径'] = (value) => /(第一方|产品自有)/.test(value)
+      && value.includes('不提交真实敏感资料')
+      && value.includes('不用搜索摘要');
+    validators['验证方法'] = (value) => value?.includes('已观察')
+      && value.includes('未观察到')
+      && value.includes('未核验')
+      && /(不复制|没有保存或复述)/.test(value);
+    validators['关闭条件'] = (value) => /永久.{0,12}未知/.test(value ?? '')
+      && /(永远不得|不得).{0,24}(规则|传统规则).{0,24}真值/.test(value ?? '');
+  }
+
+  const violations = [];
+  for (const [field, validator] of Object.entries(validators)) {
+    if (!validator(fields[field])) {
+      violations.push(`${label}: ${field} semantic contract failed`);
+    }
+  }
+  return violations;
+}
+
 function openQuestionsContractViolations(markdown) {
   const violations = [];
   for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
@@ -821,6 +1049,27 @@ function openQuestionsContractViolations(markdown) {
         violations.push(`${label}: missing ${field}`);
       }
     }
+    if (id === 'Q-05' || id === 'Q-06') {
+      violations.push(...questionSemanticContractViolations(id, label, section));
+    }
+  }
+  return violations;
+}
+
+function traditionalGoldenCaseContractViolations(matrix, questions) {
+  const violations = exactSectionLineViolations(
+    matrix,
+    '## 证据范围',
+    [TRADITIONAL_GOLDEN_CASE_REQUIREMENT],
+    '传统规则证据范围',
+  );
+  const question = exactQuestionSection(questions, 'Q-05', '传统文本与规则取证');
+  if (question.error) return [...violations, question.error];
+  const closeConditionPrefix = '- 关闭条件：';
+  const closeConditionLines = question.lines.filter((line) => line.startsWith(closeConditionPrefix));
+  if (closeConditionLines.length !== 1
+    || !closeConditionLines[0].slice(closeConditionPrefix.length).includes('规则级冻结黄金样例')) {
+    violations.push('Q-05：传统文本与规则取证: 关闭条件缺少规则级冻结黄金样例');
   }
   return violations;
 }
@@ -2077,6 +2326,38 @@ describe('professional rebuild research artifacts', () => {
     expect(traditionalRuleContractViolations(matrix)).toEqual([]);
   });
 
+  it('requires rule-level frozen golden cases in the exact traditional evidence and Q-05 closure fields', async () => {
+    const [matrix, questions] = await Promise.all([
+      read('docs/research/traditional-rule-matrix.md'),
+      read('docs/research/open-questions.md'),
+    ]);
+
+    expect(traditionalGoldenCaseContractViolations(matrix, questions)).toEqual([]);
+  });
+
+  it('does not accept traditional golden-case requirements moved to appendices', () => {
+    const matrix = [
+      '# 传统规则矩阵 fixture',
+      '## 证据范围',
+      '只有一般证据说明。',
+      '## 附录',
+      TRADITIONAL_GOLDEN_CASE_REQUIREMENT,
+    ].join('\n\n');
+    const questions = [
+      '# 开放问题 fixture',
+      '### Q-05：传统文本与规则取证',
+      '状态：阻塞。',
+      '- 关闭条件：只有一般关闭条件。',
+      '## 附录',
+      '- 关闭条件：规则级冻结黄金样例。',
+    ].join('\n\n');
+
+    expect(traditionalGoldenCaseContractViolations(matrix, questions)).toEqual([
+      `传统规则证据范围: expected exactly one line: ${TRADITIONAL_GOLDEN_CASE_REQUIREMENT}`,
+      'Q-05：传统文本与规则取证: 关闭条件缺少规则级冻结黄金样例',
+    ]);
+  });
+
   it('rejects duplicate, extra, enabled, or untraceable traditional module records', () => {
     const rows = traditionalRuleRows();
     rows.push([...rows.find(([module]) => module === '五格')]);
@@ -2095,11 +2376,43 @@ describe('professional rebuild research artifacts', () => {
     ]));
   });
 
+  it('rejects placeholder or non-collection URLs as traditional evidence', () => {
+    const rows = traditionalRuleRows();
+    for (const [index, row] of rows.entries()) {
+      row[2] = `https://example.test/traditions/${index}`;
+      row[3] = '固定版本第 1 页';
+    }
+    rows[0][2] = 'https://blog.example.test/post';
+    rows[1][2] = 'https://www.yw11.com/ceming/';
+    const violations = traditionalRuleContractViolations(traditionalRuleFixture({ rows }));
+
+    for (const module of TRADITIONAL_RULE_MODULES) {
+      expect(violations).toContain(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
+    }
+  });
+
+  it('rejects an approved traditional URL paired with a fabricated page marker', () => {
+    const rows = traditionalRuleRows();
+    rows.find(([module]) => module === '子平八字')[3] = '固定版本第 1 页';
+
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
+      .toContain('子平八字: 版本/位置 missing required marker NDLBibID 000007566935');
+  });
+
+  it('accepts the verified Waseda image entry only with its frozen collection marker', () => {
+    const rows = traditionalRuleRows();
+    const ziping = rows.find(([module]) => module === '子平八字');
+    ziping[2] = TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong;
+    ziping[3] = '早稻田大学图书馆，文庫19 F0111；规则页未定位';
+
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual([]);
+  });
+
   it('accepts an explicit source gap but does not accept product boundaries moved to an appendix', () => {
     const rows = traditionalRuleRows();
     const zodiac = rows.find(([module]) => module === '生肖');
     zodiac[1] = '可靠版本与规则级定位缺口';
-    zodiac[2] = '缺口：尚无可引用直接 URL';
+    zodiac[2] = '缺口：尚无可核验直接 URL';
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual([]);
 
     const requiredBoundary = TRADITIONAL_PRODUCT_BOUNDARIES[0];
@@ -2128,13 +2441,41 @@ describe('professional rebuild research artifacts', () => {
 
     const violations = competitorAuditContractViolations(competitorAuditFixture({ rows }));
     expect(violations).toEqual(expect.arrayContaining([
-      '甲产品/公开流程页: expected a unique product/page record, found 2',
-      '甲产品/公开流程页: duplicate direct URL already used by 甲产品/公开流程页',
-      '甲产品/公开流程页: missing 隐私观察',
-      '甲产品/公开流程页: invalid 证据状态',
-      '丙产品/隐私页: invalid 访问日期',
-      '丙产品/隐私页: 禁止复制内容 must explicitly prohibit copying',
+      '起名网/姓名大全与测名入口: expected a unique product/page record, found 2',
+      '起名网/姓名大全与测名入口: duplicate direct URL already used by 起名网/姓名大全与测名入口',
+      '起名网/姓名大全与测名入口: missing 隐私观察',
+      '起名网/姓名大全与测名入口: invalid 证据状态',
+      '卜易居/姓名测试入口: invalid 访问日期',
+      '卜易居/姓名测试入口: 禁止复制内容 must explicitly prohibit copying',
     ]));
+  });
+
+  it('does not allow unverified or arbitrary pages to replace the three frozen competitor observations', () => {
+    const rows = competitorAuditRows().map((row) => [...row]);
+    for (const row of rows) row[9] = '入口候选（未核验）';
+
+    expect(competitorAuditContractViolations(competitorAuditFixture({ rows }))).toEqual(expect.arrayContaining(
+      COMPETITOR_VERIFIED_PAGE_CONTRACTS.map(({ productPage }) => (
+        `${productPage}: expected exactly one frozen verified page record, found 0`
+      )),
+    ));
+  });
+
+  it('rejects a changed domain, downgraded status, or reused page in a frozen competitor record', () => {
+    const changedDomainRows = competitorAuditRows();
+    changedDomainRows[0][1] = 'https://www.yw11.example.test/ceming/';
+    expect(competitorAuditContractViolations(competitorAuditFixture({ rows: changedDomainRows })))
+      .toContain('起名网/姓名大全与测名入口: expected exactly one frozen verified page record, found 0');
+
+    const downgradedRows = competitorAuditRows();
+    downgradedRows[1][9] = '入口候选（未核验）';
+    expect(competitorAuditContractViolations(competitorAuditFixture({ rows: downgradedRows })))
+      .toContain('美名腾/智能起名官网首页: expected exactly one frozen verified page record, found 0');
+
+    const reusedPageRows = competitorAuditRows();
+    reusedPageRows[2][1] = reusedPageRows[0][1];
+    expect(competitorAuditContractViolations(competitorAuditFixture({ rows: reusedPageRows })))
+      .toContain('卜易居/姓名测试入口: expected exactly one frozen verified page record, found 0');
   });
 
   it('rejects competitor audit principles that exist only in an appendix or wrong section', () => {
@@ -2173,6 +2514,45 @@ describe('professional rebuild research artifacts', () => {
     expect(violations).toContain('Q-05：传统文本与规则取证: missing 直接证据');
     expect(violations).toContain('Q-05：传统文本与规则取证: missing 缺口');
     expect(violations).toContain('Q-06：同类产品公开声明与隐私证据限制: expected 状态为阻塞');
+  });
+
+  it('rejects non-empty placeholder text that lacks Q-05/Q-06 evidence semantics', () => {
+    const placeholders = (id) => Object.fromEntries(
+      RESEARCH_QUESTION_FIELDS.map((field) => [field, `${id} 的值`]),
+    );
+    const violations = openQuestionsContractViolations(openQuestionsFixture({
+      questionOverrides: {
+        'Q-05': { fieldValues: placeholders('Q-05') },
+        'Q-06': { fieldValues: placeholders('Q-06') },
+      },
+    }));
+
+    expect(violations).toEqual(expect.arrayContaining([
+      'Q-05：传统文本与规则取证: 直接证据 semantic contract failed',
+      'Q-05：传统文本与规则取证: 版本或日期 semantic contract failed',
+      'Q-05：传统文本与规则取证: 缺口 semantic contract failed',
+      'Q-05：传统文本与规则取证: 替代获取路径 semantic contract failed',
+      'Q-05：传统文本与规则取证: 验证方法 semantic contract failed',
+      'Q-05：传统文本与规则取证: 关闭条件 semantic contract failed',
+      'Q-06：同类产品公开声明与隐私证据限制: 直接证据 semantic contract failed',
+      'Q-06：同类产品公开声明与隐私证据限制: 版本或日期 semantic contract failed',
+      'Q-06：同类产品公开声明与隐私证据限制: 缺口 semantic contract failed',
+      'Q-06：同类产品公开声明与隐私证据限制: 替代获取路径 semantic contract failed',
+      'Q-06：同类产品公开声明与隐私证据限制: 验证方法 semantic contract failed',
+      'Q-06：同类产品公开声明与隐私证据限制: 关闭条件 semantic contract failed',
+    ]));
+  });
+
+  it('does not accept valid Q-05 version semantics moved to an appendix', () => {
+    const q05FieldValues = researchQuestionSemanticFieldValues('Q-05');
+    q05FieldValues['版本或日期'] = '2026-02-30；没有真实版本标识';
+    const fixture = openQuestionsFixture({
+      questionOverrides: { 'Q-05': { fieldValues: q05FieldValues } },
+      appendix: '## 附录\n\n- 版本或日期：2026-07-25；NDLBibID 000007566935',
+    });
+
+    expect(openQuestionsContractViolations(fixture))
+      .toContain('Q-05：传统文本与规则取证: 版本或日期 semantic contract failed');
   });
 
   it('keeps source records traceable and blocks opaque legacy datasets', async () => {
