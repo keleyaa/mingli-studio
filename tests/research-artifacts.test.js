@@ -396,4 +396,38 @@ describe('professional rebuild research artifacts', () => {
     });
   }
 
+  it('keeps source records traceable and blocks opaque legacy datasets', async () => {
+    const [catalog, ledger, questions] = await Promise.all([
+      read('docs/research/source-catalog.md'),
+      read('docs/research/data-license-ledger.md'),
+      read('docs/research/open-questions.md'),
+    ]);
+    const categories = ['历法', '时区', '行政区', '经纬度', '汉字', '拼音', '笔画', '字义', '传统规则'];
+    const columns = ['来源类别', '来源拥有方', '版本或日期', '直接 URL', '证据等级', '许可证/使用条件', '候选用途', '状态'];
+    const rows = catalog.split(/\r?\n/).filter((line) => /^\|/.test(line) && !/^\|[-:| ]+\|$/.test(line));
+    const records = rows
+      .filter((line) => !line.includes('来源类别'))
+      .map((row) => row.split('|').slice(1, -1).map((cell) => cell.trim()));
+
+    expect(rows).not.toHaveLength(0);
+    for (const column of columns) expect(catalog).toContain(`| ${column} |`);
+    for (const category of categories) expect(records.map(([sourceCategory]) => sourceCategory)).toContain(category);
+    for (const cells of records) {
+      expect(cells).toHaveLength(columns.length + 1);
+      for (const index of [2, 3, 4, 5, 6, 7, 8]) expect(cells[index]).not.toHaveLength(0);
+      expect(cells[4]).toMatch(/^https:\/\//);
+      expect(cells[8]).toMatch(/^(已核验可用|候选|阻塞)$/);
+    }
+
+    for (const entry of ['lunar-javascript', 'cnchar', '当前字库', '当前经纬度数据']) {
+      expect(ledger).toContain(entry);
+    }
+    for (const blockedEntry of ['当前字库', '当前经纬度数据']) {
+      expect(ledger).toMatch(new RegExp(`${blockedEntry}[^\\n]*阻塞`));
+    }
+    expect(ledger).toContain('许可证边界');
+    expect(ledger).toContain('血缘结论');
+    expect(questions).toContain('替代获取路径');
+  });
+
 });
