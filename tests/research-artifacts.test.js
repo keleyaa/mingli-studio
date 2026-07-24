@@ -70,6 +70,32 @@ const ADR_REQUIRED_SECTIONS = [
   'legacy 隔离与不继承',
   '后续条件',
 ];
+const ADR_DECISION_CONTRACTS = [
+  {
+    id: 'ADR-0001-D01',
+    terms: ['成人', '正式中文姓名', '单字姓氏', '中国大陆'],
+  },
+  {
+    id: 'ADR-0001-D02',
+    terms: ['时间未知', '三柱', '禁用所有依赖时柱'],
+  },
+  {
+    id: 'ADR-0001-D03',
+    terms: ['本地优先', '敏感数据不得离开设备', '无账号', '运行时 AI'],
+  },
+  {
+    id: 'ADR-0001-D04',
+    terms: ['传统解释层', '独立取证', '独立启用', '不透明综合吉凶分', '公开各维度原始结果'],
+  },
+  {
+    id: 'ADR-0001-D05',
+    terms: ['规则版本', '数据版本', '证据 ID', '来源不明', '不得进入候选生成'],
+  },
+  {
+    id: 'ADR-0001-D06',
+    terms: ['新核心不得通过 facade 或兼容导入依赖 legacy 领域模块'],
+  },
+];
 const TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*$/m;
 const EVIDENCE_LEVEL_PATTERN = /^证据等级：[ \t]*\S[^\r\n]*$/m;
 
@@ -84,6 +110,50 @@ function dependencyAuditSection(audit, dependency) {
   const remainder = audit.slice(start + heading.length);
   const end = remainder.search(/\n#{2,3} /);
   return end === -1 ? remainder : remainder.slice(0, end);
+}
+
+function topLevelMarkdownSection(markdown, title) {
+  const heading = `## ${title}`;
+  const start = markdown.indexOf(heading);
+  if (start === -1) return '';
+  const remainder = markdown.slice(start + heading.length);
+  const end = remainder.search(/\n## (?!#)/);
+  return end === -1 ? remainder : remainder.slice(0, end);
+}
+
+function adrDecisionBlock(decisions, id) {
+  const heading = `### ${id}`;
+  const start = decisions.indexOf(heading);
+  if (start === -1) return '';
+  const remainder = decisions.slice(start);
+  const end = remainder.indexOf('\n### ', heading.length);
+  return end === -1 ? remainder : remainder.slice(0, end);
+}
+
+function adrDecisionContractViolations(markdown) {
+  const violations = [];
+  const decisions = topLevelMarkdownSection(markdown, '决定');
+  const ids = markdown.match(/ADR-0001-D\d{2}/g) || [];
+
+  if (ids.length !== ADR_DECISION_CONTRACTS.length) {
+    violations.push(`expected ${ADR_DECISION_CONTRACTS.length} decision IDs, found ${ids.length}`);
+  }
+  if (new Set(ids).size !== ids.length) {
+    violations.push('decision IDs must be unique');
+  }
+
+  for (const { id, terms } of ADR_DECISION_CONTRACTS) {
+    const block = adrDecisionBlock(decisions, id);
+    if (!block) {
+      violations.push(`${id}: missing decision block`);
+      continue;
+    }
+    for (const term of terms) {
+      if (!block.includes(term)) violations.push(`${id}: missing ${term}`);
+    }
+  }
+
+  return violations;
 }
 
 describe('professional rebuild research artifacts', () => {
@@ -165,6 +235,30 @@ describe('professional rebuild research artifacts', () => {
       for (const entry of entries) {
         expect(section).toContain(entry);
       }
+    }
+  });
+
+  it('anchors critical ADR constraints inside unique decision blocks', async () => {
+    const adr = await read('docs/adr/0001-adult-naming-rebuild-boundaries.md');
+
+    expect(adrDecisionContractViolations(adr)).toEqual([]);
+  });
+
+  it('rejects critical ADR text and IDs that exist only under alternatives', () => {
+    const misplaced = [
+      '# ADR fixture',
+      '## 决定',
+      '这里没有带 ID 的关键决定。',
+      '## 替代方案',
+      ...ADR_DECISION_CONTRACTS.flatMap(({ id, terms }) => [
+        `### ${id} 仅出现在替代方案`,
+        terms.join('；'),
+      ]),
+    ].join('\n\n');
+
+    const violations = adrDecisionContractViolations(misplaced);
+    for (const { id } of ADR_DECISION_CONTRACTS) {
+      expect(violations).toContain(`${id}: missing decision block`);
     }
   });
 });
