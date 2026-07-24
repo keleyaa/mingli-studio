@@ -113,27 +113,39 @@ function dependencyAuditSection(audit, dependency) {
 }
 
 function topLevelMarkdownSection(markdown, title) {
-  const heading = `## ${title}`;
-  const start = markdown.indexOf(heading);
+  const lines = markdown.split(/\r?\n/);
+  const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const headingPattern = new RegExp(`^##[ \\t]+${escapedTitle}[ \\t]*$`);
+  const start = lines.findIndex((line) => headingPattern.test(line));
   if (start === -1) return '';
-  const remainder = markdown.slice(start + heading.length);
-  const end = remainder.search(/\n## (?!#)/);
-  return end === -1 ? remainder : remainder.slice(0, end);
+  const relativeEnd = lines.slice(start + 1).findIndex((line) => /^##[ \t]+/.test(line));
+  const end = relativeEnd === -1 ? lines.length : start + 1 + relativeEnd;
+  return lines.slice(start + 1, end).join('\n');
 }
 
 function adrDecisionBlock(decisions, id) {
-  const heading = `### ${id}`;
-  const start = decisions.indexOf(heading);
+  const lines = decisions.split(/\r?\n/);
+  const headingPattern = new RegExp(`^###[ \\t]+${id}(?:[ \\t]+.*)?[ \\t]*$`);
+  const start = lines.findIndex((line) => headingPattern.test(line));
   if (start === -1) return '';
-  const remainder = decisions.slice(start);
-  const end = remainder.indexOf('\n### ', heading.length);
-  return end === -1 ? remainder : remainder.slice(0, end);
+  const relativeEnd = lines.slice(start + 1).findIndex((line) => /^#{2,3}[ \t]+/.test(line));
+  const end = relativeEnd === -1 ? lines.length : start + 1 + relativeEnd;
+  return lines.slice(start, end).join('\n');
+}
+
+function adrDecisionTitleIds(decisions) {
+  return decisions
+    .split(/\r?\n/)
+    .map((line) => line.match(/^###[ \t]+(ADR-0001-D\d{2})(?:[ \t]+.*)?[ \t]*$/)?.[1])
+    .filter(Boolean);
 }
 
 function adrDecisionContractViolations(markdown) {
   const violations = [];
   const decisions = topLevelMarkdownSection(markdown, '决定');
-  const ids = markdown.match(/ADR-0001-D\d{2}/g) || [];
+  const ids = adrDecisionTitleIds(decisions);
+
+  if (!decisions) violations.push('missing exact ## 决定 section');
 
   if (ids.length !== ADR_DECISION_CONTRACTS.length) {
     violations.push(`expected ${ADR_DECISION_CONTRACTS.length} decision IDs, found ${ids.length}`);
@@ -260,5 +272,33 @@ describe('professional rebuild research artifacts', () => {
     for (const { id } of ADR_DECISION_CONTRACTS) {
       expect(violations).toContain(`${id}: missing decision block`);
     }
+  });
+
+  it('rejects a decision-like top-level heading with appended text', () => {
+    const misleadingSection = [
+      '# ADR fixture',
+      '## 决定性说明',
+      ...ADR_DECISION_CONTRACTS.flatMap(({ id, terms }) => [
+        `### ${id} 伪决定`,
+        terms.join('；'),
+      ]),
+    ].join('\n\n');
+
+    expect(adrDecisionContractViolations(misleadingSection))
+      .toContain('missing exact ## 决定 section');
+  });
+
+  it('rejects an ADR decision ID that only has the required ID as a prefix', () => {
+    const prefixedId = [
+      '# ADR fixture',
+      '## 决定',
+      ...ADR_DECISION_CONTRACTS.flatMap(({ id, terms }) => [
+        `### ${id === 'ADR-0001-D01' ? `${id}0` : id} 决定`,
+        terms.join('；'),
+      ]),
+    ].join('\n\n');
+
+    expect(adrDecisionContractViolations(prefixedId))
+      .toContain('ADR-0001-D01: missing decision block');
   });
 });
