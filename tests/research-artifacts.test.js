@@ -648,6 +648,23 @@ function jsonValueType(value) {
   return typeof value;
 }
 
+function normalizeDirectHttpUrl(value) {
+  if (!isNonEmptyString(value)) return null;
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol)
+      || !url.hostname
+      || url.username
+      || url.password) {
+      return null;
+    }
+    url.hash = '';
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function crossValidationContractViolations(calendarCase, label) {
   const violations = [];
   const crossValidation = calendarCase.crossValidation;
@@ -666,11 +683,14 @@ function crossValidationContractViolations(calendarCase, label) {
     return violations;
   }
 
-  const sourceById = new Map(
-    (Array.isArray(calendarCase.sources) ? calendarCase.sources : [])
-      .filter((source) => isRecord(source) && isNonEmptyString(source.id))
-      .map((source) => [source.id, source]),
-  );
+  const sourcesById = new Map();
+  for (const source of Array.isArray(calendarCase.sources) ? calendarCase.sources : []) {
+    if (!isRecord(source) || !isNonEmptyString(source.id)) continue;
+    const matchingSources = sourcesById.get(source.id) ?? [];
+    matchingSources.push(source);
+    sourcesById.set(source.id, matchingSources);
+  }
+  const participatingSourceByUrl = new Map();
   const observedGroups = new Set();
   const comparableOutputs = [];
   const expectedOutputFields = Array.isArray(calendarCase.expectedOutputFields)
@@ -737,11 +757,35 @@ function crossValidationContractViolations(calendarCase, label) {
       continue;
     }
 
-    const source = sourceById.get(observation.sourceId);
-    if (!source) {
+    const matchingSources = isNonEmptyString(observation.sourceId)
+      ? sourcesById.get(observation.sourceId)
+      : null;
+    if (!isNonEmptyString(observation.sourceId)) {
+      violations.push(`${observationLabel} missing sourceId`);
+    } else if (!matchingSources) {
       violations.push(`${observationLabel} references an unknown source`);
-    } else if (isNonEmptyString(source.independenceGroup)) {
-      observedGroups.add(source.independenceGroup);
+    } else if (matchingSources.length !== 1) {
+      violations.push(`${observationLabel} references ambiguous duplicate source id ${observation.sourceId}`);
+    } else {
+      const [source] = matchingSources;
+      const normalizedUrl = normalizeDirectHttpUrl(source.url);
+      if (!normalizedUrl) {
+        violations.push(
+          `${observationLabel} source ${observation.sourceId} requires a parseable HTTP(S) direct URL`,
+        );
+      } else {
+        const existingSourceId = participatingSourceByUrl.get(normalizedUrl);
+        if (existingSourceId && existingSourceId !== observation.sourceId) {
+          violations.push(
+            `${label}: crossValidation participating sources ${existingSourceId} and ${observation.sourceId} resolve to the same normalized URL`,
+          );
+        } else {
+          participatingSourceByUrl.set(normalizedUrl, observation.sourceId);
+          if (isNonEmptyString(source.independenceGroup)) {
+            observedGroups.add(source.independenceGroup);
+          }
+        }
+      }
     }
 
     if (!isRecord(observation.output)) {
@@ -1206,6 +1250,47 @@ describe('professional rebuild research artifacts', () => {
       'fixture-春节: crossValidation observations require two independent source groups',
       'fixture-春节: crossValidation output mismatch for sampleField',
     ]));
+  });
+
+  it('rejects participating sources whose direct URLs normalize to the same resource', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.sources[1].url = 'https://SOURCE-A.EXAMPLE.TEST:443/0#duplicate-fragment';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: crossValidation participating sources fixture-source-a-0 and fixture-source-b-0 resolve to the same normalized URL',
+    );
+  });
+
+  it('rejects duplicate source ids that make observation references ambiguous', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.sources[1].id = calendarCase.sources[0].id;
+    calendarCase.crossValidation.observations[1].sourceId = calendarCase.sources[0].id;
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: crossValidation observation 1 references ambiguous duplicate source id fixture-source-a-0',
+    );
+  });
+
+  it('requires a non-empty source id for every cross-validation observation', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.sources[1].id = '';
+    calendarCase.crossValidation.observations[1].sourceId = '';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: crossValidation observation 2 missing sourceId',
+    );
+  });
+
+  it('requires each participating source to expose a parseable HTTP(S) direct URL', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    fixture.cases[0].sources[1].url = 'https://%';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: crossValidation observation 2 source fixture-source-b-0 requires a parseable HTTP(S) direct URL',
+    );
   });
 
   it('accepts a complete comparable-output contract for a cross-validated case', () => {

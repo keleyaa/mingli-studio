@@ -37,6 +37,8 @@
 
 HKO API 与 HKO 节气页、IANA 原始文件与同版 tarball、以及同一库的多语言封装，都不能因 URL 不同而变成独立来源。来源可独立却没有提供同一输出时，也只能 `blocked`。
 
+参与 `crossValidation.observations` 的来源还必须具有非空且唯一的 `source.id`，以及可解析的 HTTP(S) 直接 URL。门禁会规范化协议和主机大小写、默认端口与 URL fragment；两个 ID 若归一到同一直接资源，无论填写了什么 `independenceGroup` 都按重复来源拒绝。URL 不同只是必要条件，不能自动证明机构拥有方或编算链独立；该独立性仍须按上列规则人工审计并记录分组。
+
 ## 比较与阻断规则
 
 每次比较先冻结输入，再把可比较瞬间归一为 UTC；同时保存原始本地时间、`Asia/Shanghai` 或其他 IANA ID、tzdb 版本、时标、坐标基准、源输出原文与精度。不得先四舍五入到日期或分钟再宣称一致。
