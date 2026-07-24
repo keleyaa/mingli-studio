@@ -31,8 +31,35 @@ const CALENDAR_REQUIRED_COVERAGE = [
   '真太阳时',
   '未知出生时间',
 ];
-const CALENDAR_REQUIRED_DST_YEARS = [1986, 1987, 1988, 1989, 1990, 1991];
-const CALENDAR_REQUIRED_DST_SEASONS = ['spring', 'autumn'];
+const CALENDAR_DST_TIME_ZONE = 'Asia/Shanghai';
+const CALENDAR_DST_TZDB_VERSION = '2026c';
+const CALENDAR_FROZEN_DST_TRANSITIONS = [
+  ['1986-05-04', 'spring', 'spring-forward', 28800, '03:00:00', 32400],
+  ['1986-09-14', 'autumn', 'autumn-backward', 32400, '01:00:00', 28800],
+  ['1987-04-12', 'spring', 'spring-forward', 28800, '03:00:00', 32400],
+  ['1987-09-13', 'autumn', 'autumn-backward', 32400, '01:00:00', 28800],
+  ['1988-04-17', 'spring', 'spring-forward', 28800, '03:00:00', 32400],
+  ['1988-09-11', 'autumn', 'autumn-backward', 32400, '01:00:00', 28800],
+  ['1989-04-16', 'spring', 'spring-forward', 28800, '03:00:00', 32400],
+  ['1989-09-17', 'autumn', 'autumn-backward', 32400, '01:00:00', 28800],
+  ['1990-04-15', 'spring', 'spring-forward', 28800, '03:00:00', 32400],
+  ['1990-09-16', 'autumn', 'autumn-backward', 32400, '01:00:00', 28800],
+  ['1991-04-14', 'spring', 'spring-forward', 28800, '03:00:00', 32400],
+  ['1991-09-15', 'autumn', 'autumn-backward', 32400, '01:00:00', 28800],
+].map(([civilDate, season, transitionDirection, beforeOffsetSeconds, afterTime, afterOffsetSeconds]) => ({
+  year: Number(civilDate.slice(0, 4)),
+  season,
+  transitionDirection,
+  transitionLocalBoundary: `${civilDate}T02:00:00`,
+  before: {
+    localDateTime: `${civilDate}T01:59:59`,
+    utcOffsetSeconds: beforeOffsetSeconds,
+  },
+  after: {
+    localDateTime: `${civilDate}T${afterTime}`,
+    utcOffsetSeconds: afterOffsetSeconds,
+  },
+}));
 const CALENDAR_TRUE_SOLAR_REQUIRED_PROBES = [
   {
     longitudeDegreesEast: 120,
@@ -575,20 +602,50 @@ function isValidIsoCalendarDate(value) {
     && parsed.getUTCDate() === day;
 }
 
-function isValidIsoOffsetDateTime(value) {
+function isPositiveInteger(value) {
+  return Number.isInteger(value) && value > 0;
+}
+
+function isNonNegativeInteger(value) {
+  return Number.isInteger(value) && value >= 0;
+}
+
+function isValidIsoLocalDateTime(value) {
   if (!isNonEmptyString(value)) return false;
-  const match = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})([+-])(\d{2}):(\d{2})$/);
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})$/);
   if (!match) return false;
-  const [, civilDate, hour, minute, second, , offsetHour, offsetMinute] = match;
-  const offsetHours = Number(offsetHour);
-  const offsetMinutes = Number(offsetMinute);
+  const [, civilDate, hour, minute, second] = match;
   return isValidIsoCalendarDate(civilDate)
     && Number(hour) <= 23
     && Number(minute) <= 59
-    && Number(second) <= 59
-    && offsetHours <= 14
-    && offsetMinutes <= 59
-    && (offsetHours !== 14 || offsetMinutes === 0);
+    && Number(second) <= 59;
+}
+
+function utcEpochFromLocalOffset(localDateTime, utcOffsetSeconds) {
+  if (!isValidIsoLocalDateTime(localDateTime)
+    || !Number.isInteger(utcOffsetSeconds)
+    || Math.abs(utcOffsetSeconds) > 14 * 3600
+    || utcOffsetSeconds % 60 !== 0) {
+    return Number.NaN;
+  }
+  const offset = Math.abs(utcOffsetSeconds);
+  const hours = String(Math.floor(offset / 3600)).padStart(2, '0');
+  const minutes = String((offset % 3600) / 60).padStart(2, '0');
+  const sign = utcOffsetSeconds >= 0 ? '+' : '-';
+  return Date.parse(`${localDateTime}${sign}${hours}:${minutes}`);
+}
+
+function isOneSecondDstTransition(probe) {
+  const before = utcEpochFromLocalOffset(probe?.before?.localDateTime, probe?.before?.utcOffsetSeconds);
+  const after = utcEpochFromLocalOffset(probe?.after?.localDateTime, probe?.after?.utcOffsetSeconds);
+  return Number.isFinite(before) && Number.isFinite(after) && after - before === 1000;
+}
+
+function jsonValueType(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'number' && !Number.isFinite(value)) return 'invalid';
+  return typeof value;
 }
 
 function crossValidationContractViolations(calendarCase, label) {
@@ -619,6 +676,59 @@ function crossValidationContractViolations(calendarCase, label) {
   const expectedOutputFields = Array.isArray(calendarCase.expectedOutputFields)
     ? calendarCase.expectedOutputFields
     : [];
+  const normalization = crossValidation.normalization;
+  const fieldContracts = isRecord(normalization?.fieldContracts)
+    ? normalization.fieldContracts
+    : {};
+  const normalizedPrecisionSeconds = normalization?.precisionSeconds;
+
+  if (!isRecord(normalization)) {
+    violations.push(`${label}: crossValidation requires normalization object`);
+  } else {
+    if (normalization.timeScale !== 'UTC') {
+      violations.push(`${label}: crossValidation normalization timeScale must be UTC`);
+    }
+    if (!isPositiveInteger(normalizedPrecisionSeconds)) {
+      violations.push(`${label}: crossValidation normalization precisionSeconds must be a positive integer`);
+    } else if (normalizedPrecisionSeconds !== 1) {
+      violations.push(`${label}: crossValidation normalization precisionSeconds must be 1`);
+    }
+    if (!isNonNegativeInteger(normalization.toleranceSeconds)) {
+      violations.push(`${label}: crossValidation normalization toleranceSeconds must be a non-negative integer`);
+    } else if (normalization.toleranceSeconds !== 0) {
+      violations.push(`${label}: crossValidation normalization toleranceSeconds must be 0 for exact comparisons`);
+    }
+    if (!isRecord(normalization.fieldContracts)) {
+      violations.push(`${label}: crossValidation normalization requires fieldContracts object`);
+    }
+  }
+
+  const validFieldContracts = new Map();
+  for (const field of expectedOutputFields) {
+    const contract = fieldContracts[field];
+    if (!isRecord(contract)) {
+      violations.push(`${label}: crossValidation normalization missing field contract for ${field}`);
+      continue;
+    }
+    if (!['string', 'number', 'boolean', 'object', 'array', 'null'].includes(contract.type)) {
+      violations.push(`${label}: crossValidation field contract ${field} has invalid type`);
+      continue;
+    }
+    if (contract.comparison !== 'exact') {
+      violations.push(`${label}: crossValidation field contract ${field} must use exact comparison`);
+      continue;
+    }
+    if (!isPositiveInteger(contract.maximumPrecisionSeconds)) {
+      violations.push(`${label}: crossValidation field contract ${field} requires maximumPrecisionSeconds`);
+      continue;
+    }
+    if (isPositiveInteger(normalizedPrecisionSeconds)
+      && normalizedPrecisionSeconds > contract.maximumPrecisionSeconds) {
+      violations.push(`${label}: crossValidation normalized precision is inadequate for ${field}`);
+      continue;
+    }
+    validFieldContracts.set(field, contract);
+  }
 
   for (const [index, observation] of crossValidation.observations.entries()) {
     const observationLabel = `${label}: crossValidation observation ${index + 1}`;
@@ -642,13 +752,27 @@ function crossValidationContractViolations(calendarCase, label) {
       for (const field of missingFields) {
         violations.push(`${observationLabel} output missing ${field}`);
       }
+      for (const field of expectedOutputFields) {
+        const contract = validFieldContracts.get(field);
+        if (contract && Object.hasOwn(observation.output, field)
+          && jsonValueType(observation.output[field]) !== contract.type) {
+          violations.push(`${observationLabel} output ${field} must have type ${contract.type}`);
+        }
+      }
       if (missingFields.length === 0) comparableOutputs.push(observation.output);
     }
     if (!isNonEmptyString(observation.timeScale)) {
       violations.push(`${observationLabel} missing timeScale`);
+    } else if (observation.timeScale !== 'UTC') {
+      violations.push(`${observationLabel} timeScale must equal normalized UTC`);
     }
-    if (!isNonEmptyString(observation.precision)) {
-      violations.push(`${observationLabel} missing precision`);
+    if (!isPositiveInteger(observation.precisionSeconds)) {
+      violations.push(`${observationLabel} missing precisionSeconds`);
+    } else if (isPositiveInteger(normalizedPrecisionSeconds)
+      && observation.precisionSeconds !== normalizedPrecisionSeconds) {
+      violations.push(
+        `${observationLabel} precisionSeconds must equal normalized precision ${normalizedPrecisionSeconds}`,
+      );
     }
   }
 
@@ -670,20 +794,35 @@ function crossValidationContractViolations(calendarCase, label) {
 function calendarBoundaryCoverageViolations(document) {
   const violations = [];
   const calendarCases = document.cases.filter(isRecord);
-  const dstProbes = calendarCases
-    .filter((calendarCase) => calendarCase.coverage?.includes('夏令时'))
-    .flatMap((calendarCase) => calendarCase.input?.transitionProbes ?? []);
+  const dstCases = calendarCases
+    .filter((calendarCase) => calendarCase.coverage?.includes('夏令时'));
 
-  for (const year of CALENDAR_REQUIRED_DST_YEARS) {
-    for (const season of CALENDAR_REQUIRED_DST_SEASONS) {
-      const matchingProbe = dstProbes.find((probe) => probe?.year === year && probe?.season === season);
-      if (!matchingProbe) {
-        violations.push(`missing DST transition probe: ${year} ${season}`);
-      } else if (!Array.isArray(matchingProbe.localOffsetDateTimes)
-        || matchingProbe.localOffsetDateTimes.length !== 2
-        || !matchingProbe.localOffsetDateTimes.every(isValidIsoOffsetDateTime)) {
-        violations.push(`DST transition probe ${year} ${season}: requires two frozen local offset date-times`);
-      }
+  for (const calendarCase of dstCases) {
+    const label = isNonEmptyString(calendarCase.id) ? calendarCase.id : 'DST case';
+    if (calendarCase.input?.timeZone !== CALENDAR_DST_TIME_ZONE) {
+      violations.push(`${label}: DST input timeZone must be ${CALENDAR_DST_TIME_ZONE}`);
+    }
+    if (calendarCase.input?.tzdbVersion !== CALENDAR_DST_TZDB_VERSION) {
+      violations.push(`${label}: DST input tzdbVersion must be ${CALENDAR_DST_TZDB_VERSION}`);
+    }
+  }
+
+  const dstProbes = dstCases.flatMap((calendarCase) => (
+    Array.isArray(calendarCase.input?.transitionProbes) ? calendarCase.input.transitionProbes : []
+  ));
+  if (dstProbes.length !== CALENDAR_FROZEN_DST_TRANSITIONS.length) {
+    violations.push(`DST probes must contain exactly ${CALENDAR_FROZEN_DST_TRANSITIONS.length} frozen transitions`);
+  }
+  for (const expectedProbe of CALENDAR_FROZEN_DST_TRANSITIONS) {
+    const matchingProbe = dstProbes.find((probe) => (
+      probe?.year === expectedProbe.year && probe?.season === expectedProbe.season
+    ));
+    if (!matchingProbe) {
+      violations.push(`missing DST transition probe: ${expectedProbe.year} ${expectedProbe.season}`);
+    } else if (!isDeepStrictEqual(matchingProbe, expectedProbe) || !isOneSecondDstTransition(matchingProbe)) {
+      violations.push(
+        `DST transition probe ${expectedProbe.year} ${expectedProbe.season} must match frozen IANA 2026c transition`,
+      );
     }
   }
 
@@ -837,8 +976,8 @@ function calendarGoldenCasesFixture() {
 
   const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
   dstCase.input = {
-    timeZone: 'Asia/Shanghai',
-    tzdbVersion: '2026c',
+    timeZone: CALENDAR_DST_TIME_ZONE,
+    tzdbVersion: CALENDAR_DST_TZDB_VERSION,
     transitionProbes: calendarDstTransitionProbes(),
   };
 
@@ -883,24 +1022,7 @@ function calendarGoldenCasesFixture() {
 }
 
 function calendarDstTransitionProbes() {
-  return [
-    ['1986-05-04T01:59:59+08:00', '1986-05-04T03:00:00+09:00'],
-    ['1986-09-14T01:59:59+09:00', '1986-09-14T01:00:00+08:00'],
-    ['1987-04-12T01:59:59+08:00', '1987-04-12T03:00:00+09:00'],
-    ['1987-09-13T01:59:59+09:00', '1987-09-13T01:00:00+08:00'],
-    ['1988-04-17T01:59:59+08:00', '1988-04-17T03:00:00+09:00'],
-    ['1988-09-11T01:59:59+09:00', '1988-09-11T01:00:00+08:00'],
-    ['1989-04-16T01:59:59+08:00', '1989-04-16T03:00:00+09:00'],
-    ['1989-09-17T01:59:59+09:00', '1989-09-17T01:00:00+08:00'],
-    ['1990-04-15T01:59:59+08:00', '1990-04-15T03:00:00+09:00'],
-    ['1990-09-16T01:59:59+09:00', '1990-09-16T01:00:00+08:00'],
-    ['1991-04-14T01:59:59+08:00', '1991-04-14T03:00:00+09:00'],
-    ['1991-09-15T01:59:59+09:00', '1991-09-15T01:00:00+08:00'],
-  ].map(([before, after], index) => ({
-    year: CALENDAR_REQUIRED_DST_YEARS[Math.floor(index / 2)],
-    season: index % 2 === 0 ? 'spring' : 'autumn',
-    localOffsetDateTimes: [before, after],
-  }));
+  return JSON.parse(JSON.stringify(CALENDAR_FROZEN_DST_TRANSITIONS));
 }
 
 function calendarTrueSolarInput(probe, civilDateTime) {
@@ -921,11 +1043,23 @@ function crossValidatedCalendarGoldenCasesFixture() {
   calendarCase.crossValidation = {
     frozenInput: JSON.parse(JSON.stringify(calendarCase.input)),
     comparisonConclusion: 'match',
+    normalization: {
+      timeScale: 'UTC',
+      precisionSeconds: 1,
+      toleranceSeconds: 0,
+      fieldContracts: {
+        sampleField: {
+          type: 'string',
+          comparison: 'exact',
+          maximumPrecisionSeconds: 1,
+        },
+      },
+    },
     observations: calendarCase.sources.map((source) => ({
       sourceId: source.id,
       output: { sampleField: 'matching fixture output' },
       timeScale: 'UTC',
-      precision: '1 second',
+      precisionSeconds: 1,
     })),
   };
   return fixture;
@@ -1013,7 +1147,7 @@ describe('professional rebuild research artifacts', () => {
     calendarCase.crossValidation.observations[0].sourceId = 'unknown-source';
     delete calendarCase.crossValidation.observations[0].output.sampleField;
     calendarCase.crossValidation.observations[0].timeScale = '';
-    calendarCase.crossValidation.observations[1].precision = '';
+    calendarCase.crossValidation.observations[1].precisionSeconds = null;
 
     expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
       'fixture-春节: crossValidation.frozenInput must equal input',
@@ -1021,8 +1155,45 @@ describe('professional rebuild research artifacts', () => {
       'fixture-春节: crossValidation observation 1 references an unknown source',
       'fixture-春节: crossValidation observation 1 output missing sampleField',
       'fixture-春节: crossValidation observation 1 missing timeScale',
-      'fixture-春节: crossValidation observation 2 missing precision',
+      'fixture-春节: crossValidation observation 2 missing precisionSeconds',
     ]));
+  });
+
+  it('requires UTC-normalized observations with the frozen precision and field comparability contract', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.crossValidation.observations[1].timeScale = 'Asia/Shanghai';
+    calendarCase.crossValidation.observations[1].precisionSeconds = 86400;
+    delete calendarCase.crossValidation.normalization.fieldContracts.sampleField;
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-春节: crossValidation observation 2 timeScale must equal normalized UTC',
+      'fixture-春节: crossValidation observation 2 precisionSeconds must equal normalized precision 1',
+      'fixture-春节: crossValidation normalization missing field contract for sampleField',
+    ]));
+  });
+
+  it('rejects a uniformly declared but day-level cross-validation precision', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.crossValidation.normalization.precisionSeconds = 86400;
+    calendarCase.crossValidation.normalization.fieldContracts.sampleField.maximumPrecisionSeconds = 86400;
+    for (const observation of calendarCase.crossValidation.observations) {
+      observation.precisionSeconds = 86400;
+    }
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: crossValidation normalization precisionSeconds must be 1',
+    );
+  });
+
+  it('rejects an observation whose output does not match the declared field type', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    fixture.cases[0].crossValidation.observations[1].output.sampleField = 42;
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: crossValidation observation 2 output sampleField must have type string',
+    );
   });
 
   it('rejects cross-validation output disagreements and requires observations from separate groups', () => {
@@ -1067,13 +1238,49 @@ describe('professional rebuild research artifacts', () => {
     );
   });
 
-  it('requires each DST probe to record two valid offset local date-times', () => {
+  it('requires each DST probe to retain its frozen local times and offsets', () => {
     const fixture = calendarGoldenCasesFixture();
     const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
-    dstCase.input.transitionProbes[0].localOffsetDateTimes[0] = 'not-a-local-offset-date-time';
+    dstCase.input.transitionProbes[0].before.localDateTime = 'not-a-local-date-time';
 
     expect(calendarGoldenCasesContractViolations(fixture)).toContain(
-      'DST transition probe 1986 spring: requires two frozen local offset date-times',
+      'DST transition probe 1986 spring must match frozen IANA 2026c transition',
+    );
+  });
+
+  it('requires the frozen Asia/Shanghai tzdata2026c context for the historical DST probes', () => {
+    const fixture = calendarGoldenCasesFixture();
+    const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
+    dstCase.input.timeZone = 'Asia/Tokyo';
+    dstCase.input.tzdbVersion = '2026b';
+    dstCase.input.transitionProbes = JSON.parse(JSON.stringify(CALENDAR_FROZEN_DST_TRANSITIONS));
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-夏令时: DST input timeZone must be Asia/Shanghai',
+      'fixture-夏令时: DST input tzdbVersion must be 2026c',
+    ]));
+  });
+
+  it('rejects a well-formed but non-frozen DST transition and arbitrary direction label', () => {
+    const fixture = calendarGoldenCasesFixture();
+    const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
+    dstCase.input.transitionProbes = JSON.parse(JSON.stringify(CALENDAR_FROZEN_DST_TRANSITIONS));
+    dstCase.input.transitionProbes[0] = {
+      ...dstCase.input.transitionProbes[0],
+      transitionDirection: 'arbitrary-direction',
+      transitionLocalBoundary: '1986-05-04T01:00:00',
+      before: {
+        localDateTime: '1986-05-04T00:59:59',
+        utcOffsetSeconds: 28800,
+      },
+      after: {
+        localDateTime: '1986-05-04T01:00:00',
+        utcOffsetSeconds: 28800,
+      },
+    };
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'DST transition probe 1986 spring must match frozen IANA 2026c transition',
     );
   });
 

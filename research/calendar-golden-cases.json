@@ -182,98 +182,98 @@
           {
             "year": 1986,
             "season": "spring",
-            "localOffsetDateTimes": [
-              "1986-05-04T01:59:59+08:00",
-              "1986-05-04T03:00:00+09:00"
-            ]
+            "transitionDirection": "spring-forward",
+            "transitionLocalBoundary": "1986-05-04T02:00:00",
+            "before": { "localDateTime": "1986-05-04T01:59:59", "utcOffsetSeconds": 28800 },
+            "after": { "localDateTime": "1986-05-04T03:00:00", "utcOffsetSeconds": 32400 }
           },
           {
             "year": 1986,
             "season": "autumn",
-            "localOffsetDateTimes": [
-              "1986-09-14T01:59:59+09:00",
-              "1986-09-14T01:00:00+08:00"
-            ]
+            "transitionDirection": "autumn-backward",
+            "transitionLocalBoundary": "1986-09-14T02:00:00",
+            "before": { "localDateTime": "1986-09-14T01:59:59", "utcOffsetSeconds": 32400 },
+            "after": { "localDateTime": "1986-09-14T01:00:00", "utcOffsetSeconds": 28800 }
           },
           {
             "year": 1987,
             "season": "spring",
-            "localOffsetDateTimes": [
-              "1987-04-12T01:59:59+08:00",
-              "1987-04-12T03:00:00+09:00"
-            ]
+            "transitionDirection": "spring-forward",
+            "transitionLocalBoundary": "1987-04-12T02:00:00",
+            "before": { "localDateTime": "1987-04-12T01:59:59", "utcOffsetSeconds": 28800 },
+            "after": { "localDateTime": "1987-04-12T03:00:00", "utcOffsetSeconds": 32400 }
           },
           {
             "year": 1987,
             "season": "autumn",
-            "localOffsetDateTimes": [
-              "1987-09-13T01:59:59+09:00",
-              "1987-09-13T01:00:00+08:00"
-            ]
+            "transitionDirection": "autumn-backward",
+            "transitionLocalBoundary": "1987-09-13T02:00:00",
+            "before": { "localDateTime": "1987-09-13T01:59:59", "utcOffsetSeconds": 32400 },
+            "after": { "localDateTime": "1987-09-13T01:00:00", "utcOffsetSeconds": 28800 }
           },
           {
             "year": 1988,
             "season": "spring",
-            "localOffsetDateTimes": [
-              "1988-04-17T01:59:59+08:00",
-              "1988-04-17T03:00:00+09:00"
-            ]
+            "transitionDirection": "spring-forward",
+            "transitionLocalBoundary": "1988-04-17T02:00:00",
+            "before": { "localDateTime": "1988-04-17T01:59:59", "utcOffsetSeconds": 28800 },
+            "after": { "localDateTime": "1988-04-17T03:00:00", "utcOffsetSeconds": 32400 }
           },
           {
             "year": 1988,
             "season": "autumn",
-            "localOffsetDateTimes": [
-              "1988-09-11T01:59:59+09:00",
-              "1988-09-11T01:00:00+08:00"
-            ]
+            "transitionDirection": "autumn-backward",
+            "transitionLocalBoundary": "1988-09-11T02:00:00",
+            "before": { "localDateTime": "1988-09-11T01:59:59", "utcOffsetSeconds": 32400 },
+            "after": { "localDateTime": "1988-09-11T01:00:00", "utcOffsetSeconds": 28800 }
           },
           {
             "year": 1989,
             "season": "spring",
-            "localOffsetDateTimes": [
-              "1989-04-16T01:59:59+08:00",
-              "1989-04-16T03:00:00+09:00"
-            ]
+            "transitionDirection": "spring-forward",
+            "transitionLocalBoundary": "1989-04-16T02:00:00",
+            "before": { "localDateTime": "1989-04-16T01:59:59", "utcOffsetSeconds": 28800 },
+            "after": { "localDateTime": "1989-04-16T03:00:00", "utcOffsetSeconds": 32400 }
           },
           {
             "year": 1989,
             "season": "autumn",
-            "localOffsetDateTimes": [
-              "1989-09-17T01:59:59+09:00",
-              "1989-09-17T01:00:00+08:00"
-            ]
+            "transitionDirection": "autumn-backward",
+            "transitionLocalBoundary": "1989-09-17T02:00:00",
+            "before": { "localDateTime": "1989-09-17T01:59:59", "utcOffsetSeconds": 32400 },
+            "after": { "localDateTime": "1989-09-17T01:00:00", "utcOffsetSeconds": 28800 }
           },
           {
             "year": 1990,
             "season": "spring",
-            "localOffsetDateTimes": [
-              "1990-04-15T01:59:59+08:00",
-              "1990-04-15T03:00:00+09:00"
-            ]
+            "transitionDirection": "spring-forward",
+            "transitionLocalBoundary": "1990-04-15T02:00:00",
+            "before": { "localDateTime": "1990-04-15T01:59:59", "utcOffsetSeconds": 28800 },
+            "after": { "localDateTime": "1990-04-15T03:00:00", "utcOffsetSeconds": 32400 }
           },
           {
             "year": 1990,
             "season": "autumn",
-            "localOffsetDateTimes": [
-              "1990-09-16T01:59:59+09:00",
-              "1990-09-16T01:00:00+08:00"
-            ]
+            "transitionDirection": "autumn-backward",
+            "transitionLocalBoundary": "1990-09-16T02:00:00",
+            "before": { "localDateTime": "1990-09-16T01:59:59", "utcOffsetSeconds": 32400 },
+            "after": { "localDateTime": "1990-09-16T01:00:00", "utcOffsetSeconds": 28800 }
           },
           {
             "year": 1991,
             "season": "spring",
-            "localOffsetDateTimes": [
-              "1991-04-14T01:59:59+08:00",
-              "1991-04-14T03:00:00+09:00"
-            ]
+            "transitionDirection": "spring-forward",
+            "transitionLocalBoundary": "1991-04-14T02:00:00",
+            "before": { "localDateTime": "1991-04-14T01:59:59", "utcOffsetSeconds": 28800 },
+            "after": { "localDateTime": "1991-04-14T03:00:00", "utcOffsetSeconds": 32400 }
           },
           {
             "year": 1991,
             "season": "autumn",
-            "localOffsetDateTimes": [
-              "1991-09-15T01:59:59+09:00",
-              "1991-09-15T01:00:00+08:00"
-            ]
+            "transitionDirection": "autumn-backward",
+            "transitionLocalBoundary": "1991-09-15T02:00:00",
+            "before": { "localDateTime": "1991-09-15T01:59:59", "utcOffsetSeconds": 32400 },
+            "after": { "localDateTime": "1991-09-15T01:00:00", "utcOffsetSeconds": 28800 }
           }
         ]
       },
