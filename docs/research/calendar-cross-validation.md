@@ -43,7 +43,7 @@ HKO API 与 HKO 节气页、IANA 原始文件与同版 tarball、以及同一库
 
 每次比较先冻结输入，再把可比较瞬间归一为 UTC；同时保存原始本地时间、`Asia/Shanghai` 或其他 IANA ID、tzdb 版本、时标、坐标基准、源输出原文与精度。不得先四舍五入到日期或分钟再宣称一致。
 
-任何标记为 `cross-validated` 的结构化案例必须以 `crossValidation.normalization` 明示 `timeScale: "UTC"`、固定为 `1` 的 `precisionSeconds`、`toleranceSeconds: 0`，并为每个预期输出字段提供 `fieldContracts`（JSON 类型、`exact` 比较方式和最大允许精度）。每条观察记录必须使用同一 UTC 时标和同一秒级归一化精度，且其输出类型与字段契约相符；时标不同、精度未知或更粗、字段类型不明时不得写入 `match`。这是一项机器门禁，不把单源或同源资料升格为独立验证。
+任何标记为 `cross-validated` 的结构化案例必须以 `crossValidation.normalization` 明示 `timeScale: "UTC"`、固定为 `1` 的 `precisionSeconds`、`toleranceSeconds: 0`，并为每个预期输出字段提供 `fieldContracts`。这里的 UTC、1 秒和零容差描述冻结比较输入及瞬时量的统一归一化，不给农历年、月、日、闰标记、布尔或文本等离散输出伪造“1 秒精度”。每个字段契约都要声明 JSON `type`、`comparison: "exact"` 和 `valueKind`：`discrete` 只做类型与精确值比较，不得强制填写 `maximumPrecisionSeconds`；`instant` 才必须额外声明 `timeScale: "UTC"` 和正整数 `maximumPrecisionSeconds`。每条观察记录仍必须使用同一 UTC 时标和同一归一化精度，且输出键集合、类型和值与字段契约相符；时标不同、精度未知或更粗、字段类型不明时不得写入 `match`。这是一项机器门禁，不把单源或同源资料升格为独立验证。
 
 | 输出类别 | 比较方法 | 立即阻断发布的差异 |
 | --- | --- | --- |
