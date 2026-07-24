@@ -360,8 +360,51 @@ const RESEARCH_BLOCKED_ASSETS = ['当前字库', '当前经纬度数据'];
 const RESEARCH_QUESTION_CONTRACTS = [
   { id: 'Q-01', title: '当前字库、笔画、字义、五行与拼音链路' },
   { id: 'Q-02', title: '行政区与经纬度' },
+  { id: 'Q-03', title: '历法边界与传统规则文本' },
+  { id: 'Q-04', title: '历法与时间 golden case 的独立输出与安全降级' },
+  { id: 'Q-05', title: '传统文本与规则取证' },
+  { id: 'Q-06', title: '同类产品公开声明与隐私证据限制' },
 ];
-const RESEARCH_QUESTION_FIELDS = ['直接证据', '替代获取路径', '验证方法', '关闭条件'];
+const RESEARCH_QUESTION_FIELDS = [
+  '直接证据', '版本或日期', '缺口', '替代获取路径', '验证方法', '关闭条件',
+];
+const TRADITIONAL_RULE_MODULES = ['子平八字', '五格', '三才', '生肖', '神煞', '大运', '流年'];
+const TRADITIONAL_RULE_HEADERS = [
+  '模块', '来源候选/缺口', '直接 URL', '版本/位置', '流派', '所需证据等级',
+  '与姓名选择的关系', '生产状态', '争议', 'Alpha 决定', '产品显示约束',
+];
+const TRADITIONAL_RULE_ALLOWED_STATUS = new Map([
+  ['子平八字', '研究候选'],
+  ['五格', '阻塞'],
+  ['三才', '阻塞'],
+  ['生肖', '阻塞'],
+  ['神煞', '阻塞'],
+  ['大运', '阻塞'],
+  ['流年', '阻塞'],
+]);
+const TRADITIONAL_PRODUCT_BOUNDARIES = [
+  '传统解释是文化解释。',
+  '每个模块独立取证、独立关闭。',
+  '不得输出不透明综合吉凶分。',
+  '不得作确定性改命或科学预测承诺。',
+  'Alpha 当前不得启用任何未关闭规则。',
+  '子平八字的“研究候选”不等于生产规则。',
+  '成人改名与新生儿场景不得混用。',
+];
+const COMPETITOR_AUDIT_HEADERS = [
+  '产品/页面', '直接 URL', '访问日期', '可观察流程', '公开来源/声明', '隐私观察',
+  '可解释性', '可借鉴边界', '禁止复制内容', '证据状态',
+];
+const COMPETITOR_AUDIT_STATUSES = ['已核验公开页', '入口候选（未核验）'];
+const COMPETITOR_AUDIT_BOUNDARIES = [
+  '不得复制评分。',
+  '不得复制字库。',
+  '不得复制文案。',
+  '不爬取。',
+  '不批量采集。',
+  '不把商业结论作规则真值。',
+];
+const COMPETITOR_MAX_VISIT_DATE = '2026-07-25';
 
 function markdownTable(headers, rows) {
   return [
@@ -405,16 +448,88 @@ function ledgerRows() {
   ];
 }
 
-function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五行与拼音链路', q02Title = '行政区与经纬度', q01Status = '阻塞', q02Status = '阻塞', q01Fields = RESEARCH_QUESTION_FIELDS, q02Fields = RESEARCH_QUESTION_FIELDS, appendix = '' } = {}) {
+function traditionalRuleRows() {
+  return TRADITIONAL_RULE_MODULES.map((module) => [
+    module,
+    `${module} 来源候选`,
+    `https://example.test/traditions/${encodeURIComponent(module)}`,
+    '固定版本第 1 页',
+    `${module}流派`,
+    '二级且规则级定位',
+    '只提供独立文化解释，不自动决定姓名选择',
+    TRADITIONAL_RULE_ALLOWED_STATUS.get(module),
+    '存在口径与流派争议',
+    'Alpha 不启用',
+    '独立显示来源、争议与限制',
+  ]);
+}
+
+function traditionalRuleFixture({
+  rows = traditionalRuleRows(),
+  sectionTitle = '模块记录',
+  productBoundaries = TRADITIONAL_PRODUCT_BOUNDARIES,
+  appendix = '',
+} = {}) {
+  return [
+    '# 传统规则矩阵',
+    `## ${sectionTitle}`,
+    markdownTable(TRADITIONAL_RULE_HEADERS, rows),
+    '## 产品边界',
+    productBoundaries.join('\n'),
+    appendix,
+  ].filter(Boolean).join('\n\n');
+}
+
+function competitorAuditRows() {
+  return ['甲产品/公开流程页', '乙产品/公开说明页', '丙产品/隐私页'].map((page, index) => [
+    page,
+    `https://competitor-${index + 1}.example.test/public`,
+    '2026-07-25',
+    '公开页面可观察到输入、处理与结果入口',
+    '只记录页面公开声明，不作传统事实来源',
+    '只记录页面可见的收集声明，未测试后台行为',
+    '记录是否逐项解释以及未观察到的内容',
+    '只借鉴信息分层与风险提示',
+    '不得复制评分、字库、文案、报告模板或营销内容',
+    '已核验公开页',
+  ]);
+}
+
+function competitorAuditFixture({
+  rows = competitorAuditRows(),
+  sectionTitle = '公开页面记录',
+  auditBoundaries = COMPETITOR_AUDIT_BOUNDARIES,
+  appendix = '',
+} = {}) {
+  return [
+    '# 同类产品审计',
+    `## ${sectionTitle}`,
+    markdownTable(COMPETITOR_AUDIT_HEADERS, rows),
+    '## 审计边界',
+    auditBoundaries.join('\n'),
+    appendix,
+  ].filter(Boolean).join('\n\n');
+}
+
+function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五行与拼音链路', q02Title = '行政区与经纬度', q01Status = '阻塞', q02Status = '阻塞', q01Fields = RESEARCH_QUESTION_FIELDS, q02Fields = RESEARCH_QUESTION_FIELDS, questionOverrides = {}, appendix = '' } = {}) {
   const section = (id, title, status, fields) => [
     `### ${id}：${title}`,
     `状态：${status}。`,
     ...fields.map((field) => `- ${field}：${id} 的值`),
   ].join('\n\n');
+  const sections = RESEARCH_QUESTION_CONTRACTS.map(({ id, title }) => {
+    const override = questionOverrides[id] ?? {};
+    if (id === 'Q-01') {
+      return section(id, override.title ?? q01Title, override.status ?? q01Status, override.fields ?? q01Fields);
+    }
+    if (id === 'Q-02') {
+      return section(id, override.title ?? q02Title, override.status ?? q02Status, override.fields ?? q02Fields);
+    }
+    return section(id, override.title ?? title, override.status ?? '阻塞', override.fields ?? RESEARCH_QUESTION_FIELDS);
+  });
   return [
     '# 开放问题',
-    section('Q-01', q01Title, q01Status, q01Fields),
-    section('Q-02', q02Title, q02Status, q02Fields),
+    ...sections,
     appendix,
   ].filter(Boolean).join('\n\n');
 }
@@ -475,6 +590,122 @@ function catalogRecords(markdown) {
 
 function ledgerRecords(markdown) {
   return exactTableRecords(markdown, '## 台账记录', RESEARCH_LEDGER_HEADERS, '台账记录');
+}
+
+function traditionalRuleRecords(markdown) {
+  return exactTableRecords(markdown, '## 模块记录', TRADITIONAL_RULE_HEADERS, '模块记录');
+}
+
+function competitorAuditRecords(markdown) {
+  return exactTableRecords(markdown, '## 公开页面记录', COMPETITOR_AUDIT_HEADERS, '公开页面记录');
+}
+
+function exactSectionLineViolations(markdown, heading, requiredLines, label) {
+  const section = exactMarkdownSection(markdown, heading);
+  if (section.error) return [section.error];
+  const violations = [];
+  for (const requiredLine of requiredLines) {
+    const count = section.lines.filter((line) => line === requiredLine).length;
+    if (count !== 1) violations.push(`${label}: expected exactly one line: ${requiredLine}`);
+  }
+  return violations;
+}
+
+function traditionalRuleContractViolations(markdown) {
+  const { error, records } = traditionalRuleRecords(markdown);
+  if (error) return [error];
+  const violations = [];
+
+  if (records.length !== TRADITIONAL_RULE_MODULES.length) {
+    violations.push(`模块记录: expected exactly ${TRADITIONAL_RULE_MODULES.length} rows, found ${records.length}`);
+  }
+  for (const module of TRADITIONAL_RULE_MODULES) {
+    const matchingRecords = records.filter(([recordedModule]) => recordedModule === module);
+    if (matchingRecords.length !== 1) {
+      violations.push(`${module}: expected exactly one module record, found ${matchingRecords.length}`);
+      continue;
+    }
+    const record = matchingRecords[0];
+    for (const [fieldIndex, field] of TRADITIONAL_RULE_HEADERS.entries()) {
+      if (fieldIndex > 0 && !record[fieldIndex]) violations.push(`${module}: missing ${field}`);
+    }
+    if (!normalizeDirectHttpUrl(record[2]) && !`${record[1]} ${record[2]}`.includes('缺口')) {
+      violations.push(`${module}: requires a direct HTTP(S) URL or an explicit source gap`);
+    }
+    const expectedStatus = TRADITIONAL_RULE_ALLOWED_STATUS.get(module);
+    if (record[7] !== expectedStatus) {
+      violations.push(`${module}: expected 生产状态为${expectedStatus}`);
+    }
+    if (!record[9]?.includes('不启用')) {
+      violations.push(`${module}: Alpha 决定必须明确不启用`);
+    }
+    if (/生产启用|已确认/.test(record.join(' '))) {
+      violations.push(`${module}: must not claim production enablement or confirmation`);
+    }
+  }
+  for (const [rowIndex, [module]] of records.entries()) {
+    if (!TRADITIONAL_RULE_MODULES.includes(module)) {
+      violations.push(`模块记录 row ${rowIndex + 1}: unexpected module ${module || '(empty)'}`);
+    }
+  }
+  violations.push(...exactSectionLineViolations(
+    markdown,
+    '## 产品边界',
+    TRADITIONAL_PRODUCT_BOUNDARIES,
+    '产品边界',
+  ));
+  return violations;
+}
+
+function competitorAuditContractViolations(markdown) {
+  const { error, records } = competitorAuditRecords(markdown);
+  if (error) return [error];
+  const violations = [];
+
+  if (records.length < 3 || records.length > 5) {
+    violations.push(`公开页面记录: expected 3 to 5 rows, found ${records.length}`);
+  }
+  const labels = records.map(([label]) => label);
+  for (const label of new Set(labels.filter(Boolean))) {
+    const count = labels.filter((candidate) => candidate === label).length;
+    if (count !== 1) violations.push(`${label}: expected a unique product/page record, found ${count}`);
+  }
+  const normalizedUrls = new Map();
+  for (const [rowIndex, cells] of records.entries()) {
+    const label = cells[0] || `row ${rowIndex + 1}`;
+    for (const [fieldIndex, field] of COMPETITOR_AUDIT_HEADERS.entries()) {
+      if (!cells[fieldIndex]) violations.push(`${label}: missing ${field}`);
+    }
+    const normalizedUrl = normalizeDirectHttpUrl(cells[1]);
+    if (!normalizedUrl) {
+      violations.push(`${label}: invalid 直接 URL`);
+    } else {
+      const existingLabel = normalizedUrls.get(normalizedUrl);
+      if (existingLabel) {
+        violations.push(`${label}: duplicate direct URL already used by ${existingLabel}`);
+      } else {
+        normalizedUrls.set(normalizedUrl, label);
+      }
+    }
+    if (!isValidIsoCalendarDate(cells[2])) {
+      violations.push(`${label}: invalid 访问日期`);
+    } else if (cells[2] > COMPETITOR_MAX_VISIT_DATE) {
+      violations.push(`${label}: 访问日期 must not be later than ${COMPETITOR_MAX_VISIT_DATE}`);
+    }
+    if (cells[9] && !COMPETITOR_AUDIT_STATUSES.includes(cells[9])) {
+      violations.push(`${label}: invalid 证据状态`);
+    }
+    if (cells[8] && !/不得复制/.test(cells[8])) {
+      violations.push(`${label}: 禁止复制内容 must explicitly prohibit copying`);
+    }
+  }
+  violations.push(...exactSectionLineViolations(
+    markdown,
+    '## 审计边界',
+    COMPETITOR_AUDIT_BOUNDARIES,
+    '审计边界',
+  ));
+  return violations;
 }
 
 function implementationCandidateContractViolations(asset, record) {
@@ -579,13 +810,14 @@ function openQuestionsContractViolations(markdown) {
     }
     const section = question.lines;
 
-    const statusLine = section.find((line) => /^状态：/.test(line));
-    if (!/^状态：阻塞(?:。)?$/.test(statusLine ?? '')) {
+    const statusLines = section.filter((line) => /^状态：/.test(line));
+    if (statusLines.length !== 1 || statusLines[0] !== '状态：阻塞。') {
       violations.push(`${label}: expected 状态为阻塞`);
     }
     for (const field of RESEARCH_QUESTION_FIELDS) {
       const fieldPrefix = `- ${field}：`;
-      if (!section.some((line) => line.startsWith(fieldPrefix) && line.slice(fieldPrefix.length).trim())) {
+      const matchingFields = section.filter((line) => line.startsWith(fieldPrefix));
+      if (matchingFields.length !== 1 || !matchingFields[0].slice(fieldPrefix.length).trim()) {
         violations.push(`${label}: missing ${field}`);
       }
     }
@@ -1751,7 +1983,7 @@ describe('professional rebuild research artifacts', () => {
       .toContain('duplicate exact ## 台账记录 section: found 2');
   });
 
-  it('rejects duplicate exact Q-01 and Q-02 headings', () => {
+  it('rejects duplicate exact open-question headings', () => {
     const duplicateQuestions = `${openQuestionsFixture()}\n\n${openQuestionsFixture()}`;
     const violations = openQuestionsContractViolations(duplicateQuestions);
 
@@ -1837,6 +2069,110 @@ describe('professional rebuild research artifacts', () => {
       q01Status: '候选',
       appendix: '## 附录\n\n状态：阻塞；直接证据；替代获取路径；验证方法；关闭条件。',
     }))).toContain('Q-01：当前字库、笔画、字义、五行与拼音链路: expected 状态为阻塞');
+  });
+
+  it('requires a seven-module traditional-rule matrix with frozen research statuses', async () => {
+    const matrix = await read('docs/research/traditional-rule-matrix.md');
+
+    expect(traditionalRuleContractViolations(matrix)).toEqual([]);
+  });
+
+  it('rejects duplicate, extra, enabled, or untraceable traditional module records', () => {
+    const rows = traditionalRuleRows();
+    rows.push([...rows.find(([module]) => module === '五格')]);
+    rows.find(([module]) => module === '子平八字')[7] = '已确认';
+    rows.find(([module]) => module === '生肖')[2] = '';
+    rows.find(([module]) => module === '生肖')[1] = '只有���糊来源线索';
+
+    const violations = traditionalRuleContractViolations(traditionalRuleFixture({ rows }));
+    expect(violations).toEqual(expect.arrayContaining([
+      '模块记录: expected exactly 7 rows, found 8',
+      '五格: expected exactly one module record, found 2',
+      '子平八字: expected 生产状态为研究候选',
+      '子平八字: must not claim production enablement or confirmation',
+      '生肖: missing 直接 URL',
+      '生肖: requires a direct HTTP(S) URL or an explicit source gap',
+    ]));
+  });
+
+  it('accepts an explicit source gap but does not accept product boundaries moved to an appendix', () => {
+    const rows = traditionalRuleRows();
+    const zodiac = rows.find(([module]) => module === '生肖');
+    zodiac[1] = '可靠版本与规则级定位缺口';
+    zodiac[2] = '缺口：尚无可引用直接 URL';
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual([]);
+
+    const requiredBoundary = TRADITIONAL_PRODUCT_BOUNDARIES[0];
+    const misplaced = traditionalRuleFixture({
+      productBoundaries: TRADITIONAL_PRODUCT_BOUNDARIES.slice(1),
+      appendix: `## 附录\n\n${requiredBoundary}`,
+    });
+    expect(traditionalRuleContractViolations(misplaced))
+      .toContain(`产品边界: expected exactly one line: ${requiredBoundary}`);
+  });
+
+  it('requires 3 to 5 traceable first-party competitor-page observations', async () => {
+    const audit = await read('docs/research/competitor-audit.md');
+
+    expect(competitorAuditContractViolations(audit)).toEqual([]);
+  });
+
+  it('rejects duplicate competitor pages, incomplete rows, invalid dates, and unsupported statuses', () => {
+    const rows = competitorAuditRows();
+    rows[1][0] = rows[0][0];
+    rows[1][1] = rows[0][1];
+    rows[1][5] = '';
+    rows[1][9] = '已确认真值';
+    rows[2][2] = '2026-02-30';
+    rows[2][8] = '可以学习内容';
+
+    const violations = competitorAuditContractViolations(competitorAuditFixture({ rows }));
+    expect(violations).toEqual(expect.arrayContaining([
+      '甲产品/公开流程页: expected a unique product/page record, found 2',
+      '甲产品/公开流程页: duplicate direct URL already used by 甲产品/公开流程页',
+      '甲产品/公开流程页: missing 隐私观察',
+      '甲产品/公开流程页: invalid 证据状态',
+      '丙产品/隐私页: invalid 访问日期',
+      '丙产品/隐私页: 禁止复制内容 must explicitly prohibit copying',
+    ]));
+  });
+
+  it('rejects competitor audit principles that exist only in an appendix or wrong section', () => {
+    const requiredBoundary = COMPETITOR_AUDIT_BOUNDARIES[0];
+    const misplaced = competitorAuditFixture({
+      auditBoundaries: COMPETITOR_AUDIT_BOUNDARIES.slice(1),
+      appendix: `## 附录\n\n${requiredBoundary}`,
+    });
+    expect(competitorAuditContractViolations(misplaced))
+      .toContain(`审计边界: expected exactly one line: ${requiredBoundary}`);
+
+    expect(competitorAuditContractViolations(competitorAuditFixture({ sectionTitle: '附录' })))
+      .toContain('missing exact ## 公开页面记录 section');
+  });
+
+  it('locks Q-05 and Q-06 to exact headings, fields, and blocked status', async () => {
+    const questions = await read('docs/research/open-questions.md');
+    const violations = openQuestionsContractViolations(questions);
+
+    expect(violations).not.toContain('missing exact ### Q-05：传统文本与规则取证 section');
+    expect(violations).not.toContain('missing exact ### Q-06：同类产品公开声明与隐私证据限制 section');
+    expect(violations.filter((violation) => /Q-0[56]/.test(violation))).toEqual([]);
+  });
+
+  it('rejects Q-05/Q-06 evidence moved to an appendix, duplicate fields, or non-blocked status', () => {
+    const q05Fields = RESEARCH_QUESTION_FIELDS.filter((field) => field !== '缺口');
+    const fixture = openQuestionsFixture({
+      questionOverrides: {
+        'Q-05': { fields: [...q05Fields, '直接证据'] },
+        'Q-06': { status: '研究候选' },
+      },
+      appendix: '## 附录\n\n- 缺口：散落文字不能补齐 Q-05。',
+    });
+    const violations = openQuestionsContractViolations(fixture);
+
+    expect(violations).toContain('Q-05：传统文本与规则取证: missing 直接证据');
+    expect(violations).toContain('Q-05：传统文本与规则取证: missing 缺口');
+    expect(violations).toContain('Q-06：同类产品公开声明与隐私证据限制: expected 状态为阻塞');
   });
 
   it('keeps source records traceable and blocks opaque legacy datasets', async () => {
