@@ -403,43 +403,63 @@ const TRADITIONAL_VERIFIED_SOURCE_URLS = {
   kumasaki: 'https://ndlsearch.ndl.go.jp/books/R100000002-I000000791028',
   qiongtong: 'https://www.wul.waseda.ac.jp/kotenseki/html/bunko19/bunko19_f0111/',
 };
+const TRADITIONAL_VERSION_CONTRACTS = new Map([
+  ['子平八字', 'NDLBibID 000007566935，1735，12 册；早稻田文庫19 F0111 为另一版本线索'],
+  ['五格', 'NDLBibID 000000791028，實業之日本社，1929-06；未取得可引用规则位置'],
+  ['三才', '同一书目记录，不是第二条独立证据；正文和规则位置未核读'],
+  ['生肖', '未定位版本或位置'],
+  ['神煞', 'NDLBibID 000007566935；仅书目元数据，未定位具体卷页'],
+  ['大运', '《新刊合併官板音義評註淵海子平》5 卷，千頃堂書局，[19--]；无可引用规则页'],
+  ['流年', '仅书目层核验；没有冻结卷页、公式或版本对读'],
+]);
+const TRADITIONAL_ROW_URL_SET_CONTRACTS = new Map([
+  ['子平八字', [
+    [TRADITIONAL_VERIFIED_SOURCE_URLS.sanming],
+    [TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong],
+  ]],
+  ['五格', [[TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki]]],
+  ['三才', [[TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki]]],
+  ['生肖', [[]]],
+  ['神煞', [[TRADITIONAL_VERIFIED_SOURCE_URLS.sanming]]],
+  ['大运', [[TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai]]],
+  ['流年', [[TRADITIONAL_VERIFIED_SOURCE_URLS.sanming]]],
+]);
 const Q05_DIRECT_EVIDENCE_CONTRACT = '传统模块矩阵 `docs/research/traditional-rule-matrix.md`；国立国会图书馆《三命通會12卷》书目 https://ndlsearch.ndl.go.jp/books/R100000002-I000007566935 、《新刊合併官板音義評註淵海子平》书目 https://ndlsearch.ndl.go.jp/books/R100000136-I1970304959960398639 、熊崎健翁《姓名の神秘：運命判斷》书目 https://ndlsearch.ndl.go.jp/books/R100000002-I000000791028 ；早稻田大学《窮通宝鑑欄江綱》馆藏与影像入口 https://www.wul.waseda.ac.jp/kotenseki/html/bunko19/bunko19_f0111/ 。';
 const Q05_VERSION_CONTRACT = '上述直接页面于 2026-07-25 核验；NDL 的《三命通會12卷》记录为 1735、12 册，《淵海子平》候选记录年代为 `[19--]`，《姓名の神秘：運命判斷》记录为 1929-06；早稻田页面馆藏号为“文庫19 F0111”且出版地、出版者不明。中文维基文库 API 同日两次 SSL 连接超时，未取得页面修订 ID。';
 const Q05_CLOSE_CONTRACT = '每个拟启用模块都逐条具备固定文本版本、规则级位置、可复查引文、流派与前提、可执行公式、版本差异、争议、许可/展示边界、规则级冻结黄金样例和独立测试；黄金样例还须与正例、反例和边界测试分别登记，模块可以单独关闭和撤回。未满足前，子平八字最多保持研究候选，其他模块保持阻塞，Alpha 全部不启用。';
 const TRADITIONAL_MODULE_SOURCE_CONTRACTS = new Map([
   ['子平八字', {
     allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming, versionMarker: 'NDLBibID 000007566935' },
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong, versionMarker: '文庫19 F0111' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong },
     ],
   }],
   ['五格', {
     allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki, versionMarker: 'NDLBibID 000000791028' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki },
     ],
   }],
   ['三才', {
     allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki, versionMarker: '同一书目记录' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki },
     ],
   }],
   ['生肖', {
     explicitGap: '缺口：尚无可核验直接 URL',
-    versionMarker: '未定位',
   }],
   ['神煞', {
     allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming, versionMarker: 'NDLBibID 000007566935' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming },
     ],
   }],
   ['大运', {
     allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai, versionMarker: '[19--]' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai },
     ],
   }],
   ['流年', {
     allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming, versionMarker: '仅书目层核验' },
+      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming },
     ],
   }],
 ]);
@@ -540,38 +560,31 @@ function traditionalRuleRows() {
   const sources = new Map([
     ['子平八字', {
       url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
-      version: 'NDLBibID 000007566935',
     }],
     ['五格', {
       url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
-      version: 'NDLBibID 000000791028',
     }],
     ['三才', {
       url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
-      version: '同一书目记录，不是独立证据',
     }],
     ['生肖', {
       url: '缺口：尚无可核验直接 URL',
-      version: '未定位版本或位置',
     }],
     ['神煞', {
       url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
-      version: 'NDLBibID 000007566935',
     }],
     ['大运', {
       url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai,
-      version: '书目年代 [19--]，规则页未定位',
     }],
     ['流年', {
       url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
-      version: '仅书目层核验，规则页未定位',
     }],
   ]);
   return TRADITIONAL_RULE_MODULES.map((module) => [
     module,
     TRADITIONAL_SOURCE_DESCRIPTIONS.get(module),
     sources.get(module).url,
-    sources.get(module).version,
+    TRADITIONAL_VERSION_CONTRACTS.get(module),
     `${module}流派`,
     '至少二级可引用版本与规则级文本，补齐前提、公式、争议、许可和独立测试',
     TRADITIONAL_EVIDENCE_BOUNDARIES.get(module),
@@ -793,6 +806,20 @@ function traditionalRuleContractViolations(markdown) {
     if (record[1] !== TRADITIONAL_SOURCE_DESCRIPTIONS.get(module)) {
       violations.push(`${module}: 来源候选/缺口 must match the frozen research description`);
     }
+    if (record[3] !== TRADITIONAL_VERSION_CONTRACTS.get(module)) {
+      violations.push(`${module}: 版本/位置 must match the frozen research version`);
+    }
+    const observedRowUrls = normalizedHttpUrlsInText(record.join(' '));
+    const rowUrlSetMatches = TRADITIONAL_ROW_URL_SET_CONTRACTS.get(module).some((expectedUrls) => {
+      const normalizedExpectedUrls = new Set(
+        expectedUrls.map((url) => normalizeDirectHttpUrl(url)).filter(Boolean),
+      );
+      return observedRowUrls.size === normalizedExpectedUrls.size
+        && [...normalizedExpectedUrls].every((url) => observedRowUrls.has(url));
+    });
+    if (!rowUrlSetMatches) {
+      violations.push(`${module}: row URL set must match the frozen source set`);
+    }
     if (!TRADITIONAL_REQUIRED_EVIDENCE_PATTERNS.every((pattern) => pattern.test(evidenceRequirement))) {
       violations.push(`${module}: 所需证据等级 must require unresolved rule-level evidence`);
     }
@@ -805,8 +832,6 @@ function traditionalRuleContractViolations(markdown) {
     if (sourceContract.explicitGap) {
       if (record[2] !== sourceContract.explicitGap) {
         violations.push(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
-      } else if (!record[3]?.includes(sourceContract.versionMarker)) {
-        violations.push(`${module}: 版本/位置 missing required marker ${sourceContract.versionMarker}`);
       }
     } else {
       const normalizedUrl = normalizeDirectHttpUrl(record[2]);
@@ -815,8 +840,6 @@ function traditionalRuleContractViolations(markdown) {
       ));
       if (!allowedSource) {
         violations.push(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
-      } else if (!record[3]?.includes(allowedSource.versionMarker)) {
-        violations.push(`${module}: 版本/位置 missing required marker ${allowedSource.versionMarker}`);
       }
     }
     const expectedStatus = TRADITIONAL_RULE_ALLOWED_STATUS.get(module);
@@ -2513,7 +2536,31 @@ describe('professional rebuild research artifacts', () => {
     rows.find(([module]) => module === '子平八字')[3] = '固定版本第 1 页';
 
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
-      .toContain('子平八字: 版本/位置 missing required marker NDLBibID 000007566935');
+      .toContain('子平八字: 版本/位置 must match the frozen research version');
+  });
+
+  it('rejects fabricated version positions and extra URLs hidden elsewhere in a traditional row', () => {
+    const rows = traditionalRuleRows();
+    rows.find(([module]) => module === '子平八字')[3] = 'NDLBibID 000007566935；伪造页码第 999 页；额外来源 https://example.test/unverified';
+
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual(expect.arrayContaining([
+      '子平八字: 版本/位置 must match the frozen research version',
+      '子平八字: row URL set must match the frozen source set',
+    ]));
+  });
+
+  it('rejects valid traditional version markers extended with fabricated digits', () => {
+    const cases = [
+      ['五格', 'NDLBibID 0000007910289'],
+      ['大运', '书目年代 [19--]0，规则页未定位'],
+    ];
+
+    for (const [module, fabricatedVersion] of cases) {
+      const rows = traditionalRuleRows();
+      rows.find(([recordedModule]) => recordedModule === module)[3] = fabricatedVersion;
+      expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })), module)
+        .toContain(`${module}: 版本/位置 must match the frozen research version`);
+    }
   });
 
   it('does not let an approved bibliography URL overstate rule evidence', () => {
@@ -2555,7 +2602,6 @@ describe('professional rebuild research artifacts', () => {
     const rows = traditionalRuleRows();
     const ziping = rows.find(([module]) => module === '子平八字');
     ziping[2] = TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong;
-    ziping[3] = '早稻田大学图书馆，文庫19 F0111；规则页未定位';
 
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual([]);
   });
