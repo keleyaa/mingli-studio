@@ -211,32 +211,62 @@ const ADR_DECISION_BOUNDARY_CASES = [
   {
     name: 'rejects an ASCII suffix after D01',
     fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D01X' }),
-    expected: 'ADR-0001-D01: missing decision block',
+    expectedViolations: [
+      'expected 6 decision IDs, found 5',
+      'ADR-0001-D01: missing decision block',
+    ],
+  },
+  {
+    name: 'rejects a numeric suffix after D01',
+    fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D010' }),
+    expectedViolations: [
+      'expected 6 decision IDs, found 5',
+      'ADR-0001-D01: missing decision block',
+    ],
   },
   {
     name: 'rejects a full-width colon after D01',
     fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D01：标题' }),
-    expected: 'ADR-0001-D01: missing decision block',
+    expectedViolations: [
+      'expected 6 decision IDs, found 5',
+      'ADR-0001-D01: missing decision block',
+    ],
   },
   {
     name: 'rejects Chinese text directly appended to D01',
     fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D01标题' }),
-    expected: 'ADR-0001-D01: missing decision block',
+    expectedViolations: [
+      'expected 6 decision IDs, found 5',
+      'ADR-0001-D01: missing decision block',
+    ],
   },
   {
     name: 'rejects duplicate exact D01 headings',
     fixture: () => adrDecisionFixture({ duplicateD01: true }),
-    expected: 'decision IDs must be unique',
+    expectedViolations: [
+      'expected 6 decision IDs, found 7',
+      'decision IDs must be unique',
+    ],
   },
   {
     name: 'does not absorb D01 constraints after the next third-level heading',
     fixture: () => adrDecisionFixture({ d01TermsLocation: 'next-third' }),
-    expected: 'ADR-0001-D01: missing 成人',
+    expectedViolations: [
+      'ADR-0001-D01: missing 成人',
+      'ADR-0001-D01: missing 正式中文姓名',
+      'ADR-0001-D01: missing 单字姓氏',
+      'ADR-0001-D01: missing 中国大陆',
+    ],
   },
   {
     name: 'does not absorb D01 constraints after the next top-level heading',
     fixture: () => adrDecisionFixture({ d01TermsLocation: 'next-top' }),
-    expected: 'ADR-0001-D01: missing 成人',
+    expectedViolations: [
+      'ADR-0001-D01: missing 成人',
+      'ADR-0001-D01: missing 正式中文姓名',
+      'ADR-0001-D01: missing 单字姓氏',
+      'ADR-0001-D01: missing 中国大陆',
+    ],
   },
 ];
 
@@ -360,9 +390,9 @@ describe('professional rebuild research artifacts', () => {
       .toContain('missing exact ## 决定 section');
   });
 
-  for (const { name, fixture, expected } of ADR_DECISION_BOUNDARY_CASES) {
+  for (const { name, fixture, expectedViolations } of ADR_DECISION_BOUNDARY_CASES) {
     it(name, () => {
-      expect(adrDecisionContractViolations(fixture())).toContain(expected);
+      expect(adrDecisionContractViolations(fixture())).toEqual(expectedViolations);
     });
   }
 
