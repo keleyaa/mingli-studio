@@ -1,17 +1,23 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
-const DOCUMENTS = [
-  'docs/research/README.md',
-  'docs/research/legacy-audit.md',
-  'docs/research/source-catalog.md',
-  'docs/research/data-license-ledger.md',
-  'docs/research/calendar-cross-validation.md',
-  'docs/research/traditional-rule-matrix.md',
-  'docs/research/competitor-audit.md',
-  'docs/research/open-questions.md',
-  'docs/research/baseline-exit-report.md',
-];
+const DOCUMENT_STATES = {
+  'docs/research/README.md': '已确认',
+  'docs/research/legacy-audit.md': '暂定',
+  'docs/research/source-catalog.md': '暂定',
+  'docs/research/data-license-ledger.md': '暂定',
+  'docs/research/calendar-cross-validation.md': '暂定',
+  'docs/research/traditional-rule-matrix.md': '暂定',
+  'docs/research/competitor-audit.md': '暂定',
+  'docs/research/open-questions.md': '暂定',
+  'docs/research/baseline-exit-report.md': '阻塞',
+};
+
+const SKELETON_DOCUMENTS = Object.keys(DOCUMENT_STATES)
+  .filter((path) => path !== 'docs/research/README.md');
+
+const REQUIRED_SECTIONS = ['用途', '证据范围', '当前结论'];
+const ALLOWED_STATUSES = ['已确认', '暂定', '有争议', '不可验证', '阻塞'];
 
 async function read(path) {
   return readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -19,12 +25,30 @@ async function read(path) {
 
 describe('professional rebuild research artifacts', () => {
   it('keeps every required research document traceable', async () => {
-    for (const path of DOCUMENTS) {
+    for (const [path, expectedStatus] of Object.entries(DOCUMENT_STATES)) {
       const content = await read(path);
-      expect(content).toMatch(/^# .+/m);
-      expect(content).toMatch(/^状态：.+$/m);
-      expect(content).toMatch(/^最后核验：.+$/m);
-      expect(content).toMatch(/^证据等级：.+$/m);
+      expect(content).toMatch(/^#\s+\S.*$/m);
+      expect(content).toMatch(new RegExp(`^状态：${expectedStatus}$`, 'm'));
+      expect(content).toMatch(/^最后核验：\d{4}-\d{2}-\d{2}$/m);
+      expect(content).toMatch(/^证据等级：\s*\S.*$/m);
     }
+  });
+
+  it('keeps every research skeleton document auditable', async () => {
+    for (const path of SKELETON_DOCUMENTS) {
+      const content = await read(path);
+      for (const section of REQUIRED_SECTIONS) {
+        expect(content).toContain(`## ${section}`);
+      }
+    }
+  });
+
+  it('preserves the research governance boundaries', async () => {
+    const readme = await read('docs/research/README.md');
+    for (const status of ALLOWED_STATUSES) {
+      expect(readme).toMatch(new RegExp(`^- ${status}：`, 'm'));
+    }
+    expect(readme).toContain('商业网站或 AI 输出不得单独作为生产证据');
+    expect(readme).toContain('研究文件不是生产规则');
   });
 });
