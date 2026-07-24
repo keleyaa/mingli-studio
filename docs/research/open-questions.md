@@ -1,7 +1,7 @@
 # 开放问题
 
 状态：暂定
-最后核验：2026-07-25
+最后核验：2026-07-24
 证据等级：按来源目录的一级至四级证据等级记录；未知许可或血缘不得降级为可用
 
 ## 用途
@@ -54,7 +54,7 @@
 状态：阻塞。
 
 - 直接证据：结构化案例 `research/calendar-golden-cases.json`；HKO 农历 API（https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=2024-02-10 与 https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=2023-03-22）；HKO 节气说明 https://www.hko.gov.hk/en/gts/time/24solarterms.htm；国家标准公开目录 GB/T 33661-2017 https://openstd.samr.gov.cn/bzgk/gb/newGbInfo?hcno=E107EA4DE9725EDF819F33C60A44B296；IANA 2026c `asia` https://data.iana.org/time-zones/tzdb-2026c/asia；NOAA Solar Calculator https://gml.noaa.gov/grad/solcalc/；国务院公报 1986 年目录入口 https://www.gov.cn/gongbao/shuju/1986/（本次访问 HTTP 403，未作为公告内容证据）。
-- 版本或日期：上述直接入口于 2026-07-25 核验；IANA 使用 tzdata2026c；GB/T 33661-2017 公开目录列 2017-05-12 发布、2017-09-01 实施。HKO 的两条农历响应、HKO 节气方法、IANA PRC 规则和 NOAA 工具可直接复查，但它们尚不能组成每个案例的独立同输出验证。
+- 版本或日期：上述直接入口于 2026-07-24 核验；IANA 使用 tzdata2026c；GB/T 33661-2017 公开目录列 2017-05-12 发布、2017-09-01 实施。HKO 的两条农历响应、HKO 节气方法、IANA PRC 规则和 NOAA 工具可直接复查，但它们尚不能组成每个案例的独立同输出验证。
 - 缺口：春节、闰月、节气交界、子初换日、1986–1991 夏令时、真太阳时和未知出生时间的七个案例当前都为 `blocked`。HKO API 与 HKO 说明页同属一个来源组；标准目录不输出具体日期；IANA 的 1986–1991 PRC 规则尚无第二个可读的独立公告/历史资料；NOAA 页面声明工具不再主动维护；子初换日缺固定传统文本、流派和页码；真太阳时缺受许可版本化坐标、冻结公式与秒级重放；未知出生时间缺明确结果类型和禁用时柱结论的回归门禁。
 - 替代获取路径：为每项取得两个拥有方或编算链独立、可重放且能解释同一冻结输出的来源；冻结原始 URL、版本、SHA-256、时标、IANA zone、转换库和输出精度。标准或政府资料若没有明确再分发条件，只以核验方式使用。传统规则单独取得版本化、可引用的文本与争议记录；未知时刻在核心中实现显式 `unavailable` 时柱和三柱降级，不用默认时刻填补。
 - 验证方法：按 `calendar-cross-validation.md` 把同一输入归一到 UTC，逐字段比较农历输出；节气和真太阳时记录秒并比较 `Δt`，超过 60 秒、跨日、时标不明或精度不足均阻断；DST 比较 UTC、偏移和本地时间消歧；对子初 23:00 / 民用 00:00 分别运行有引文的规则。IANA/public data 只验证输入，不能验证八字或传统规则。

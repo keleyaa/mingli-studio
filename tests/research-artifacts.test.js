@@ -631,13 +631,13 @@ function calendarGoldenCasesFixture() {
       sources: [
         {
           url: `https://source-a.example.test/${index}`,
-          verifiedAt: '2026-07-25',
+          verifiedAt: '2026-07-24',
           purpose: 'first independent verification source',
           independenceGroup: 'source-a',
         },
         {
           url: `https://source-b.example.test/${index}`,
-          verifiedAt: '2026-07-25',
+          verifiedAt: '2026-07-24',
           purpose: 'second independent verification source',
           independenceGroup: 'source-b',
         },
