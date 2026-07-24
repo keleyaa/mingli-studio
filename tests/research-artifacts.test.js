@@ -18,6 +18,17 @@ const SKELETON_DOCUMENTS = Object.keys(DOCUMENT_STATES)
 
 const REQUIRED_SECTIONS = ['用途', '证据范围', '当前结论'];
 const ALLOWED_STATUSES = ['已确认', '暂定', '有争议', '不可验证', '阻塞'];
+const CALENDAR_GOLDEN_CASES_PATH = 'research/calendar-golden-cases.json';
+const CALENDAR_CASE_STATUSES = ['cross-validated', 'blocked'];
+const CALENDAR_REQUIRED_COVERAGE = [
+  '春节',
+  '闰月',
+  '节气交界',
+  '子初换日',
+  '夏令时',
+  '真太阳时',
+  '未知出生时间',
+];
 const EVIDENCE_LEVEL_ALIGNMENT = [
   '二级：版本明确的传统典籍、可靠整理本、学术论文和研究机构资料。',
   '第四级（线索）：博客、论坛、商业网站、GitHub 项目和 AI 输出。',
@@ -101,6 +112,10 @@ const EVIDENCE_LEVEL_PATTERN = /^证据等级：[ \t]*\S[^\r\n]*$/m;
 
 async function read(path) {
   return readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+}
+
+async function readCalendarGoldenCases(path = CALENDAR_GOLDEN_CASES_PATH) {
+  return JSON.parse(await read(path));
 }
 
 function dependencyAuditSection(audit, dependency) {
@@ -518,7 +533,177 @@ function openQuestionsContractViolations(markdown) {
   return violations;
 }
 
+function isRecord(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function calendarGoldenCasesContractViolations(document) {
+  if (!isRecord(document)) return ['golden cases: expected a JSON object'];
+  if (!Array.isArray(document.cases)) return ['golden cases: missing cases array'];
+  if (document.cases.length === 0) return ['golden cases: cases array must not be empty'];
+
+  const violations = [];
+  const covered = new Set();
+
+  for (const [index, calendarCase] of document.cases.entries()) {
+    const label = isNonEmptyString(calendarCase?.id) ? calendarCase.id : `case ${index + 1}`;
+
+    if (!isRecord(calendarCase)) {
+      violations.push(`${label}: expected case object`);
+      continue;
+    }
+    if (!isNonEmptyString(calendarCase.id)) violations.push(`${label}: missing id`);
+    if (!isRecord(calendarCase.input) || Object.keys(calendarCase.input).length === 0) {
+      violations.push(`${label}: missing input object`);
+    }
+    if (!Array.isArray(calendarCase.coverage) || calendarCase.coverage.length === 0) {
+      violations.push(`${label}: missing coverage`);
+    } else {
+      for (const coverage of calendarCase.coverage) {
+        if (!isNonEmptyString(coverage)) {
+          violations.push(`${label}: coverage must contain non-empty strings`);
+        } else {
+          covered.add(coverage);
+        }
+      }
+    }
+    if (!Array.isArray(calendarCase.expectedOutputFields) || calendarCase.expectedOutputFields.length === 0) {
+      violations.push(`${label}: missing expectedOutputFields`);
+    } else if (!calendarCase.expectedOutputFields.every(isNonEmptyString)) {
+      violations.push(`${label}: expectedOutputFields must contain non-empty strings`);
+    }
+    if (!CALENDAR_CASE_STATUSES.includes(calendarCase.status)) {
+      violations.push(`${label}: invalid status ${String(calendarCase.status)}`);
+    }
+    if (calendarCase.status === 'blocked' && !isNonEmptyString(calendarCase.blockReason)) {
+      violations.push(`${label}: blocked case requires blockReason`);
+    }
+
+    if (!Array.isArray(calendarCase.sources) || calendarCase.sources.length < 2) {
+      violations.push(`${label}: expected at least two sources`);
+    } else {
+      const independenceGroups = new Set();
+      for (const [sourceIndex, source] of calendarCase.sources.entries()) {
+        const sourceLabel = `${label}: source ${sourceIndex + 1}`;
+        if (!isRecord(source)) {
+          violations.push(`${sourceLabel}: expected source object`);
+          continue;
+        }
+        if (!isNonEmptyString(source.url) || !/^https?:\/\//.test(source.url)) {
+          violations.push(`${sourceLabel}: missing traceable url`);
+        }
+        if (!isNonEmptyString(source.verifiedAt) || !/^\d{4}-\d{2}-\d{2}$/.test(source.verifiedAt)) {
+          violations.push(`${sourceLabel}: missing verification date`);
+        }
+        if (!isNonEmptyString(source.purpose)) {
+          violations.push(`${sourceLabel}: missing purpose`);
+        }
+        if (!isNonEmptyString(source.independenceGroup)) {
+          violations.push(`${sourceLabel}: missing independenceGroup`);
+        } else {
+          independenceGroups.add(source.independenceGroup);
+        }
+      }
+      if (calendarCase.status === 'cross-validated' && independenceGroups.size < 2) {
+        violations.push(`${label}: cross-validated case requires two independent source groups`);
+      }
+    }
+  }
+
+  for (const coverage of CALENDAR_REQUIRED_COVERAGE) {
+    if (!covered.has(coverage)) violations.push(`missing required coverage: ${coverage}`);
+  }
+  return violations;
+}
+
+function calendarGoldenCasesFixture() {
+  return {
+    schemaVersion: '1.0.0',
+    cases: CALENDAR_REQUIRED_COVERAGE.map((coverage, index) => ({
+      id: `fixture-${coverage}`,
+      input: { civilDate: `2024-01-${String(index + 1).padStart(2, '0')}` },
+      coverage: [coverage],
+      expectedOutputFields: ['sampleField'],
+      sources: [
+        {
+          url: `https://source-a.example.test/${index}`,
+          verifiedAt: '2026-07-25',
+          purpose: 'first independent verification source',
+          independenceGroup: 'source-a',
+        },
+        {
+          url: `https://source-b.example.test/${index}`,
+          verifiedAt: '2026-07-25',
+          purpose: 'second independent verification source',
+          independenceGroup: 'source-b',
+        },
+      ],
+      status: 'blocked',
+      blockReason: 'fixture records a deliberately unresolved research question',
+    })),
+  };
+}
+
 describe('professional rebuild research artifacts', () => {
+  it('loads a structured calendar golden-case dataset with the required coverage', async () => {
+    const goldenCases = await readCalendarGoldenCases();
+    expect(calendarGoldenCasesContractViolations(goldenCases)).toEqual([]);
+  });
+
+  it('fails when the calendar golden-case file is absent', async () => {
+    await expect(readCalendarGoldenCases('research/does-not-exist-calendar-golden-cases.json'))
+      .rejects.toThrow(/ENOENT/);
+  });
+
+  it('rejects a calendar case with missing required fields', () => {
+    const fixture = calendarGoldenCasesFixture();
+    delete fixture.cases[0].input;
+    delete fixture.cases[0].expectedOutputFields;
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-春节: missing input object',
+      'fixture-春节: missing expectedOutputFields',
+    ]));
+  });
+
+  it('requires two traceable sources with verification dates and purposes per calendar case', () => {
+    const fixture = calendarGoldenCasesFixture();
+    fixture.cases[0].sources = [fixture.cases[0].sources[0]];
+    delete fixture.cases[1].sources[1].verifiedAt;
+    delete fixture.cases[2].sources[1].purpose;
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-春节: expected at least two sources',
+      'fixture-闰月: source 2: missing verification date',
+      'fixture-节气交界: source 2: missing purpose',
+    ]));
+  });
+
+  it('requires per-case and aggregate coverage of every frozen calendar risk', () => {
+    const missingCaseCoverage = calendarGoldenCasesFixture();
+    missingCaseCoverage.cases[0].coverage = [];
+    expect(calendarGoldenCasesContractViolations(missingCaseCoverage))
+      .toContain('fixture-春节: missing coverage');
+
+    const missingAggregateCoverage = calendarGoldenCasesFixture();
+    missingAggregateCoverage.cases = missingAggregateCoverage.cases
+      .filter((calendarCase) => !calendarCase.coverage.includes('夏令时'));
+    expect(calendarGoldenCasesContractViolations(missingAggregateCoverage))
+      .toContain('missing required coverage: 夏令时');
+  });
+
+  it('rejects calendar cases with an illegal status', () => {
+    const fixture = calendarGoldenCasesFixture();
+    fixture.cases[0].status = 'pending-review';
+
+    expect(calendarGoldenCasesContractViolations(fixture))
+      .toContain('fixture-春节: invalid status pending-review');
+  });
+
   it('keeps every required research document traceable', async () => {
     for (const [path, expectedStatus] of Object.entries(DOCUMENT_STATES)) {
       const content = await read(path);

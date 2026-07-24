@@ -1,0 +1,303 @@
+{
+  "schemaVersion": "1.0.0",
+  "lastVerified": "2026-07-25",
+  "purpose": "历法与时间计算核心开始前的可审查交叉验证基准；blocked 记录不得作为计算真值或传统规则结论。",
+  "cases": [
+    {
+      "id": "spring-festival-2024-hko-observation",
+      "input": {
+        "civilDate": "2024-02-10",
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "calendarScope": "Chinese agricultural calendar"
+      },
+      "coverage": [
+        "春节"
+      ],
+      "expectedOutputFields": [
+        "lunarYear",
+        "lunarMonth",
+        "lunarDay",
+        "isSpringFestival"
+      ],
+      "observedOutputs": {
+        "sourceId": "hko-lunar-api-2024-02-10",
+        "lunarYear": "甲辰年，龍",
+        "lunarDate": "正月初一",
+        "assertionBoundary": "仅记录 HKO 单一直接响应，不作为独立验证后的期望真值。"
+      },
+      "sources": [
+        {
+          "name": "香港天文台农历日期 API（2024-02-10 查询）",
+          "url": "https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=2024-02-10",
+          "verifiedAt": "2026-07-25",
+          "purpose": "直接返回该公历日的农历年与农历日期，供记录单源观测值。",
+          "independenceGroup": "hko-government"
+        },
+        {
+          "name": "GB/T 33661-2017 国家标准公开目录",
+          "url": "https://openstd.samr.gov.cn/bzgk/gb/newGbInfo?hcno=E107EA4DE9725EDF819F33C60A44B296",
+          "verifiedAt": "2026-07-25",
+          "purpose": "核验《农历的编算和颁行》的标准号、名称、发布和实施日期；未把目录元数据当作该日输出的独立计算结果。",
+          "independenceGroup": "samr-national-standard"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "尚无第二个独立、可复现且能对 2024-02-10 同一输出逐字段解释的资料；标准目录元数据不构成输出交叉验证。"
+    },
+    {
+      "id": "leap-month-2023-hko-observation",
+      "input": {
+        "civilDate": "2023-03-22",
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "calendarScope": "Chinese agricultural calendar"
+      },
+      "coverage": [
+        "闰月"
+      ],
+      "expectedOutputFields": [
+        "lunarYear",
+        "lunarMonth",
+        "lunarDay",
+        "isLeapMonth"
+      ],
+      "observedOutputs": {
+        "sourceId": "hko-lunar-api-2023-03-22",
+        "lunarYear": "癸卯年，兔",
+        "lunarDate": "閏二月初一",
+        "assertionBoundary": "仅记录 HKO 单一直接响应，不把“閏”标记升格为已交叉验证的算法断言。"
+      },
+      "sources": [
+        {
+          "name": "香港天文台农历日期 API（2023-03-22 查询）",
+          "url": "https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=2023-03-22",
+          "verifiedAt": "2026-07-25",
+          "purpose": "直接返回该公历日的农历年与“閏二月初一”观测值。",
+          "independenceGroup": "hko-government"
+        },
+        {
+          "name": "香港天文台二十四节气说明",
+          "url": "https://www.hko.gov.hk/en/gts/time/24solarterms.htm",
+          "verifiedAt": "2026-07-25",
+          "purpose": "说明无中气的农历月取为前一月闰月的通用方法；同属 HKO，且不提供该日独立计算输出。",
+          "independenceGroup": "hko-government"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "两条资料同属 HKO，且方法页不输出 2023-03-22 的可比结果；同一机构的 API 与说明页不构成独立交叉验证。"
+    },
+    {
+      "id": "solar-term-boundary-vernal-equinox-2024",
+      "input": {
+        "year": 2024,
+        "solarTerm": "vernal-equinox",
+        "solarLongitudeThresholdDegrees": 0,
+        "requestedOutputZones": [
+          "UTC",
+          "Asia/Shanghai"
+        ],
+        "timeScale": "not-yet-frozen"
+      },
+      "coverage": [
+        "节气交界"
+      ],
+      "expectedOutputFields": [
+        "instantUtc",
+        "instantAsiaShanghai",
+        "solarLongitudeDegrees",
+        "sourceTimeScale",
+        "precisionSeconds"
+      ],
+      "sources": [
+        {
+          "name": "香港天文台二十四节气说明",
+          "url": "https://www.hko.gov.hk/en/gts/time/24solarterms.htm",
+          "verifiedAt": "2026-07-25",
+          "purpose": "核验节气按太阳黄经每 15 度划分，并以春分黄经 0 度作为方法性参照。",
+          "independenceGroup": "hko-government"
+        },
+        {
+          "name": "NOAA Global Monitoring Laboratory Solar Calculator",
+          "url": "https://gml.noaa.gov/grad/solcalc/",
+          "verifiedAt": "2026-07-25",
+          "purpose": "独立机构的太阳位置、太阳正午与 Equation of Time 查询候选；页面同时声明该工具不再主动维护。",
+          "independenceGroup": "noaa-gml"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "尚未冻结同一时标、算法版本和可重放查询，也未取得两方对同一节气瞬间的秒级可比输出；不得虚构交界时刻。"
+    },
+    {
+      "id": "zi-hour-day-rollover-2024-02-10",
+      "input": {
+        "civilDate": "2024-02-10",
+        "localTimes": [
+          "22:59:59",
+          "23:00:00",
+          "00:00:00"
+        ],
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "dayBoundaryConventionsUnderTest": [
+          "civil-midnight",
+          "zi-initial-hour"
+        ]
+      },
+      "coverage": [
+        "子初换日"
+      ],
+      "expectedOutputFields": [
+        "civilDate",
+        "sexagenaryDay",
+        "dayBoundaryConvention",
+        "hourPillar",
+        "ruleCitation"
+      ],
+      "sources": [
+        {
+          "name": "IANA Time Zone Database 2026c Asia source",
+          "url": "https://data.iana.org/time-zones/tzdb-2026c/asia",
+          "verifiedAt": "2026-07-25",
+          "purpose": "锁定 Asia/Shanghai 的民用时区输入；它不规定传统日柱或子初换日口径。",
+          "independenceGroup": "iana-tzdb"
+        },
+        {
+          "name": "香港天文台农历日期 API（2024-02-10 查询）",
+          "url": "https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=2024-02-10",
+          "verifiedAt": "2026-07-25",
+          "purpose": "提供公历日对应农历日期的观测锚点；它不规定八字日界或时柱规则。",
+          "independenceGroup": "hko-government"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "未锁定带版本、页码、流派和争议说明的传统规则文本；不能由民用日历或时区数据推导子初换日，也不输出确定日柱。"
+    },
+    {
+      "id": "china-dst-1986-1991-asia-shanghai",
+      "input": {
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "transitionYears": [
+          1986,
+          1987,
+          1991
+        ],
+        "localTransitionProbe": [
+          "1986-05-04T01:59:59",
+          "1986-05-04T02:00:00"
+        ]
+      },
+      "coverage": [
+        "夏令时"
+      ],
+      "expectedOutputFields": [
+        "utcInstant",
+        "utcOffsetSeconds",
+        "isDaylightSavingTime",
+        "localTimeResolution",
+        "tzdbVersion"
+      ],
+      "observedOutputs": {
+        "sourceId": "iana-tzdb-2026c-asia",
+        "ruleExcerpt": "PRC rules list 1986-05-04 02:00 as a +1:00 change, September 1986-1991 as standard-time return, and April 1987-1991 as +1:00 change.",
+        "assertionBoundary": "这是 IANA 单一资料的规则摘录，不是独立官方公告与运行时转换结果的交叉验证。"
+      },
+      "sources": [
+        {
+          "name": "IANA Time Zone Database 2026c Asia source",
+          "url": "https://data.iana.org/time-zones/tzdb-2026c/asia",
+          "verifiedAt": "2026-07-25",
+          "purpose": "直接核验 PRC 1986-1991 规则行并冻结候选 tzdb 输入。",
+          "independenceGroup": "iana-tzdb"
+        },
+        {
+          "name": "国务院公报 1986 年目录（独立公告检索入口）",
+          "url": "https://www.gov.cn/gongbao/shuju/1986/",
+          "verifiedAt": "2026-07-25",
+          "purpose": "尝试取得独立政府公告；本次直接访问返回 HTTP 403，访问受限本身不能证明任何夏令时内容。",
+          "independenceGroup": "state-council-gazette"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "只有 IANA 的可读规则摘录；尚未取得和核读独立官方公告或另一独立历史时区资料，不能发布历史偏移或 DST 判定。"
+    },
+    {
+      "id": "true-solar-time-synthetic-longitude-120e",
+      "input": {
+        "civilDateTime": "2024-06-21T12:00:00",
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "longitudeDegreesEast": 120,
+        "coordinateReferenceSystem": "WGS 84 declared synthetic test input",
+        "calculationModel": "not-yet-frozen"
+      },
+      "coverage": [
+        "真太阳时"
+      ],
+      "expectedOutputFields": [
+        "equationOfTimeSeconds",
+        "longitudeCorrectionSeconds",
+        "trueSolarTime",
+        "crossedCivilDay",
+        "coordinateProvenance"
+      ],
+      "sources": [
+        {
+          "name": "NOAA Global Monitoring Laboratory Solar Calculator",
+          "url": "https://gml.noaa.gov/grad/solcalc/",
+          "verifiedAt": "2026-07-25",
+          "purpose": "提供太阳位置、太阳正午和 Equation of Time 的独立查询候选；页面声明工具不再主动维护。",
+          "independenceGroup": "noaa-gml"
+        },
+        {
+          "name": "IANA Time Zone Database 2026c Asia source",
+          "url": "https://data.iana.org/time-zones/tzdb-2026c/asia",
+          "verifiedAt": "2026-07-25",
+          "purpose": "提供民用时区输入候选；时区数据不提供经纬度、Equation of Time 或真太阳时公式。",
+          "independenceGroup": "iana-tzdb"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "尚未冻结可重放的 NOAA 查询、公式版本和秒级输出；真实地点还缺受许可且版本化的 WGS 84 坐标。不得以北京或其他地点静默回退。"
+    },
+    {
+      "id": "unknown-birth-time-three-pillars-boundary",
+      "input": {
+        "civilDate": "2024-02-10",
+        "birthTime": null,
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "requestedPolicy": "three-pillars-only"
+      },
+      "coverage": [
+        "未知出生时间"
+      ],
+      "expectedOutputFields": [
+        "yearPillar",
+        "monthPillar",
+        "dayPillar",
+        "hourPillarAvailability",
+        "limitations"
+      ],
+      "sources": [
+        {
+          "name": "IANA Time Zone Database 2026c Asia source",
+          "url": "https://data.iana.org/time-zones/tzdb-2026c/asia",
+          "verifiedAt": "2026-07-25",
+          "purpose": "说明已知民用时区输入可被版本化；它不能从缺失的出生时刻推断时柱。",
+          "independenceGroup": "iana-tzdb"
+        },
+        {
+          "name": "香港天文台农历日期 API（2024-02-10 查询）",
+          "url": "https://data.weather.gov.hk/weatherAPI/opendata/lunardate.php?date=2024-02-10",
+          "verifiedAt": "2026-07-25",
+          "purpose": "提供已知公历日的农历日期观测锚点；它不提供未知出生时刻的传统规则。",
+          "independenceGroup": "hko-government"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "时区和农历资料都不能推出缺失的出生时刻或传统时柱规则。新核心尚未实现明确的 unavailable 结果和对时柱结论的禁用门禁，故不输出任何时柱。"
+    }
+  ]
+}
