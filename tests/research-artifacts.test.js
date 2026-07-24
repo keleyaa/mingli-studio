@@ -270,6 +270,203 @@ const ADR_DECISION_BOUNDARY_CASES = [
   },
 ];
 
+const RESEARCH_SOURCE_CATALOG_HEADERS = [
+  '来源类别', '来源名称', '来源拥有方', '版本或日期', '直接 URL',
+  '证据等级', '许可证/使用条件', '候选用途', '状态',
+];
+const RESEARCH_SOURCE_CATEGORIES = ['历法', '时区', '行政区', '经纬度', '汉字', '拼音', '笔画', '字义', '传统规则'];
+const RESEARCH_LEDGER_HEADERS = [
+  '资产/依赖', '来源拥有方', '版本或日期', '直接 URL', '证据等级',
+  '许可证/使用条件', '血缘结论', '处置', '状态',
+];
+const RESEARCH_BLOCKED_ASSETS = ['当前字库', '当前经纬度数据'];
+const RESEARCH_QUESTION_CONTRACTS = [
+  { id: 'Q-01', title: '当前字库、笔画、字义、五行与拼音链路' },
+  { id: 'Q-02', title: '行政区与经纬度' },
+];
+const RESEARCH_QUESTION_FIELDS = ['直接证据', '替代获取路径', '验证方法', '关闭条件'];
+
+function markdownTable(headers, rows) {
+  return [
+    `| ${headers.join(' | ')} |`,
+    `| ${headers.map(() => '---').join(' | ')} |`,
+    ...rows.map((row) => `| ${row.join(' | ')} |`),
+  ].join('\n');
+}
+
+function sourceCatalogFixture({ sectionTitle = '目录记录', rows = sourceCatalogRows(), appendix = '' } = {}) {
+  return [
+    '# 来源目录',
+    `## ${sectionTitle}`,
+    markdownTable(RESEARCH_SOURCE_CATALOG_HEADERS, rows),
+    appendix,
+  ].filter(Boolean).join('\n\n');
+}
+
+function sourceCatalogRows() {
+  return RESEARCH_SOURCE_CATEGORIES.map((category) => [
+    category, `${category} 来源`, '具名拥有方', '2026-07-24', `https://example.test/${category}`,
+    '一级', '明确使用条件', '研究候选', '候选',
+  ]);
+}
+
+function ledgerFixture({ rows = ledgerRows(), sectionTitle = '台账记录', appendix = '' } = {}) {
+  return [
+    '# 数据与许可证台账',
+    `## ${sectionTitle}`,
+    markdownTable(RESEARCH_LEDGER_HEADERS, rows),
+    appendix,
+  ].filter(Boolean).join('\n\n');
+}
+
+function ledgerRows() {
+  return [
+    ['lunar-javascript', '6tail', '1.7.7', 'https://example.test/lunar', '第四级', 'MIT 仅包代码', '实现候选', '差分验证', '候选'],
+    ['cnchar', 'theajack', '3.2.6', 'https://example.test/cnchar', '第四级', 'MIT 仅包代码', '实现候选', '差分验证', '候选'],
+    ['当前字库', '未知', '2026-07-24', 'https://example.test/glyphs', '第四级', '许可证边界未闭合', '血缘结论未闭合', '禁止生产', '阻塞'],
+    ['当前经纬度数据', '未知', '2026-07-24', 'https://example.test/places', '第四级', '许可证边界未闭合', '血缘结论未闭合', '禁止生产', '阻塞'],
+  ];
+}
+
+function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五行与拼音链路', q02Title = '行政区与经纬度', q01Status = '阻塞', q02Status = '阻塞', q01Fields = RESEARCH_QUESTION_FIELDS, q02Fields = RESEARCH_QUESTION_FIELDS, appendix = '' } = {}) {
+  const section = (id, title, status, fields) => [
+    `### ${id}：${title}`,
+    `状态：${status}。`,
+    ...fields.map((field) => `- ${field}：${id} 的值`),
+  ].join('\n\n');
+  return [
+    '# 开放问题',
+    section('Q-01', q01Title, q01Status, q01Fields),
+    section('Q-02', q02Title, q02Status, q02Fields),
+    appendix,
+  ].filter(Boolean).join('\n\n');
+}
+
+function exactMarkdownSection(markdown, heading) {
+  const lines = markdown.split(/\r?\n/);
+  const sectionStart = lines.findIndex((line) => line === heading);
+  if (sectionStart === -1) return null;
+
+  const sectionEndOffset = lines.slice(sectionStart + 1).findIndex((line) => /^#{1,2}[ \t]+/.test(line));
+  const sectionEnd = sectionEndOffset === -1 ? lines.length : sectionStart + 1 + sectionEndOffset;
+  return lines.slice(sectionStart + 1, sectionEnd);
+}
+
+function exactTableRecords(markdown, sectionHeading, headers, label) {
+  const sectionLines = exactMarkdownSection(markdown, sectionHeading);
+  if (!sectionLines) return { error: `missing exact ${sectionHeading} section`, records: [] };
+
+  const header = `| ${headers.join(' | ')} |`;
+  const divider = `| ${headers.map(() => '---').join(' | ')} |`;
+  let index = 0;
+
+  while (sectionLines[index]?.trim() === '') index += 1;
+  if (sectionLines[index] !== header || sectionLines[index + 1] !== divider) {
+    return { error: `${label}: missing exact target table`, records: [] };
+  }
+
+  const records = [];
+  for (const line of sectionLines.slice(index + 2)) {
+    if (!line.startsWith('|')) break;
+    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    if (cells.length !== headers.length) {
+      return { error: `${label}: expected ${headers.length} cells, found ${cells.length}`, records: [] };
+    }
+    records.push(cells);
+  }
+  return { records };
+}
+
+function catalogRecords(markdown) {
+  return exactTableRecords(markdown, '## 目录记录', RESEARCH_SOURCE_CATALOG_HEADERS, '目录记录');
+}
+
+function ledgerRecords(markdown) {
+  return exactTableRecords(markdown, '## 台账记录', RESEARCH_LEDGER_HEADERS, '台账记录');
+}
+
+function sourceCatalogContractViolations(markdown) {
+  const { error, records } = catalogRecords(markdown);
+  if (error) return [error];
+  if (records.length === 0) return ['目录记录: no data rows'];
+
+  const violations = [];
+  for (const category of RESEARCH_SOURCE_CATEGORIES) {
+    if (!records.some(([sourceCategory]) => sourceCategory === category)) {
+      violations.push(`missing source category: ${category}`);
+    }
+  }
+
+  for (const [rowIndex, cells] of records.entries()) {
+    const label = cells[0] || `row ${rowIndex + 1}`;
+    for (const [fieldIndex, field] of RESEARCH_SOURCE_CATALOG_HEADERS.entries()) {
+      if (!cells[fieldIndex]) violations.push(`${label}: missing ${field}`);
+    }
+    if (cells[4] && !cells[4].startsWith('https://')) {
+      violations.push(`${label}: invalid 直接 URL`);
+    }
+    if (cells[8] && !['已核验可用', '候选', '阻塞'].includes(cells[8])) {
+      violations.push(`${label}: invalid 状态`);
+    }
+  }
+  return violations;
+}
+
+function ledgerContractViolations(markdown) {
+  const { error, records } = ledgerRecords(markdown);
+  if (error) return [error];
+
+  const violations = [];
+  for (const asset of RESEARCH_BLOCKED_ASSETS) {
+    const matchingRecords = records.filter(([recordedAsset]) => recordedAsset === asset);
+    if (matchingRecords.length !== 1) {
+      violations.push(`${asset}: expected exactly one asset record, found ${matchingRecords.length}`);
+      continue;
+    }
+
+    const [, , , , , licenseBoundary, lineageConclusion, , status] = matchingRecords[0];
+    if (status !== '阻塞') violations.push(`${asset}: expected 状态为阻塞`);
+    if (!licenseBoundary) violations.push(`${asset}: missing 许可证/使用条件`);
+    if (!lineageConclusion) violations.push(`${asset}: missing 血缘结论`);
+  }
+  return violations;
+}
+
+function exactQuestionSection(markdown, id, title) {
+  const lines = markdown.split(/\r?\n/);
+  const heading = `### ${id}：${title}`;
+  const start = lines.findIndex((line) => line === heading);
+  if (start === -1) return null;
+
+  const endOffset = lines.slice(start + 1).findIndex((line) => /^#{1,3}[ \t]+/.test(line));
+  const end = endOffset === -1 ? lines.length : start + 1 + endOffset;
+  return lines.slice(start, end);
+}
+
+function openQuestionsContractViolations(markdown) {
+  const violations = [];
+  for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
+    const label = `${id}：${title}`;
+    const section = exactQuestionSection(markdown, id, title);
+    if (!section) {
+      violations.push(`missing exact ### ${label} section`);
+      continue;
+    }
+
+    const statusLine = section.find((line) => /^状态：/.test(line));
+    if (!/^状态：阻塞(?:。)?$/.test(statusLine ?? '')) {
+      violations.push(`${label}: expected 状态为阻塞`);
+    }
+    for (const field of RESEARCH_QUESTION_FIELDS) {
+      const fieldPrefix = `- ${field}：`;
+      if (!section.some((line) => line.startsWith(fieldPrefix) && line.slice(fieldPrefix.length).trim())) {
+        violations.push(`${label}: missing ${field}`);
+      }
+    }
+  }
+  return violations;
+}
+
 describe('professional rebuild research artifacts', () => {
   it('keeps every required research document traceable', async () => {
     for (const [path, expectedStatus] of Object.entries(DOCUMENT_STATES)) {
@@ -396,38 +593,83 @@ describe('professional rebuild research artifacts', () => {
     });
   }
 
+  it('rejects source catalog records outside the exact target table', () => {
+    expect(sourceCatalogContractViolations(sourceCatalogFixture({ rows: [] })))
+      .toContain('目录记录: no data rows');
+    expect(sourceCatalogContractViolations(sourceCatalogFixture({ sectionTitle: '附录' })))
+      .toContain('missing exact ## 目录记录 section');
+
+    const missingCategoryRows = sourceCatalogRows().filter(([category]) => category !== '传统规则');
+    expect(sourceCatalogContractViolations(sourceCatalogFixture({ rows: missingCategoryRows })))
+      .toContain('missing source category: 传统规则');
+
+    const missingFieldRows = sourceCatalogRows();
+    missingFieldRows[0][4] = '';
+    expect(sourceCatalogContractViolations(sourceCatalogFixture({ rows: missingFieldRows })))
+      .toContain('历法: missing 直接 URL');
+  });
+
+  it('rejects ledger blocker claims that only occur outside their asset records', () => {
+    for (const asset of RESEARCH_BLOCKED_ASSETS) {
+      const wrongStatusRows = ledgerRows();
+      wrongStatusRows.find(([entry]) => entry === asset)[8] = '候选';
+      expect(ledgerContractViolations(ledgerFixture({
+        rows: wrongStatusRows,
+        appendix: `## 附录\n\n${asset} 状态：阻塞；许可证边界；血缘结论`,
+      }))).toContain(`${asset}: expected 状态为阻塞`);
+    }
+
+    const missingBoundaryRows = ledgerRows();
+    const glyphRecord = missingBoundaryRows.find(([asset]) => asset === '当前字库');
+    glyphRecord[5] = '';
+    glyphRecord[6] = '';
+    const violations = ledgerContractViolations(ledgerFixture({
+      rows: missingBoundaryRows,
+      appendix: '## 附录\n\n许可证边界与血缘结论只在这里出现。',
+    }));
+    expect(violations).toContain('当前字库: missing 许可证/使用条件');
+    expect(violations).toContain('当前字库: missing 血缘结论');
+
+    expect(ledgerContractViolations(ledgerFixture({ sectionTitle: '附录' })))
+      .toContain('missing exact ## 台账记录 section');
+  });
+
+  it('rejects open-question evidence that only occurs in another question or appendix', () => {
+    const q01WithoutRoute = RESEARCH_QUESTION_FIELDS.filter((field) => field !== '替代获取路径');
+    expect(openQuestionsContractViolations(openQuestionsFixture({
+      q01Fields: q01WithoutRoute,
+      appendix: '## 附录\n\n- 替代获取路径：散落文本不能关闭 Q-01',
+    }))).toContain('Q-01：当前字库、笔画、字义、五行与拼音链路: missing 替代获取路径');
+    expect(openQuestionsContractViolations(openQuestionsFixture({ q02Title: '错误问题区段' })))
+      .toContain('missing exact ### Q-02：行政区与经纬度 section');
+    expect(openQuestionsContractViolations(openQuestionsFixture({
+      q01Status: '候选',
+      appendix: '## 附录\n\n状态：阻塞；直接证据；替代获取路径；验证方法；关闭条件。',
+    }))).toContain('Q-01：当前字库、笔画、字义、五行与拼音链路: expected 状态为阻塞');
+  });
+
   it('keeps source records traceable and blocks opaque legacy datasets', async () => {
     const [catalog, ledger, questions] = await Promise.all([
       read('docs/research/source-catalog.md'),
       read('docs/research/data-license-ledger.md'),
       read('docs/research/open-questions.md'),
     ]);
-    const categories = ['历法', '时区', '行政区', '经纬度', '汉字', '拼音', '笔画', '字义', '传统规则'];
-    const columns = ['来源类别', '来源拥有方', '版本或日期', '直接 URL', '证据等级', '许可证/使用条件', '候选用途', '状态'];
-    const rows = catalog.split(/\r?\n/).filter((line) => /^\|/.test(line) && !/^\|[-:| ]+\|$/.test(line));
-    const records = rows
-      .filter((line) => !line.includes('来源类别'))
-      .map((row) => row.split('|').slice(1, -1).map((cell) => cell.trim()));
+    expect(sourceCatalogContractViolations(catalog)).toEqual([]);
+    expect(ledgerContractViolations(ledger)).toEqual([]);
+    expect(openQuestionsContractViolations(questions)).toEqual([]);
+  });
 
-    expect(rows).not.toHaveLength(0);
-    for (const column of columns) expect(catalog).toContain(`| ${column} |`);
-    for (const category of categories) expect(records.map(([sourceCategory]) => sourceCategory)).toContain(category);
-    for (const cells of records) {
-      expect(cells).toHaveLength(columns.length + 1);
-      for (const index of [2, 3, 4, 5, 6, 7, 8]) expect(cells[index]).not.toHaveLength(0);
-      expect(cells[4]).toMatch(/^https:\/\//);
-      expect(cells[8]).toMatch(/^(已核验可用|候选|阻塞)$/);
-    }
+  it('records the verified CC-CEDICT license without overstating its readiness', async () => {
+    const catalog = await read('docs/research/source-catalog.md');
+    const record = catalogRecords(catalog).records
+      .find(([, sourceName]) => sourceName.includes('CC-CEDICT'));
 
-    for (const entry of ['lunar-javascript', 'cnchar', '当前字库', '当前经纬度数据']) {
-      expect(ledger).toContain(entry);
-    }
-    for (const blockedEntry of ['当前字库', '当前经纬度数据']) {
-      expect(ledger).toMatch(new RegExp(`${blockedEntry}[^\\n]*阻塞`));
-    }
-    expect(ledger).toContain('许可证边界');
-    expect(ledger).toContain('血缘结论');
-    expect(questions).toContain('替代获取路径');
+    expect(record).toBeDefined();
+    expect(record?.[4]).toBe('https://www.mdbg.net/chinese/dictionary?page=cc-cedict');
+    expect(record?.[5]).toMatch(/^第四级/);
+    expect(record?.[6]).toContain('Creative Commons Attribution-Share Alike 3.0 License');
+    expect(record?.[6]).toContain('https://cc-cedict.org/wiki/');
+    expect(record?.[8]).toBe('阻塞');
   });
 
 });
