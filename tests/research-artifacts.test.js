@@ -168,6 +168,78 @@ function adrDecisionContractViolations(markdown) {
   return violations;
 }
 
+function adrDecisionFixture({
+  d01Heading = 'ADR-0001-D01',
+  d01TermsLocation = 'own',
+  duplicateD01 = false,
+} = {}) {
+  const [d01, ...otherContracts] = ADR_DECISION_CONTRACTS;
+  const d01Terms = d01.terms.join('；');
+  const d01Block = [`### ${d01Heading} 决定`];
+  const otherBlocks = otherContracts.map(({ id, terms }) => [
+    `### ${id} 决定`,
+    terms.join('；'),
+  ].join('\n'));
+
+  if (d01TermsLocation === 'own') d01Block.push(d01Terms);
+
+  const decisionBlocks = d01TermsLocation === 'next-top'
+    ? [...otherBlocks, d01Block.join('\n')]
+    : [d01Block.join('\n'), ...otherBlocks];
+
+  if (d01TermsLocation === 'next-third') {
+    decisionBlocks.splice(1, 0, ['### 相邻三级标题', d01Terms].join('\n'));
+  }
+
+  if (duplicateD01) {
+    decisionBlocks.splice(1, 0, [`### ${d01.id} 重复决定`, d01Terms].join('\n'));
+  }
+
+  const trailingSections = d01TermsLocation === 'next-top'
+    ? ['## 后果', d01Terms]
+    : [];
+
+  return [
+    '# ADR fixture',
+    '## 决定',
+    ...decisionBlocks,
+    ...trailingSections,
+  ].join('\n\n');
+}
+
+const ADR_DECISION_BOUNDARY_CASES = [
+  {
+    name: 'rejects an ASCII suffix after D01',
+    fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D01X' }),
+    expected: 'ADR-0001-D01: missing decision block',
+  },
+  {
+    name: 'rejects a full-width colon after D01',
+    fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D01：标题' }),
+    expected: 'ADR-0001-D01: missing decision block',
+  },
+  {
+    name: 'rejects Chinese text directly appended to D01',
+    fixture: () => adrDecisionFixture({ d01Heading: 'ADR-0001-D01标题' }),
+    expected: 'ADR-0001-D01: missing decision block',
+  },
+  {
+    name: 'rejects duplicate exact D01 headings',
+    fixture: () => adrDecisionFixture({ duplicateD01: true }),
+    expected: 'decision IDs must be unique',
+  },
+  {
+    name: 'does not absorb D01 constraints after the next third-level heading',
+    fixture: () => adrDecisionFixture({ d01TermsLocation: 'next-third' }),
+    expected: 'ADR-0001-D01: missing 成人',
+  },
+  {
+    name: 'does not absorb D01 constraints after the next top-level heading',
+    fixture: () => adrDecisionFixture({ d01TermsLocation: 'next-top' }),
+    expected: 'ADR-0001-D01: missing 成人',
+  },
+];
+
 describe('professional rebuild research artifacts', () => {
   it('keeps every required research document traceable', async () => {
     for (const [path, expectedStatus] of Object.entries(DOCUMENT_STATES)) {
@@ -288,17 +360,10 @@ describe('professional rebuild research artifacts', () => {
       .toContain('missing exact ## 决定 section');
   });
 
-  it('rejects an ADR decision ID that only has the required ID as a prefix', () => {
-    const prefixedId = [
-      '# ADR fixture',
-      '## 决定',
-      ...ADR_DECISION_CONTRACTS.flatMap(({ id, terms }) => [
-        `### ${id === 'ADR-0001-D01' ? `${id}0` : id} 决定`,
-        terms.join('；'),
-      ]),
-    ].join('\n\n');
+  for (const { name, fixture, expected } of ADR_DECISION_BOUNDARY_CASES) {
+    it(name, () => {
+      expect(adrDecisionContractViolations(fixture())).toContain(expected);
+    });
+  }
 
-    expect(adrDecisionContractViolations(prefixedId))
-      .toContain('ADR-0001-D01: missing decision block');
-  });
 });
