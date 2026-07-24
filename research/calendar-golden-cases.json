@@ -178,14 +178,103 @@
       "input": {
         "timeZone": "Asia/Shanghai",
         "tzdbVersion": "2026c",
-        "transitionYears": [
-          1986,
-          1987,
-          1991
-        ],
-        "localTransitionProbe": [
-          "1986-05-04T01:59:59",
-          "1986-05-04T02:00:00"
+        "transitionProbes": [
+          {
+            "year": 1986,
+            "season": "spring",
+            "localOffsetDateTimes": [
+              "1986-05-04T01:59:59+08:00",
+              "1986-05-04T03:00:00+09:00"
+            ]
+          },
+          {
+            "year": 1986,
+            "season": "autumn",
+            "localOffsetDateTimes": [
+              "1986-09-14T01:59:59+09:00",
+              "1986-09-14T01:00:00+08:00"
+            ]
+          },
+          {
+            "year": 1987,
+            "season": "spring",
+            "localOffsetDateTimes": [
+              "1987-04-12T01:59:59+08:00",
+              "1987-04-12T03:00:00+09:00"
+            ]
+          },
+          {
+            "year": 1987,
+            "season": "autumn",
+            "localOffsetDateTimes": [
+              "1987-09-13T01:59:59+09:00",
+              "1987-09-13T01:00:00+08:00"
+            ]
+          },
+          {
+            "year": 1988,
+            "season": "spring",
+            "localOffsetDateTimes": [
+              "1988-04-17T01:59:59+08:00",
+              "1988-04-17T03:00:00+09:00"
+            ]
+          },
+          {
+            "year": 1988,
+            "season": "autumn",
+            "localOffsetDateTimes": [
+              "1988-09-11T01:59:59+09:00",
+              "1988-09-11T01:00:00+08:00"
+            ]
+          },
+          {
+            "year": 1989,
+            "season": "spring",
+            "localOffsetDateTimes": [
+              "1989-04-16T01:59:59+08:00",
+              "1989-04-16T03:00:00+09:00"
+            ]
+          },
+          {
+            "year": 1989,
+            "season": "autumn",
+            "localOffsetDateTimes": [
+              "1989-09-17T01:59:59+09:00",
+              "1989-09-17T01:00:00+08:00"
+            ]
+          },
+          {
+            "year": 1990,
+            "season": "spring",
+            "localOffsetDateTimes": [
+              "1990-04-15T01:59:59+08:00",
+              "1990-04-15T03:00:00+09:00"
+            ]
+          },
+          {
+            "year": 1990,
+            "season": "autumn",
+            "localOffsetDateTimes": [
+              "1990-09-16T01:59:59+09:00",
+              "1990-09-16T01:00:00+08:00"
+            ]
+          },
+          {
+            "year": 1991,
+            "season": "spring",
+            "localOffsetDateTimes": [
+              "1991-04-14T01:59:59+08:00",
+              "1991-04-14T03:00:00+09:00"
+            ]
+          },
+          {
+            "year": 1991,
+            "season": "autumn",
+            "localOffsetDateTimes": [
+              "1991-09-15T01:59:59+09:00",
+              "1991-09-15T01:00:00+08:00"
+            ]
+          }
         ]
       },
       "coverage": [
@@ -229,6 +318,8 @@
         "timeZone": "Asia/Shanghai",
         "tzdbVersion": "2026c",
         "longitudeDegreesEast": 120,
+        "longitudeCoverage": "standard-meridian-control",
+        "equationOfTimeExtremeProbe": "none-control",
         "coordinateReferenceSystem": "WGS 84 declared synthetic test input",
         "calculationModel": "not-yet-frozen"
       },
@@ -260,6 +351,88 @@
       ],
       "status": "blocked",
       "blockReason": "尚未冻结可重放的 NOAA 查询、公式版本和秒级输出；真实地点还缺受许可且版本化的 WGS 84 坐标。不得以北京或其他地点静默回退。"
+    },
+    {
+      "id": "true-solar-time-synthetic-western-china-73-5e-february",
+      "input": {
+        "civilDateTime": "2024-02-11T12:00:00",
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "longitudeDegreesEast": 73.5,
+        "longitudeCoverage": "western-china-mainland",
+        "equationOfTimeExtremeProbe": "february-negative-extreme",
+        "coordinateReferenceSystem": "WGS 84 declared synthetic test input",
+        "calculationModel": "not-yet-frozen"
+      },
+      "coverage": [
+        "真太阳时"
+      ],
+      "expectedOutputFields": [
+        "equationOfTimeSeconds",
+        "longitudeCorrectionSeconds",
+        "trueSolarTime",
+        "crossedCivilDay",
+        "coordinateProvenance"
+      ],
+      "sources": [
+        {
+          "name": "NOAA Global Monitoring Laboratory Solar Calculator",
+          "url": "https://gml.noaa.gov/grad/solcalc/",
+          "verifiedAt": "2026-07-24",
+          "purpose": "提供二月 Equation of Time 极值窗口的太阳位置、太阳正午与查询候选；页面声明工具不再主动维护。",
+          "independenceGroup": "noaa-gml"
+        },
+        {
+          "name": "IANA Time Zone Database 2026c Asia source",
+          "url": "https://data.iana.org/time-zones/tzdb-2026c/asia",
+          "verifiedAt": "2026-07-24",
+          "purpose": "提供该合成西部经度输入使用的民用时区候选；时区数据不提供经纬度、Equation of Time 或真太阳时公式。",
+          "independenceGroup": "iana-tzdb"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "73.5E 是用于覆盖中国大陆西部经度范围的合成 WGS 84 输入，不是已获许可的地点数据；NOAA 与 IANA 也尚未对同一冻结输入给出可比较的秒级真太阳时输出。"
+    },
+    {
+      "id": "true-solar-time-synthetic-eastern-china-134-8e-november",
+      "input": {
+        "civilDateTime": "2024-11-03T12:00:00",
+        "timeZone": "Asia/Shanghai",
+        "tzdbVersion": "2026c",
+        "longitudeDegreesEast": 134.8,
+        "longitudeCoverage": "eastern-china-mainland",
+        "equationOfTimeExtremeProbe": "november-positive-extreme",
+        "coordinateReferenceSystem": "WGS 84 declared synthetic test input",
+        "calculationModel": "not-yet-frozen"
+      },
+      "coverage": [
+        "真太阳时"
+      ],
+      "expectedOutputFields": [
+        "equationOfTimeSeconds",
+        "longitudeCorrectionSeconds",
+        "trueSolarTime",
+        "crossedCivilDay",
+        "coordinateProvenance"
+      ],
+      "sources": [
+        {
+          "name": "NOAA Global Monitoring Laboratory Solar Calculator",
+          "url": "https://gml.noaa.gov/grad/solcalc/",
+          "verifiedAt": "2026-07-24",
+          "purpose": "提供十一月 Equation of Time 极值窗口的太阳位置、太阳正午与查询候选；页面声明工具不再主动维护。",
+          "independenceGroup": "noaa-gml"
+        },
+        {
+          "name": "IANA Time Zone Database 2026c Asia source",
+          "url": "https://data.iana.org/time-zones/tzdb-2026c/asia",
+          "verifiedAt": "2026-07-24",
+          "purpose": "提供该合成东部经度输入使用的民用时区候选；时区数据不提供经纬度、Equation of Time 或真太阳时公式。",
+          "independenceGroup": "iana-tzdb"
+        }
+      ],
+      "status": "blocked",
+      "blockReason": "134.8E 是用于覆盖中国大陆东部经度范围的合成 WGS 84 输入，不是已获许可的地点数据；NOAA 与 IANA 也尚未对同一冻结输入给出可比较的秒级真太阳时输出。"
     },
     {
       "id": "unknown-birth-time-three-pillars-boundary",

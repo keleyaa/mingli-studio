@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 const DOCUMENT_STATES = {
@@ -29,6 +30,28 @@ const CALENDAR_REQUIRED_COVERAGE = [
   '夏令时',
   '真太阳时',
   '未知出生时间',
+];
+const CALENDAR_REQUIRED_DST_YEARS = [1986, 1987, 1988, 1989, 1990, 1991];
+const CALENDAR_REQUIRED_DST_SEASONS = ['spring', 'autumn'];
+const CALENDAR_TRUE_SOLAR_REQUIRED_PROBES = [
+  {
+    longitudeDegreesEast: 120,
+    longitudeCoverage: 'standard-meridian-control',
+    equationOfTimeExtremeProbe: 'none-control',
+    civilDateTime: '2024-06-21T12:00:00',
+  },
+  {
+    longitudeDegreesEast: 73.5,
+    longitudeCoverage: 'western-china-mainland',
+    equationOfTimeExtremeProbe: 'february-negative-extreme',
+    civilDateTime: '2024-02-11T12:00:00',
+  },
+  {
+    longitudeDegreesEast: 134.8,
+    longitudeCoverage: 'eastern-china-mainland',
+    equationOfTimeExtremeProbe: 'november-positive-extreme',
+    civilDateTime: '2024-11-03T12:00:00',
+  },
 ];
 const EVIDENCE_LEVEL_ALIGNMENT = [
   '二级：版本明确的传统典籍、可靠整理本、学术论文和研究机构资料。',
@@ -542,14 +565,156 @@ function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isValidIsoCalendarDate(value) {
+  if (!isNonEmptyString(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime())
+    && parsed.getUTCFullYear() === year
+    && parsed.getUTCMonth() + 1 === month
+    && parsed.getUTCDate() === day;
+}
+
+function isValidIsoOffsetDateTime(value) {
+  if (!isNonEmptyString(value)) return false;
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})([+-])(\d{2}):(\d{2})$/);
+  if (!match) return false;
+  const [, civilDate, hour, minute, second, , offsetHour, offsetMinute] = match;
+  const offsetHours = Number(offsetHour);
+  const offsetMinutes = Number(offsetMinute);
+  return isValidIsoCalendarDate(civilDate)
+    && Number(hour) <= 23
+    && Number(minute) <= 59
+    && Number(second) <= 59
+    && offsetHours <= 14
+    && offsetMinutes <= 59
+    && (offsetHours !== 14 || offsetMinutes === 0);
+}
+
+function crossValidationContractViolations(calendarCase, label) {
+  const violations = [];
+  const crossValidation = calendarCase.crossValidation;
+  if (!isRecord(crossValidation)) {
+    return [`${label}: cross-validated case requires crossValidation object`];
+  }
+
+  if (!isDeepStrictEqual(crossValidation.frozenInput, calendarCase.input)) {
+    violations.push(`${label}: crossValidation.frozenInput must equal input`);
+  }
+  if (crossValidation.comparisonConclusion !== 'match') {
+    violations.push(`${label}: crossValidation.comparisonConclusion must be match`);
+  }
+  if (!Array.isArray(crossValidation.observations) || crossValidation.observations.length < 2) {
+    violations.push(`${label}: crossValidation requires at least two observations`);
+    return violations;
+  }
+
+  const sourceById = new Map(
+    (Array.isArray(calendarCase.sources) ? calendarCase.sources : [])
+      .filter((source) => isRecord(source) && isNonEmptyString(source.id))
+      .map((source) => [source.id, source]),
+  );
+  const observedGroups = new Set();
+  const comparableOutputs = [];
+  const expectedOutputFields = Array.isArray(calendarCase.expectedOutputFields)
+    ? calendarCase.expectedOutputFields
+    : [];
+
+  for (const [index, observation] of crossValidation.observations.entries()) {
+    const observationLabel = `${label}: crossValidation observation ${index + 1}`;
+    if (!isRecord(observation)) {
+      violations.push(`${observationLabel}: expected observation object`);
+      continue;
+    }
+
+    const source = sourceById.get(observation.sourceId);
+    if (!source) {
+      violations.push(`${observationLabel} references an unknown source`);
+    } else if (isNonEmptyString(source.independenceGroup)) {
+      observedGroups.add(source.independenceGroup);
+    }
+
+    if (!isRecord(observation.output)) {
+      violations.push(`${observationLabel} output must be an object`);
+    } else {
+      const missingFields = expectedOutputFields
+        .filter((field) => !Object.hasOwn(observation.output, field));
+      for (const field of missingFields) {
+        violations.push(`${observationLabel} output missing ${field}`);
+      }
+      if (missingFields.length === 0) comparableOutputs.push(observation.output);
+    }
+    if (!isNonEmptyString(observation.timeScale)) {
+      violations.push(`${observationLabel} missing timeScale`);
+    }
+    if (!isNonEmptyString(observation.precision)) {
+      violations.push(`${observationLabel} missing precision`);
+    }
+  }
+
+  if (observedGroups.size < 2) {
+    violations.push(`${label}: crossValidation observations require two independent source groups`);
+  }
+
+  if (comparableOutputs.length >= 2) {
+    for (const field of expectedOutputFields) {
+      const expected = comparableOutputs[0][field];
+      if (comparableOutputs.some((output) => !isDeepStrictEqual(output[field], expected))) {
+        violations.push(`${label}: crossValidation output mismatch for ${field}`);
+      }
+    }
+  }
+  return violations;
+}
+
+function calendarBoundaryCoverageViolations(document) {
+  const violations = [];
+  const calendarCases = document.cases.filter(isRecord);
+  const dstProbes = calendarCases
+    .filter((calendarCase) => calendarCase.coverage?.includes('夏令时'))
+    .flatMap((calendarCase) => calendarCase.input?.transitionProbes ?? []);
+
+  for (const year of CALENDAR_REQUIRED_DST_YEARS) {
+    for (const season of CALENDAR_REQUIRED_DST_SEASONS) {
+      const matchingProbe = dstProbes.find((probe) => probe?.year === year && probe?.season === season);
+      if (!matchingProbe) {
+        violations.push(`missing DST transition probe: ${year} ${season}`);
+      } else if (!Array.isArray(matchingProbe.localOffsetDateTimes)
+        || matchingProbe.localOffsetDateTimes.length !== 2
+        || !matchingProbe.localOffsetDateTimes.every(isValidIsoOffsetDateTime)) {
+        violations.push(`DST transition probe ${year} ${season}: requires two frozen local offset date-times`);
+      }
+    }
+  }
+
+  const trueSolarCases = calendarCases
+    .filter((calendarCase) => calendarCase.coverage?.includes('真太阳时'));
+  for (const probe of CALENDAR_TRUE_SOLAR_REQUIRED_PROBES) {
+    const match = trueSolarCases.some((calendarCase) => (
+      calendarCase.input?.longitudeDegreesEast === probe.longitudeDegreesEast
+      && calendarCase.input?.longitudeCoverage === probe.longitudeCoverage
+      && calendarCase.input?.equationOfTimeExtremeProbe === probe.equationOfTimeExtremeProbe
+      && calendarCase.input?.civilDateTime === probe.civilDateTime
+    ));
+    if (!match) {
+      violations.push(
+        `missing true solar time probe: ${probe.longitudeCoverage} ${probe.equationOfTimeExtremeProbe}`,
+      );
+    }
+  }
+  return violations;
+}
+
 function calendarGoldenCasesContractViolations(document) {
   if (!isRecord(document)) return ['golden cases: expected a JSON object'];
   if (!Array.isArray(document.cases)) return ['golden cases: missing cases array'];
   if (document.cases.length === 0) return ['golden cases: cases array must not be empty'];
 
   const violations = [];
-  if (!isNonEmptyString(document.lastVerified) || !/^\d{4}-\d{2}-\d{2}$/.test(document.lastVerified)) {
+  if (!isNonEmptyString(document.lastVerified)) {
     violations.push('golden cases: missing lastVerified');
+  } else if (!isValidIsoCalendarDate(document.lastVerified)) {
+    violations.push('golden cases: invalid lastVerified ISO calendar date');
   } else if (document.lastVerified > CALENDAR_MAX_VERIFIED_DATE) {
     violations.push(`golden cases: lastVerified must not be later than ${CALENDAR_MAX_VERIFIED_DATE}`);
   }
@@ -589,6 +754,10 @@ function calendarGoldenCasesContractViolations(document) {
       violations.push(`${label}: blocked case requires blockReason`);
     }
 
+    if (calendarCase.status === 'cross-validated') {
+      violations.push(...crossValidationContractViolations(calendarCase, label));
+    }
+
     if (!Array.isArray(calendarCase.sources) || calendarCase.sources.length < 2) {
       violations.push(`${label}: expected at least two sources`);
     } else {
@@ -605,8 +774,10 @@ function calendarGoldenCasesContractViolations(document) {
         if (!isNonEmptyString(source.url) || !/^https?:\/\//.test(source.url)) {
           violations.push(`${sourceLabel}: missing traceable url`);
         }
-        if (!isNonEmptyString(source.verifiedAt) || !/^\d{4}-\d{2}-\d{2}$/.test(source.verifiedAt)) {
+        if (!isNonEmptyString(source.verifiedAt)) {
           violations.push(`${sourceLabel}: missing verification date`);
+        } else if (!isValidIsoCalendarDate(source.verifiedAt)) {
+          violations.push(`${sourceLabel}: invalid verification date ISO calendar date`);
         } else if (source.verifiedAt > CALENDAR_MAX_VERIFIED_DATE) {
           violations.push(`${sourceLabel}: verification date must not be later than ${CALENDAR_MAX_VERIFIED_DATE}`);
         }
@@ -628,11 +799,12 @@ function calendarGoldenCasesContractViolations(document) {
   for (const coverage of CALENDAR_REQUIRED_COVERAGE) {
     if (!covered.has(coverage)) violations.push(`missing required coverage: ${coverage}`);
   }
+  violations.push(...calendarBoundaryCoverageViolations(document));
   return violations;
 }
 
 function calendarGoldenCasesFixture() {
-  return {
+  const fixture = {
     schemaVersion: '1.0.0',
     lastVerified: CALENDAR_MAX_VERIFIED_DATE,
     cases: CALENDAR_REQUIRED_COVERAGE.map((coverage, index) => ({
@@ -642,6 +814,7 @@ function calendarGoldenCasesFixture() {
       expectedOutputFields: ['sampleField'],
       sources: [
         {
+          id: `fixture-source-a-${index}`,
           name: `fixture source A ${index}`,
           url: `https://source-a.example.test/${index}`,
           verifiedAt: '2026-07-24',
@@ -649,6 +822,7 @@ function calendarGoldenCasesFixture() {
           independenceGroup: 'source-a',
         },
         {
+          id: `fixture-source-b-${index}`,
           name: `fixture source B ${index}`,
           url: `https://source-b.example.test/${index}`,
           verifiedAt: '2026-07-24',
@@ -660,12 +834,113 @@ function calendarGoldenCasesFixture() {
       blockReason: 'fixture records a deliberately unresolved research question',
     })),
   };
+
+  const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
+  dstCase.input = {
+    timeZone: 'Asia/Shanghai',
+    tzdbVersion: '2026c',
+    transitionProbes: calendarDstTransitionProbes(),
+  };
+
+  const trueSolarCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('真太阳时'));
+  trueSolarCase.input = calendarTrueSolarInput(CALENDAR_TRUE_SOLAR_REQUIRED_PROBES[0], '2024-06-21T12:00:00');
+
+  for (const [index, probe] of CALENDAR_TRUE_SOLAR_REQUIRED_PROBES.slice(1).entries()) {
+    fixture.cases.push({
+      id: `fixture-真太阳时-${probe.longitudeCoverage}`,
+      input: calendarTrueSolarInput(
+        probe,
+        probe.equationOfTimeExtremeProbe === 'february-negative-extreme'
+          ? '2024-02-11T12:00:00'
+          : '2024-11-03T12:00:00',
+      ),
+      coverage: ['真太阳时'],
+      expectedOutputFields: ['sampleField'],
+      sources: [
+        {
+          id: `fixture-true-solar-source-a-${index}`,
+          name: `fixture true solar source A ${index}`,
+          url: `https://true-solar-source-a.example.test/${index}`,
+          verifiedAt: '2026-07-24',
+          purpose: 'first independent verification source',
+          independenceGroup: 'source-a',
+        },
+        {
+          id: `fixture-true-solar-source-b-${index}`,
+          name: `fixture true solar source B ${index}`,
+          url: `https://true-solar-source-b.example.test/${index}`,
+          verifiedAt: '2026-07-24',
+          purpose: 'second independent verification source',
+          independenceGroup: 'source-b',
+        },
+      ],
+      status: 'blocked',
+      blockReason: 'fixture records a deliberately unresolved research question',
+    });
+  }
+
+  return fixture;
+}
+
+function calendarDstTransitionProbes() {
+  return [
+    ['1986-05-04T01:59:59+08:00', '1986-05-04T03:00:00+09:00'],
+    ['1986-09-14T01:59:59+09:00', '1986-09-14T01:00:00+08:00'],
+    ['1987-04-12T01:59:59+08:00', '1987-04-12T03:00:00+09:00'],
+    ['1987-09-13T01:59:59+09:00', '1987-09-13T01:00:00+08:00'],
+    ['1988-04-17T01:59:59+08:00', '1988-04-17T03:00:00+09:00'],
+    ['1988-09-11T01:59:59+09:00', '1988-09-11T01:00:00+08:00'],
+    ['1989-04-16T01:59:59+08:00', '1989-04-16T03:00:00+09:00'],
+    ['1989-09-17T01:59:59+09:00', '1989-09-17T01:00:00+08:00'],
+    ['1990-04-15T01:59:59+08:00', '1990-04-15T03:00:00+09:00'],
+    ['1990-09-16T01:59:59+09:00', '1990-09-16T01:00:00+08:00'],
+    ['1991-04-14T01:59:59+08:00', '1991-04-14T03:00:00+09:00'],
+    ['1991-09-15T01:59:59+09:00', '1991-09-15T01:00:00+08:00'],
+  ].map(([before, after], index) => ({
+    year: CALENDAR_REQUIRED_DST_YEARS[Math.floor(index / 2)],
+    season: index % 2 === 0 ? 'spring' : 'autumn',
+    localOffsetDateTimes: [before, after],
+  }));
+}
+
+function calendarTrueSolarInput(probe, civilDateTime) {
+  return {
+    civilDateTime,
+    timeZone: 'Asia/Shanghai',
+    tzdbVersion: '2026c',
+    ...probe,
+    coordinateReferenceSystem: 'WGS 84 declared synthetic test input',
+    calculationModel: 'not-yet-frozen',
+  };
+}
+
+function crossValidatedCalendarGoldenCasesFixture() {
+  const fixture = calendarGoldenCasesFixture();
+  const calendarCase = fixture.cases[0];
+  calendarCase.status = 'cross-validated';
+  calendarCase.crossValidation = {
+    frozenInput: JSON.parse(JSON.stringify(calendarCase.input)),
+    comparisonConclusion: 'match',
+    observations: calendarCase.sources.map((source) => ({
+      sourceId: source.id,
+      output: { sampleField: 'matching fixture output' },
+      timeScale: 'UTC',
+      precision: '1 second',
+    })),
+  };
+  return fixture;
 }
 
 describe('professional rebuild research artifacts', () => {
   it('loads a structured calendar golden-case dataset with the required coverage', async () => {
     const goldenCases = await readCalendarGoldenCases();
     expect(calendarGoldenCasesContractViolations(goldenCases)).toEqual([]);
+  });
+
+  it('keeps every current real calendar case blocked until comparable independent outputs exist', async () => {
+    const goldenCases = await readCalendarGoldenCases();
+
+    expect(goldenCases.cases.every((calendarCase) => calendarCase.status === 'blocked')).toBe(true);
   });
 
   it('fails when the calendar golden-case file is absent', async () => {
@@ -710,6 +985,64 @@ describe('professional rebuild research artifacts', () => {
     ]));
   });
 
+  it('rejects impossible Gregorian verification dates before comparing the frozen baseline', () => {
+    const fixture = calendarGoldenCasesFixture();
+    fixture.lastVerified = '2025-99-99';
+    fixture.cases[0].sources[0].verifiedAt = '2025-02-30';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'golden cases: invalid lastVerified ISO calendar date',
+      'fixture-春节: source 1: invalid verification date ISO calendar date',
+    ]));
+  });
+
+  it('does not accept a cross-validated case solely because its sources have separate groups', () => {
+    const fixture = calendarGoldenCasesFixture();
+    fixture.cases[0].status = 'cross-validated';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'fixture-春节: cross-validated case requires crossValidation object',
+    );
+  });
+
+  it('requires frozen input, traceable comparable observations, and an explicit match conclusion', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.crossValidation.frozenInput.civilDate = '2024-01-02';
+    calendarCase.crossValidation.comparisonConclusion = 'unresolved';
+    calendarCase.crossValidation.observations[0].sourceId = 'unknown-source';
+    delete calendarCase.crossValidation.observations[0].output.sampleField;
+    calendarCase.crossValidation.observations[0].timeScale = '';
+    calendarCase.crossValidation.observations[1].precision = '';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-春节: crossValidation.frozenInput must equal input',
+      'fixture-春节: crossValidation.comparisonConclusion must be match',
+      'fixture-春节: crossValidation observation 1 references an unknown source',
+      'fixture-春节: crossValidation observation 1 output missing sampleField',
+      'fixture-春节: crossValidation observation 1 missing timeScale',
+      'fixture-春节: crossValidation observation 2 missing precision',
+    ]));
+  });
+
+  it('rejects cross-validation output disagreements and requires observations from separate groups', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    const calendarCase = fixture.cases[0];
+    calendarCase.crossValidation.observations[1].sourceId = calendarCase.sources[0].id;
+    calendarCase.crossValidation.observations[1].output.sampleField = 'different fixture output';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-春节: crossValidation observations require two independent source groups',
+      'fixture-春节: crossValidation output mismatch for sampleField',
+    ]));
+  });
+
+  it('accepts a complete comparable-output contract for a cross-validated case', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual([]);
+  });
+
   it('requires per-case and aggregate coverage of every frozen calendar risk', () => {
     const missingCaseCoverage = calendarGoldenCasesFixture();
     missingCaseCoverage.cases[0].coverage = [];
@@ -723,12 +1056,67 @@ describe('professional rebuild research artifacts', () => {
       .toContain('missing required coverage: 夏令时');
   });
 
+  it('requires frozen spring and autumn DST probes for every year from 1986 through 1991', () => {
+    const fixture = calendarGoldenCasesFixture();
+    const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
+    dstCase.input.transitionProbes = dstCase.input.transitionProbes
+      .filter(({ year, season }) => year !== 1988 || season !== 'autumn');
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'missing DST transition probe: 1988 autumn',
+    );
+  });
+
+  it('requires each DST probe to record two valid offset local date-times', () => {
+    const fixture = calendarGoldenCasesFixture();
+    const dstCase = fixture.cases.find((calendarCase) => calendarCase.coverage.includes('夏令时'));
+    dstCase.input.transitionProbes[0].localOffsetDateTimes[0] = 'not-a-local-offset-date-time';
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'DST transition probe 1986 spring: requires two frozen local offset date-times',
+    );
+  });
+
+  it('requires the standard meridian control plus western and eastern Equation of Time extreme probes', () => {
+    const fixture = calendarGoldenCasesFixture();
+    fixture.cases = fixture.cases.filter((calendarCase) => (
+      calendarCase.input.equationOfTimeExtremeProbe !== 'november-positive-extreme'
+    ));
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toContain(
+      'missing true solar time probe: eastern-china-mainland november-positive-extreme',
+    );
+  });
+
+  it('labels HKO evidence in Q-03 as single-source and requires comparable independent outputs to close it', async () => {
+    const questions = await read('docs/research/open-questions.md');
+    const question = exactQuestionSection(questions, 'Q-03', '历法边界与传统规则文本');
+    const section = question.lines.join('\n');
+
+    expect(section).toContain('HKO 农历 API 的单源观测');
+    expect(section).not.toMatch(/HKO[^\n]*交叉核验/);
+    expect(section).toContain('至少两条独立来源');
+    expect(section).toContain('同一冻结输入');
+    expect(section).toContain('逐字段');
+    expect(section).toContain('可比较时标和精度');
+    expect(section).toContain('一致比较结论');
+  });
+
   it('rejects calendar cases with an illegal status', () => {
     const fixture = calendarGoldenCasesFixture();
     fixture.cases[0].status = 'pending-review';
 
     expect(calendarGoldenCasesContractViolations(fixture))
       .toContain('fixture-春节: invalid status pending-review');
+  });
+
+  it('reports a cross-validated case with missing expected fields instead of throwing', () => {
+    const fixture = crossValidatedCalendarGoldenCasesFixture();
+    delete fixture.cases[0].expectedOutputFields;
+
+    expect(calendarGoldenCasesContractViolations(fixture)).toEqual(expect.arrayContaining([
+      'fixture-春节: missing expectedOutputFields',
+    ]));
   });
 
   it('keeps every required research document traceable', async () => {
