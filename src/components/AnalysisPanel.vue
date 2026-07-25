@@ -1,5 +1,9 @@
 <template>
-  <div v-if="analysis.error" class="empty error">{{ analysis.error }}</div>
+  <div v-if="analysis.status === 'blocked' || analysis.error" class="empty error">{{ analysis.error }}</div>
+  <div v-else-if="analysis.status === 'partial'" class="reading partial-reading">
+    <p>{{ analysis.limitation }}</p>
+    <BaziChart :analysis="analysis" />
+  </div>
   <div v-else class="reading">
     <p v-html="colorElementsInText(analysis.summary, analysis)"></p>
     <p v-if="hourBasis" class="hour-basis">{{ hourBasis }}</p>

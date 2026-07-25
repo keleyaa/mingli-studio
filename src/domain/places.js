@@ -11,5 +11,5 @@ export const PROVINCE_LONGITUDES = {"北京市":116.4,"天津市":117.2,"上海�
 export function getCityLongitude(cityName, provinceName) {
   return CITY_LONGITUDES[cityName]
     || PROVINCE_LONGITUDES[provinceName]
-    || 116.4;
+    || null;
 }

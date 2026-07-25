@@ -8,7 +8,7 @@ describe('engine', () => {
 
     expect(profile.count).toBe(20);
     expect(profile.surname).toBe('李');
-    expect(profile.useTrueSolarTime).toBe(true);
+    expect(profile.useTrueSolarTime).toBe(false);
   });
 
   it('generates deterministic visible name candidates', () => {
@@ -70,7 +70,7 @@ describe('engine', () => {
     expect(Math.max(...Object.values(secondCharCounts))).toBeLessThanOrEqual(2);
   });
 
-  it('normalizes multi-character surname input before generation', () => {
+  it('rejects multi-character surname input without rewriting it', () => {
     const result = generateNames({
       surname: '欧阳',
       gender: 'neutral',
@@ -80,9 +80,10 @@ describe('engine', () => {
       count: 20
     });
 
-    expect(result.analysis.input.surname).toBe('欧');
-    expect(result.names.every((item) => item.surname === '欧')).toBe(true);
-    expect(result.names.every((item) => [...item.givenName].length <= 2)).toBe(true);
+    expect(result.analysis.status).toBe('blocked');
+    expect(result.analysis.input.surname).toBe('欧阳');
+    expect(result.analysis.error).toContain('暂不支持复姓');
+    expect(result.names).toEqual([]);
   });
 
   it('honors generation character', () => {
@@ -102,7 +103,7 @@ describe('engine', () => {
     const result = compareName({
       surname: '李',
       originalName: '李若曦',
-      compareTargetNames: ['李清言', '李安修、建华', '李俊玗(玙)'],
+      compareTargetNames: ['李清言', '李清修、建华', '李俊玙'],
       birthDate: '2024-05-20',
       birthHour: 9,
       count: 20
@@ -110,17 +111,12 @@ describe('engine', () => {
 
     expect(result.original.fullName).toBe('李若曦');
     expect(result.target.fullName).toBe('李清言');
-    expect(result.targets.map((item) => item.fullName)).toEqual(['李清言', '李安修', '李建华', '李俊玗', '李俊玙']);
-    const externalVariant = result.targets.find((item) => item.fullName === '李俊玗');
-    expect(externalVariant?.estimatedChars?.length).toBeGreaterThan(0);
-    expect(externalVariant?.confidence).toBeLessThan(100);
-    expect(externalVariant?.confidencePenalty).toBeGreaterThan(0);
-    expect(externalVariant?.score).toBeLessThanOrEqual(99);
-    expect(externalVariant?.baseScore || 0).toBeGreaterThan(0);
+    expect(result.targets.map((item) => item.fullName)).toEqual(['李清言', '李清修', '李建华', '李俊玙']);
+    expect(result.targets.every((item) => item.estimatedChars.length === 0)).toBe(true);
     expect(result.targets[0].assessment.focus).toContain('命局优先补');
     expect(result.targets[0].assessment.strengths.length).toBeGreaterThanOrEqual(4);
     expect(result.alternatives.length).toBeGreaterThan(0);
-    expect(result.alternatives.some((item) => item.fullName === '李安修')).toBe(false);
+    expect(result.alternatives.some((item) => item.fullName === '李清修')).toBe(false);
     expect(result.verdict).toMatch(/推荐名|原名/);
   });
 
@@ -135,7 +131,7 @@ describe('engine', () => {
     expect(analysis.summary).toContain('时');
     expect(analysis.bazi.lunarDateLabel).toMatch(/年.*月/);
     expect(analysis.bazi.hourBranch).toBeTruthy();
-    expect(typeof analysis.bazi.trueSolarHour).toBe('number');
+    expect(analysis.bazi.trueSolarHour).toBeNull();
     expect(analysis.bazi.pillars.year.text).toHaveLength(2);
     expect(analysis.bazi.pillars.year.naYin).toBeTruthy();
     expect(analysis.bazi.pillars.month.tenGod).toBeTruthy();
@@ -214,8 +210,8 @@ describe('engine', () => {
   });
 
   it('adjusts hour pillar by birth longitude (true solar time)', () => {
-    const beijing = analyzeProfile({ surname: '王', birthDate: '2024-05-20', birthHour: 8, birthProvince: '北京市' });
-    const urumqi = analyzeProfile({ surname: '王', birthDate: '2024-05-20', birthHour: 8, birthProvince: '新疆维吾尔自治区', birthCity: '乌鲁木齐市' });
+    const beijing = analyzeProfile({ surname: '王', birthDate: '2024-05-20', birthHour: 8, birthProvince: '北京市', birthLongitude: 116.4, useTrueSolarTime: true });
+    const urumqi = analyzeProfile({ surname: '王', birthDate: '2024-05-20', birthHour: 8, birthProvince: '新疆维吾尔自治区', birthCity: '乌鲁木齐市', birthLongitude: 87.6, useTrueSolarTime: true });
 
     // 乌鲁木齐经度偏西，真太阳时应小于北京
     expect(urumqi.bazi.trueSolarHour).toBeLessThan(beijing.bazi.trueSolarHour);
@@ -230,6 +226,7 @@ describe('engine', () => {
       birthHour: 8,
       birthProvince: '新疆维吾尔自治区',
       birthCity: '乌鲁木齐市',
+      birthLongitude: 87.6,
       useTrueSolarTime: true
     });
     const standard = analyzeProfile({
@@ -238,6 +235,7 @@ describe('engine', () => {
       birthHour: 8,
       birthProvince: '新疆维吾尔自治区',
       birthCity: '乌鲁木齐市',
+      birthLongitude: 87.6,
       useTrueSolarTime: false
     });
 

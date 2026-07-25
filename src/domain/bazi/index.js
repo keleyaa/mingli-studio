@@ -1,7 +1,7 @@
 import { calcExtendedShenSha, calcBranchInteractions, calcTwelveStages } from '../shensha.js';
 import { PILLAR_LABELS } from '../constants.js';
 import {
-  calcPillars, calcSolarTermContext, countBaziElements, formatLunarDateLabel,
+  calcPillars, calcThreePillars, calcStablePillarsForUnknownTime, calcSolarTermContext, countBaziElements, formatLunarDateLabel,
   getLunar, labelToKey, parseLunarInput, calcTrueSolarHour, branchByHour, getZodiacByBranch,
   formatLocalDate, shiftLocalDate
 } from './pillars.js';
@@ -10,24 +10,36 @@ import { determinePattern, evaluatePatternQuality } from './pattern.js';
 import { deriveYongJi } from './yongji.js';
 import { calcFortunes } from './fortune.js';
 import { calcShenSha } from './shensha-core.js';
+import { normalizeProfile } from '../profile.js';
+import { validateProfileForAnalysis } from '../input-boundaries.js';
 
-export { calcPillars };
+export { calcPillars, calcThreePillars };
 
-export function calcBaziAnalysis(normalizedInput) {
-  const input = normalizedInput;
+export function calcBaziAnalysis(rawInput = {}) {
+  const input = normalizeProfile(rawInput);
+  const validation = validateProfileForAnalysis(input);
+  if (validation?.status === 'blocked') return blockedAnalysis(input, validation.message);
+
   const lunarInput = parseLunarInput(input.birthDate);
   if (lunarInput.year < 1900 || lunarInput.year > 2100) {
-    return { error: '出生日期不可用，请输入 1900–2100 年之间的农历日期', input, bazi: null, energy: null, needs: [], yongJi: null, summary: '日期无效，无法排盘。' };
+    return blockedAnalysis(input, '出生日期不可用，请输入 1900–2100 年之间的农历日期');
   }
+
+  if (validation?.status === 'partial') {
+    return partialAnalysis(input, lunarInput, validation.message);
+  }
+
   try {
     const date = lunarInput.solarDate;
-    const trueSolar = calcTrueSolarHour(date, input.birthHour, input.birthLongitude);
+    const trueSolar = input.useTrueSolarTime
+      ? calcTrueSolarHour(date, input.birthHour, input.birthLongitude)
+      : { hour: null, dayOffset: null };
     const trueSolarHour = trueSolar.hour;
     // Only let true-solar-time roll the calendar day over when it's actually in effect;
     // in standard-time mode the day-offset is irrelevant to the chart.
-    const dayOffset = input.useTrueSolarTime ? trueSolar.dayOffset : 0;
+    const dayOffset = input.useTrueSolarTime ? trueSolar.dayOffset : null;
     const effectiveHour = input.useTrueSolarTime ? trueSolarHour : input.birthHour;
-    const effectiveDate = shiftLocalDate(date, dayOffset);
+    const effectiveDate = shiftLocalDate(date, dayOffset ?? 0);
     const pillars = calcPillars(effectiveDate, effectiveHour);
     const solarTerms = calcSolarTermContext(effectiveDate, effectiveHour);
     const seasonElement = pillars.month.branchElement;
@@ -51,6 +63,8 @@ export function calcBaziAnalysis(normalizedInput) {
     const lunarDateLabel = formatLunarDateLabel(lunar);
 
     return {
+      status: 'complete',
+      candidateGenerationAllowed: true,
       input,
       bazi: {
         year: effectiveDate.getFullYear(), month: effectiveDate.getMonth() + 1, day: effectiveDate.getDate(),
@@ -76,6 +90,73 @@ export function calcBaziAnalysis(normalizedInput) {
       summary: `${lunarDateLabel} ${pillars.hour.branch}时，日主为${pillars.day.stem}${dayElement}，${pattern.pattern}，日主${dayStrength.level}，局势偏向${seasonElement}。`
     };
   } catch (e) {
-    return { error: '排盘计算出错：' + (e.message || '未知错误'), input, bazi: null, energy: null, needs: [], yongJi: null, summary: '排盘失败，请检查输入信息。' };
+    return blockedAnalysis(input, '排盘计算出错：' + (e.message || '未知错误'));
   }
+}
+
+function partialAnalysis(input, lunarInput, limitation) {
+  const date = lunarInput.solarDate;
+  const lunar = getLunar(date, 12);
+  const stable = input.useTrueSolarTime
+    ? { pillars: {}, unavailablePillars: ['year', 'month', 'day'] }
+    : calcStablePillarsForUnknownTime(date);
+  const unavailablePillars = [...stable.unavailablePillars, 'hour'];
+  const pillars = {
+    year: stable.pillars.year || null,
+    month: stable.pillars.month || null,
+    day: stable.pillars.day || null,
+    hour: null
+  };
+  const confirmedPillarCount = ['year', 'month', 'day'].filter(key => pillars[key]).length;
+  const uncertainty = input.useTrueSolarTime
+    ? '真太阳时无法在出生时刻未知时换算，年、月、日柱均不显示。'
+    : unavailablePillars.length > 1
+      ? `当日存在时刻相关边界，${unavailablePillars.filter(key => key !== 'hour').map(key => ({ year: '年柱', month: '月柱', day: '日柱' }[key])).join('、')}不显示。`
+      : '';
+
+  return {
+    status: 'partial',
+    candidateGenerationAllowed: false,
+    limitation,
+    input,
+    bazi: {
+      pillarMode: confirmedPillarCount === 3 ? 'three' : 'limited',
+      hourPillar: 'unavailable',
+      year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(),
+      solarDateLabel: formatLocalDate(date),
+      lunarDateLabel: formatLunarDateLabel(lunar),
+      hour: null,
+      useTrueSolarTime: input.useTrueSolarTime,
+      timeModeLabel: '出生时刻未知',
+      trueSolarHour: null,
+      effectiveHour: null,
+      trueSolarDayOffset: null,
+      inputHourBranch: null,
+      hourBranch: null,
+      hourElement: null,
+      zodiac: pillars.year ? getZodiacByBranch(pillars.year.branch) : null,
+      pillars,
+      unavailablePillars,
+      solarTerms: null,
+      calculationNote: `出生时刻未知，仅显示全天计算结果一致的柱；${uncertainty}不计算真太阳时、时柱、喜忌、神煞、大运或候选推荐。`
+    },
+    energy: null,
+    needs: [],
+    yongJi: null,
+    summary: '出生时刻未知，当前结果仅保留可确认的柱。'
+  };
+}
+
+function blockedAnalysis(input, error) {
+  return {
+    status: 'blocked',
+    candidateGenerationAllowed: false,
+    error,
+    input,
+    bazi: null,
+    energy: null,
+    needs: [],
+    yongJi: null,
+    summary: '输入信息不可用于排盘。'
+  };
 }

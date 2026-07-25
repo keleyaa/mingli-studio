@@ -25,7 +25,7 @@ describe('storage domain rules', () => {
       const state = sanitizeState(value);
 
       expect(state.profile.count).toBe(20);
-      expect(state.profile.useTrueSolarTime).toBe(true);
+      expect(state.profile.useTrueSolarTime).toBe(false);
       expect(state.favorites).toEqual([]);
       expect(state.recent).toEqual([]);
     }
@@ -43,7 +43,7 @@ describe('storage domain rules', () => {
     expect(state.profile).toMatchObject({
       surname: '王',
       count: 30,
-      useTrueSolarTime: true,
+      useTrueSolarTime: false,
       persistedPreference: 'keep-me'
     });
     expect(state.favorites).toEqual([validFavorite]);

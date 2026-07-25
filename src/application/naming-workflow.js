@@ -9,7 +9,7 @@ export function createNamingContext(rawInput = {}) {
   const result = calcBaziAnalysis(input);
   const analysis = { input, ...result };
 
-  if (!analysis.error) {
+  if (analysis.status === 'complete') {
     analysis.namingStrategy = deriveNamingStrategy(
       analysis.bazi?.dayStrength,
       analysis.yongJi,

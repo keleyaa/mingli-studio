@@ -1,15 +1,17 @@
 <template>
   <section class="bazi-chart" data-testid="bazi-chart">
     <div class="bazi-title">
-      <h3>四柱命盘</h3>
+      <h3>{{ isPartialPillar ? (pillars.length === 3 ? '三柱信息' : '可确认柱信息') : '四柱命盘' }}</h3>
       <span>{{ analysis.bazi.calculationNote }}</span>
+      <span v-if="isPartialPillar">时柱不可用</span>
+      <span v-if="unavailablePillarLabels">{{ unavailablePillarLabels }}不可用</span>
     </div>
-    <div class="solar-term-strip">
+    <div v-if="!isPartialPillar" class="solar-term-strip">
       <span>上一节：{{ analysis.bazi.solarTerms.prevJie.name }} {{ analysis.bazi.solarTerms.prevJie.at }}</span>
       <span>下一节：{{ analysis.bazi.solarTerms.nextJie.name }} {{ analysis.bazi.solarTerms.nextJie.at }}</span>
       <span v-if="analysis.bazi.solarTerms.current">当日节气：{{ analysis.bazi.solarTerms.current }}</span>
     </div>
-    <div class="pillar-grid-traditional">
+    <div v-if="pillars.length" class="pillar-grid-traditional">
       <article v-for="pillar in pillars" :key="pillar.label" class="pillar-card-traditional">
         <span class="pillar-label">{{ pillar.label }}</span>
         <div class="pillar-row pillar-row-stem">
@@ -31,6 +33,7 @@
         </div>
       </article>
     </div>
+    <p v-else class="pillars-unavailable">年、月、日柱在当前未知时刻下均不可确认。</p>
     <!-- 核心神煞 -->
     <section v-if="analysis.bazi.shenSha?.length" class="shensha-panel" data-testid="shensha-panel">
       <div class="shensha-title"><h4>核心神煞</h4></div>
@@ -78,7 +81,7 @@
         </div>
       </template>
     </section>
-    <FortunePanel :fortunes="analysis.bazi.fortunes" />
+    <FortunePanel v-if="!isPartialPillar" :fortunes="analysis.bazi.fortunes" />
   </section>
 </template>
 
@@ -89,9 +92,18 @@ import FortunePanel from './FortunePanel.vue';
 
 const props = defineProps({ analysis: { type: Object, required: true } });
 
+const isPartialPillar = computed(() => props.analysis?.status === 'partial');
 const pillars = computed(() =>
-  ['year', 'month', 'day', 'hour'].map(k => props.analysis.bazi.pillars[k])
+  ['year', 'month', 'day', 'hour'].map(k => props.analysis.bazi.pillars[k]).filter(Boolean)
 );
+const unavailablePillarLabels = computed(() => {
+  const labels = { year: '年柱', month: '月柱', day: '日柱' };
+  return (props.analysis?.bazi?.unavailablePillars || [])
+    .filter(key => key !== 'hour')
+    .map(key => labels[key])
+    .filter(Boolean)
+    .join('、');
+});
 
 function stageFor(label) {
   return (props.analysis.bazi.twelveStages || []).find(s => s.pillar === label)?.stage || '';

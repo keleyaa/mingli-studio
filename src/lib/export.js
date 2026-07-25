@@ -18,6 +18,19 @@ function triggerDownload(text, filename) {
 
 function signed(value) { return value > 0 ? `+${value}` : `${value}`; }
 
+function assertExportableAnalysis(analysis) {
+  if (analysis?.status && analysis.status !== 'complete') {
+    throw new RangeError('当前结果未完成，无法导出。');
+  }
+}
+
+function assertExportableNames(names) {
+  const list = Array.isArray(names) ? names : [];
+  if (list.some(name => Array.isArray(name?.estimatedChars) && name.estimatedChars.length > 0)) {
+    throw new RangeError('包含未收录字的历史估算结果，无法导出。');
+  }
+}
+
 function buildExportBaziMetaLines(profile, analysis) {
   const lines = [`出生（农历输入）：${formatLunarInputDisplay(profile.birthDate)} ${profile.birthHour}时`];
   if (!analysis?.bazi) { lines.push(`时制：${timeModeLabel(profile.useTrueSolarTime)}`); return lines; }
@@ -32,6 +45,8 @@ function buildExportBaziMetaLines(profile, analysis) {
 
 export function printReport(profile, analysis, names) {
   if (!analysis || !names.length) return;
+  assertExportableAnalysis(analysis);
+  assertExportableNames(names);
   const summary = analysis.namingStrategy?.summary || analysis.summary || '';
   const pattern = analysis.bazi?.pattern?.pattern || '';
   const zodiac = analysis.bazi?.zodiac || '';
@@ -86,6 +101,8 @@ export function printReport(profile, analysis, names) {
 }
 
 export function exportWorkshopNames(profile, analysis, names, filters) {
+  assertExportableAnalysis(analysis);
+  assertExportableNames(names);
   const baziLines = buildExportBaziMetaLines(profile, analysis);
   const filterLines = [
     `排序视角：${workshopSortLabel(filters.sort)}`,
@@ -116,9 +133,12 @@ export function exportWorkshopNames(profile, analysis, names, filters) {
 }
 
 export function exportCompareReport(profile, analysis, result, pref) {
-  const { preference, secondaryPreference, preferenceMix } = pref;
-  const baziLines = buildExportBaziMetaLines(profile, result.analysis || analysis);
+  const resultAnalysis = result.analysis || analysis;
   const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
+  assertExportableAnalysis(resultAnalysis);
+  assertExportableNames([result.original, ...targets].filter(Boolean));
+  const { preference, secondaryPreference, preferenceMix } = pref;
+  const baziLines = buildExportBaziMetaLines(profile, resultAnalysis);
   const summary = buildCompareSummary(result.original, targets, preference, secondaryPreference, preferenceMix);
   const nameBlock = (title, name, baseline = null) => [
     `${title}：${name.fullName}  ${name.score}分  ${name.grade}`,
@@ -146,9 +166,12 @@ export function exportCompareReport(profile, analysis, result, pref) {
 }
 
 export function exportFinalAdvice(profile, analysis, result, pref) {
-  const { preference, secondaryPreference, preferenceMix } = pref;
-  const baziLines = buildExportBaziMetaLines(profile, result.analysis || analysis);
+  const resultAnalysis = result.analysis || analysis;
   const targets = result.targets?.length ? result.targets : result.target ? [result.target] : [];
+  assertExportableAnalysis(resultAnalysis);
+  assertExportableNames([result.original, ...targets].filter(Boolean));
+  const { preference, secondaryPreference, preferenceMix } = pref;
+  const baziLines = buildExportBaziMetaLines(profile, resultAnalysis);
   const summary = buildCompareSummary(result.original, targets, preference, secondaryPreference, preferenceMix);
   if (!summary) return;
   const text = [

@@ -1,56 +1,56 @@
-import { ELEMENTS, SURNAMES, CHARACTERS } from '../data.js';
+import { SURNAMES, CHARACTERS } from '../data.js';
 import { STROKES, estimateStrokesRaw } from '../strokes.js';
-import { positiveMod } from '../constants.js';
 
 export { estimateStrokesRaw };
 
 // O(1) character lookup map, built once at module init
 const charMap = new Map();
 for (const c of CHARACTERS) charMap.set(c.char, c);
+const surnameMap = new Map();
+for (const surname of SURNAMES) surnameMap.set(surname.text, surname);
 
 export function kangxiStrokes(text) {
+  const chars = [...String(text || '')];
+  if (!chars.length) return null;
   let total = 0;
-  for (const char of String(text || '')) {
-    total += STROKES[char] ?? estimateStrokesRaw(char);
+  for (const char of chars) {
+    if (!Number.isFinite(STROKES[char])) return null;
+    total += STROKES[char];
   }
-  return total || 8;
+  return total;
 }
 
 export function getSurname(text) {
-  const existing = SURNAMES.find((item) => item.text === text);
-  if (existing) return { ...existing, element: resolveElementForText(text, existing.element) };
-  const strokes = kangxiStrokes(text);
-  return {
-    text,
-    strokes,
-    element: resolveElementForText(text, estimateElement(strokes))
-  };
+  const existing = findKnownSurname(text);
+  return existing ? { ...existing } : unresolvedText(text);
 }
 
 export function findOrCreateChar(char) {
-  const existing = charMap.get(char);
-  if (existing) return existing;
-  const strokes = kangxiStrokes(char);
-  return {
-    char,
-    strokes,
-    element: resolveElementForText(char, estimateElement(strokes)),
-    tone: 0, // unknown tone for estimated chars
-    gender: 'neutral',
-    tags: ['balanced', 'modern'],
-    meaning: '字形稳正',
-    source: 'estimated'
-  };
+  return findKnownChar(char) || unresolvedText(char, 'char');
 }
 
-function resolveElementForText(text, fallback) {
-  const knownChar = charMap.get(text);
-  if (knownChar) return knownChar.element;
-  const knownSurname = SURNAMES.find((item) => item.text === text);
-  if (knownSurname) return knownSurname.element;
-  return fallback;
+export function findKnownChar(char) {
+  return charMap.get(char) || null;
 }
 
-function estimateElement(strokes) {
-  return ELEMENTS[positiveMod(strokes, ELEMENTS.length)];
+export function findKnownSurname(text) {
+  return surnameMap.get(String(text || '').trim()) || null;
+}
+
+export function assertScoreableNameData(surname, givenChars) {
+  if (!surnameMap.has(surname?.text) || surname?.source === 'unresolved') {
+    throw new RangeError('姓氏未收录，当前字库无法参与评分或推荐。');
+  }
+
+  const unresolved = (givenChars || [])
+    .filter((item) => !charMap.has(item?.char) || item?.source === 'unresolved' || item?.source === 'estimated')
+    .map((item) => item?.char)
+    .filter(Boolean);
+  if (unresolved.length) {
+    throw new RangeError(`字库未收录“${[...new Set(unresolved)].join('、')}”，无法参与评分或推荐。`);
+  }
+}
+
+function unresolvedText(value, key = 'text') {
+  return { [key]: String(value || '').trim(), source: 'unresolved' };
 }

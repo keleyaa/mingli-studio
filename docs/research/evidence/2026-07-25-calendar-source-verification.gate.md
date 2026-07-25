@@ -120,7 +120,7 @@
 - independent-owner: unavailable
 - independent-chain: unavailable
 - independence: unverified
-- next-step: implement-safety-contract
+- next-step: independent-calendar-validation
 - hour-pillar: unavailable
 - candidate-hour: denied
 - hour-dependent-conclusion: denied

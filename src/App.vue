@@ -135,7 +135,9 @@ function styleLabel(style) { return STYLE_LABELS[style] || style || ''; }
 // ── Event handlers ──────────────────────────────────────────
 
 function assertSuccessfulAnalysis(analysis) {
-  if (analysis?.error) throw new RangeError(analysis.error);
+  if (analysis?.status !== 'complete') {
+    throw new RangeError(analysis?.limitation || analysis?.error || '当前出生信息不支持候选生成或姓名对比。');
+  }
   return analysis;
 }
 
@@ -148,8 +150,9 @@ function validateAndGenerate(profile) {
 function onHomeSubmit(profile) {
   try {
     const result = validateAndGenerate(profile);
-    const next = upsertRecent(state, profile);
-    patch({ profile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已生成 ${result.names.length} 个候选名` });
+    const normalizedProfile = result.analysis.input;
+    const next = upsertRecent(state, normalizedProfile);
+    patch({ profile: normalizedProfile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已生成 ${result.names.length} 个候选名` });
     navigate('workshop');
   } catch (e) {
     patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
@@ -158,8 +161,8 @@ function onHomeSubmit(profile) {
 
 function onQuickCompare(profile) {
   try {
-    assertSuccessfulAnalysis(analyzeProfile(profile));
-    patch({ profile, compareResult: null });
+    const analysis = assertSuccessfulAnalysis(analyzeProfile(profile));
+    patch({ profile: analysis.input, compareResult: null });
     navigate('compare');
   } catch (e) {
     patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
@@ -170,8 +173,9 @@ function onGenerate() {
   try {
     const profile = normalizeProfile(state.profile);
     const result = validateAndGenerate(profile);
-    const next = upsertRecent(state, profile);
-    patch({ profile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已重新生成 ${result.names.length} 个候选名` });
+    const normalizedProfile = result.analysis.input;
+    const next = upsertRecent(state, normalizedProfile);
+    patch({ profile: normalizedProfile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已重新生成 ${result.names.length} 个候选名` });
   } catch (e) {
     patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
   }
@@ -181,7 +185,7 @@ function onChangeCount(count) {
   try {
     const profile = normalizeProfile({ ...state.profile, count });
     const result = validateAndGenerate(profile);
-    patch({ profile, analysis: result.analysis, names: result.names, search: '' });
+    patch({ profile: result.analysis.input, analysis: result.analysis, names: result.names, search: '' });
   } catch (e) {
     patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
   }
@@ -193,7 +197,7 @@ function onCompareSubmit({ profile, manualCompareNames, comparePreference, compa
     const result = compareName({ ...profile, compareTargetNames: [...selectedNames.map(n => n.fullName), manualCompareNames] });
     assertSuccessfulAnalysis(result.analysis);
     patch({
-      profile,
+      profile: result.analysis.input,
       comparePreference,
       compareSecondaryPreference,
       comparePreferenceMix: normalizePreferenceMix(comparePreferenceMix),
@@ -252,7 +256,7 @@ function loadRecent(item) {
   try {
     const profile = normalizeProfile(item.profile);
     const result = validateAndGenerate(profile);
-    patch({ profile, analysis: result.analysis, names: result.names, search: '', toast: '已载入最近推演' });
+    patch({ profile: result.analysis.input, analysis: result.analysis, names: result.names, search: '', toast: '已载入最近推演' });
     navigate('workshop');
   } catch (e) {
     patch({ toast: e instanceof Error ? e.message : '最近记录中的日期无效。' });

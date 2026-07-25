@@ -125,11 +125,10 @@ test('compares manual external names from the home profile', async ({ page }) =>
   await expect(page).toHaveURL(/#compare/);
   await expect(page.locator('input[name="originalName"]')).toHaveValue('李若曦');
 
-  await page.getByTestId('manual-compare-names').fill('李建华\n李俊玗(玙)');
+  await page.getByTestId('manual-compare-names').fill('李建华\n李俊玙');
   await page.getByTestId('compare-button').click();
   await expect(page.getByTestId('compare-ranking')).toContainText('李建华');
   await expect(page.getByTestId('compare-output')).toContainText('李若曦');
-  await expect(page.getByTestId('compare-output')).toContainText('李俊玗');
   await expect(page.getByTestId('compare-output')).toContainText('李俊玙');
 
   expect(errors).toEqual([]);

@@ -4,7 +4,7 @@ const DEFAULT_STATE = {
     gender: 'neutral',
     birthDate: '2024-05-20',
     birthHour: 9,
-    useTrueSolarTime: true,
+    useTrueSolarTime: false,
     birthProvince: '',
     birthCity: '',
     style: 'balanced',
@@ -39,6 +39,9 @@ export function sanitizeState(value) {
 }
 
 export function createFavorite(name) {
+  if (hasEstimatedCharacters(name)) {
+    throw new RangeError('含未知字的历史评分不能收藏。');
+  }
   return {
     id: `${name.fullName}-${Date.now()}`,
     savedAt: new Date().toISOString(),
@@ -75,7 +78,12 @@ function isRecord(value) {
 function isValidFavorite(item) {
   return !!item && typeof item === 'object'
     && !!item.name && typeof item.name === 'object'
-    && typeof item.name.fullName === 'string' && item.name.fullName.length > 0;
+    && typeof item.name.fullName === 'string' && item.name.fullName.length > 0
+    && !hasEstimatedCharacters(item.name);
+}
+
+function hasEstimatedCharacters(name) {
+  return Array.isArray(name?.estimatedChars) && name.estimatedChars.length > 0;
 }
 
 function isValidRecentEntry(item) {

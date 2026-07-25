@@ -22,8 +22,15 @@ import {
   scoreZodiacBonus
 } from './components.js';
 import { scorePhonetic } from './phonetic.js';
+import { assertScoreableNameData } from '../generation/characters.js';
 
 export function scoreName(surname, givenChars, analysis) {
+  if (analysis?.status && analysis.status !== 'complete') {
+    throw new RangeError(analysis.limitation || analysis.error || '当前出生信息不支持姓名评分。');
+  }
+  if (analysis?.error) throw new RangeError(analysis.error);
+  assertScoreableNameData(surname, givenChars);
+
   const fullName = `${surname.text}${givenChars.map((item) => item.char).join('')}`;
   const givenName = givenChars.map((item) => item.char).join('');
   const elements = givenChars.map((item) => item.element);
@@ -119,7 +126,7 @@ export function scoreName(surname, givenChars, analysis) {
     yongJiHit: buildYongJiHit(elements, analysis.yongJi),
     scoringModel,
     assessment: buildAssessment(givenChars, analysis, breakdown, wuge, sancai, score),
-    estimatedChars: givenChars.filter((item) => item.source === 'estimated').map((item) => item.char),
+    estimatedChars: [],
     meaning: givenChars.map((item) => `${item.char}：${formatProfessionalMeaning(item.meaning)}`).join('；'),
     note: buildNote(givenChars, analysis.needs, score)
   };

@@ -4,49 +4,51 @@
       <form class="panel form-panel compare-form" @submit.prevent="submit">
         <div class="section-title"><h1>原名对比</h1></div>
         <div class="form-grid">
-          <label for="cv-surname"><span>姓氏</span><input id="cv-surname" name="surname" :value="profile.surname" maxlength="1" required aria-required="true" /></label>
-          <label for="cv-original"><span>原名</span><input id="cv-original" name="originalName" :value="profile.originalName" placeholder="填写当前使用名" required aria-required="true" /></label>
+          <label for="cv-surname"><span>姓氏</span><input id="cv-surname" name="surname" v-model="surname" required aria-required="true" /></label>
+          <label for="cv-original"><span>原名</span><input id="cv-original" name="originalName" v-model="originalName" placeholder="填写当前使用名" required aria-required="true" /></label>
           <div role="group" aria-labelledby="cv-birthdate-label">
             <span id="cv-birthdate-label">出生日期（农历）</span>
             <div class="date-selects" v-html="birthDateSelectsHtml" ref="dateSelectsRef"></div>
           </div>
           <label for="cv-birthHour">
             <span>出生时段</span>
-            <select id="cv-birthHour" name="birthHour">
-              <option v-for="[value, label] in HOUR_OPTIONS" :key="value" :value="String(value)" :selected="String(profile.birthHour) === String(value)">{{ label }}</option>
+            <select id="cv-birthHour" name="birthHour" v-model="birthHour">
+              <option v-for="[value, label] in HOUR_OPTIONS" :key="value" :value="String(value)">{{ label }}</option>
             </select>
           </label>
           <label for="cv-timeMode">
             <span>排盘时制</span>
-            <select id="cv-timeMode" name="useTrueSolarTime">
-              <option value="true" :selected="profile.useTrueSolarTime !== false">真太阳时（按经度校正）</option>
-              <option value="false" :selected="profile.useTrueSolarTime === false">标准时（按输入时段）</option>
+            <select id="cv-timeMode" name="useTrueSolarTime" v-model="useTrueSolarTime">
+              <option value="true">真太阳时（按经度校正）</option>
+              <option value="false">标准时（按输入时段）</option>
             </select>
           </label>
           <div role="group" aria-labelledby="cv-birthplace-label">
             <span id="cv-birthplace-label">出生地</span>
             <div class="place-selects">
-              <select name="birthProvince" aria-label="省份" @change="onProvinceChange">
-                <option v-for="p in PROVINCE_CITY_DATA" :key="p.name" :value="p.name" :selected="profile.birthProvince === p.name">{{ p.name }}</option>
+              <select name="birthProvince" aria-label="省份" v-model="selectedProvince" @change="onProvinceChange">
+                <option value="">选择省份</option>
+                <option v-for="p in PROVINCE_CITY_DATA" :key="p.name" :value="p.name">{{ p.name }}</option>
               </select>
-              <select name="birthCity" aria-label="城市">
+              <select name="birthCity" aria-label="城市" v-model="selectedCity" @change="onCityChange">
                 <option value="">选择城市</option>
-                <option v-for="c in cities" :key="c.name" :value="c.name" :selected="profile.birthCity === c.name">{{ c.name }}</option>
+                <option v-for="c in cities" :key="c.name" :value="c.name">{{ c.name }}</option>
               </select>
             </div>
           </div>
+          <label for="cv-birthLongitude"><span>出生地经度</span><input id="cv-birthLongitude" name="birthLongitude" type="number" step="0.0001" v-model="birthLongitude" placeholder="真太阳时必填" /></label>
           <label for="cv-gender">
             <span>性别偏向</span>
-            <select id="cv-gender" name="gender">
-              <option value="neutral" :selected="profile.gender === 'neutral'">中性</option>
-              <option value="male" :selected="profile.gender === 'male'">男名</option>
-              <option value="female" :selected="profile.gender === 'female'">女名</option>
+            <select id="cv-gender" name="gender" v-model="gender">
+              <option value="neutral">中性</option>
+              <option value="male">男名</option>
+              <option value="female">女名</option>
             </select>
           </label>
           <label for="cv-style">
             <span>名字风格</span>
-            <select id="cv-style" name="style">
-              <option v-for="[value, label] in styleEntries" :key="value" :value="value" :selected="profile.style === value">{{ label }}</option>
+            <select id="cv-style" name="style" v-model="style">
+              <option v-for="[value, label] in styleEntries" :key="value" :value="value">{{ label }}</option>
             </select>
           </label>
           <label for="cv-pref">
@@ -129,7 +131,6 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import { STYLE_LABELS } from '../domain/data.js';
 import { PROVINCE_CITY_DATA } from '../domain/places.js';
-import { normalizeProfile } from '../domain/profile.js';
 import { normalizePreferenceMix } from '../domain/compare-engine.js';
 import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth, renderDayOptions } from '../lib/format.js';
 import { printReport, exportCompareReport, exportFinalAdvice } from '../lib/export.js';
@@ -156,12 +157,39 @@ const emit = defineEmits([
 
 const styleEntries = computed(() => Object.entries(STYLE_LABELS));
 
-const selectedProvince = ref(props.profile.birthProvince || '北京市');
+const surname = ref(props.profile.surname);
+const originalName = ref(props.profile.originalName);
+const birthHour = ref(String(props.profile.birthHour));
+const useTrueSolarTime = ref(String(props.profile.useTrueSolarTime === true));
+const selectedProvince = ref(props.profile.birthProvince || '');
+const selectedCity = ref(props.profile.birthCity || '');
+const birthLongitude = ref(props.profile.birthLongitude === null ? '' : String(props.profile.birthLongitude));
+const gender = ref(props.profile.gender);
+const style = ref(props.profile.style);
 const cities = computed(() => {
   const prov = PROVINCE_CITY_DATA.find(p => p.name === selectedProvince.value);
   return prov?.cities || [];
 });
-function onProvinceChange(e) { selectedProvince.value = e.target.value; }
+function onProvinceChange() {
+  selectedCity.value = '';
+  birthLongitude.value = '';
+}
+
+function onCityChange() {
+  birthLongitude.value = '';
+}
+
+watch(() => props.profile, (profile) => {
+  surname.value = profile.surname;
+  originalName.value = profile.originalName;
+  birthHour.value = String(profile.birthHour);
+  useTrueSolarTime.value = String(profile.useTrueSolarTime === true);
+  selectedProvince.value = profile.birthProvince || '';
+  selectedCity.value = profile.birthCity || '';
+  birthLongitude.value = profile.birthLongitude === null ? '' : String(profile.birthLongitude);
+  gender.value = profile.gender;
+  style.value = profile.style;
+});
 
 const normalizedMix = computed(() => normalizePreferenceMix(props.comparePreferenceMix));
 
@@ -176,6 +204,7 @@ function isFavorite(name) { return props.favorites.some(f => f.name.fullName ===
 function isSelected(name) { return props.selectedNames.some(s => s.fullName === name.fullName); }
 
 const HOUR_OPTIONS = [
+  ['unknown', '出生时刻未知'],
   [23,'子时 23:00-00:59'],[1,'丑时 01:00-02:59'],[3,'寅时 03:00-04:59'],
   [5,'卯时 05:00-06:59'],[7,'辰时 07:00-08:59'],[9,'巳时 09:00-10:59'],
   [11,'午时 11:00-12:59'],[13,'未时 13:00-14:59'],[15,'申时 15:00-16:59'],
@@ -231,19 +260,20 @@ function readForm(form) {
   const monthRaw = String(data.get('birthMonth') || '05').toUpperCase();
   const month = monthRaw.startsWith('L') ? `L${monthRaw.slice(1).padStart(2, '0')}` : monthRaw.padStart(2, '0');
   const day = String(data.get('birthDay') || '20').padStart(2, '0');
-  return normalizeProfile({
+  return {
     ...props.profile,
     surname: data.get('surname'),
     gender: data.get('gender'),
     birthDate: `${year}-${month}-${day}`,
     birthHour: data.get('birthHour'),
     useTrueSolarTime: data.get('useTrueSolarTime') !== 'false',
-    birthProvince: data.get('birthProvince') || props.profile.birthProvince || '',
-    birthCity: data.get('birthCity') || props.profile.birthCity || '',
+    birthProvince: data.get('birthProvince'),
+    birthCity: data.get('birthCity'),
+    birthLongitude: data.get('birthLongitude'),
     style: data.get('style'),
-    originalName: data.get('originalName') || props.profile.originalName || '',
+    originalName: data.get('originalName'),
     ancestorNames: props.profile.ancestorNames || ''
-  });
+  };
 }
 
 function submit(e) {

@@ -75,13 +75,13 @@ export const PROVINCE_LONGITUDES = ${JSON.stringify(PROVINCE_LONGITUDES)};
 
 export function getCityLongitude(cityName, provinceName) {
   return CITY_LONGITUDES[cityName]
-    || PROVINCE_LONGITUDES[provinceName]
-    || 116.4;
+    ?? PROVINCE_LONGITUDES[provinceName]
+    ?? null;
 }
 `;
 
-fs.writeFileSync('src/places.js', content, 'utf8');
-const size = fs.statSync('src/places.js').size;
-console.log('Generated src/places.js:', (size/1024).toFixed(1), 'KB');
+fs.writeFileSync('src/domain/places.js', content, 'utf8');
+const size = fs.statSync('src/domain/places.js').size;
+console.log('Generated src/domain/places.js:', (size/1024).toFixed(1), 'KB');
 console.log('Provinces:', cd.provinces.length);
 console.log('Cities with longitudes:', Object.keys(CITY_LONGITUDES).length);

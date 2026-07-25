@@ -11,6 +11,7 @@ const BASE_PROFILE = {
   birthHour: 9,
   useTrueSolarTime: true,
   birthProvince: '北京市',
+  birthLongitude: 116.4,
   style: 'balanced',
   count: 20
 };
@@ -24,7 +25,7 @@ function memoryStorageWith(value) {
 }
 
 describe('review-report regressions', () => {
-  it('falls back to the selected location when a persisted longitude is null', () => {
+  it('keeps a persisted null longitude unknown instead of deriving a location value', () => {
     const profile = normalizeProfile({
       ...BASE_PROFILE,
       birthCity: '乌鲁木齐市',
@@ -32,7 +33,7 @@ describe('review-report regressions', () => {
       birthLongitude: null
     });
 
-    expect(profile.birthLongitude).toBe(87.6);
+    expect(profile.birthLongitude).toBeNull();
   });
 
   it('preserves an explicitly supplied zero longitude', () => {
@@ -74,7 +75,7 @@ describe('review-report regressions', () => {
       useTrueSolarTime: false
     });
 
-    expect(analysis.bazi.trueSolarDayOffset).toBe(0);
+    expect(analysis.bazi.trueSolarDayOffset).toBeNull();
     expect(analysis.bazi.effectiveHour).toBe(0);
     expect(analysis.bazi.solarDateLabel).toBe('2024-06-25');
   });
@@ -83,24 +84,24 @@ describe('review-report regressions', () => {
     expect(SURNAMES.every((surname) => [...surname.text].length === 1)).toBe(true);
   });
 
-  it('normalizes compound surname input to a single surname character', () => {
+  it('preserves and blocks compound surname input instead of truncating it', () => {
     const profile = normalizeProfile({ ...BASE_PROFILE, surname: '欧阳' });
 
-    expect(profile.surname).toBe('欧');
+    expect(profile.surname).toBe('欧阳');
   });
 
-  it('rewrites an original name that starts with a removed compound surname', () => {
+  it('does not rewrite an original name that starts with a compound surname', () => {
     const profile = normalizeProfile({
       ...BASE_PROFILE,
       surname: '欧阳',
       originalName: '欧阳清言'
     });
 
-    expect(profile.surname).toBe('欧');
-    expect(profile.originalName).toBe('欧清言');
+    expect(profile.surname).toBe('欧阳');
+    expect(profile.originalName).toBe('欧阳清言');
   });
 
-  it('rewrites comparison targets that start with a removed compound surname', () => {
+  it('blocks comparison before compound-surname names can be rewritten', () => {
     const result = compareName({
       ...BASE_PROFILE,
       surname: '欧阳',
@@ -108,15 +109,17 @@ describe('review-report regressions', () => {
       compareTargetNames: ['欧阳安修']
     });
 
-    expect(result.original.fullName).toBe('欧清言');
-    expect(result.target.fullName).toBe('欧安修');
+    expect(result.analysis.status).toBe('blocked');
+    expect(result.analysis.input.originalName).toBe('欧阳清言');
+    expect(result.original).toBeNull();
+    expect(result.target).toBeNull();
   });
 
   it('rejects original names with more than two given-name characters', () => {
     expect(() => compareName({
       ...BASE_PROFILE,
       originalName: '李清言安',
-      compareTargetNames: ['李安修']
+      compareTargetNames: ['李清修']
     })).toThrow('名字最多支持两个字');
   });
 
@@ -145,7 +148,7 @@ describe('review-report regressions', () => {
     const result = compareName({
       ...BASE_PROFILE,
       originalName: '李清言',
-      compareTargetNames: ['李安修']
+      compareTargetNames: ['李清修']
     });
 
     expect(result.original.scoringModel.note).toMatch(/【品质】数理\d+分/);

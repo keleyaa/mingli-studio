@@ -2,14 +2,19 @@ import { CHARACTERS } from '../data.js';
 import { clampInt } from '../constants.js';
 import { scoreName, hasBadWord } from '../scoring/index.js';
 import { isProfessionalMeaning } from '../meaning.js';
-import { findOrCreateChar, getSurname } from './characters.js';
+import { assertScoreableNameData, findKnownChar, getSurname } from './characters.js';
 
 export function generateNamesForAnalysis(input, analysis) {
-  if (analysis.error) {
+  if (analysis.status !== 'complete' || analysis.error || !analysis.candidateGenerationAllowed) {
     return { analysis, names: [] };
   }
 
   const surname = getSurname(input.surname);
+  try {
+    assertScoreableNameData(surname, []);
+  } catch {
+    return { analysis, names: [] };
+  }
   const allChars = getCandidateChars(input);
   const [primary, secondary, tertiary] = analysis.needs;
   // Merge needs with yongShen for broader candidate coverage
@@ -22,7 +27,8 @@ export function generateNamesForAnalysis(input, analysis) {
   const pairs = [];
 
   if (input.generationChar) {
-    const fixed = findOrCreateChar(input.generationChar);
+    const fixed = findKnownChar(input.generationChar);
+    if (!fixed) return { analysis, names: [] };
     const fixedIsPriority = priorityElements.includes(fixed.element);
     for (const second of chars) {
       if (second.char === fixed.char) continue;
@@ -58,8 +64,8 @@ export function generateNamesForAnalysis(input, analysis) {
       for (const ch of name) {
         avoidChars.add(ch);
         // Also avoid same pinyin
-        const charData = findOrCreateChar(ch);
-        if (charData.pinyin) avoidPinyins.add(charData.pinyin.toLowerCase());
+        const charData = findKnownChar(ch);
+        if (charData?.pinyin) avoidPinyins.add(charData.pinyin.toLowerCase());
       }
     }
   }
@@ -77,8 +83,8 @@ export function generateNamesForAnalysis(input, analysis) {
       }
       if (avoidPinyins.size) {
         for (const ch of name.givenName) {
-          const cd = findOrCreateChar(ch);
-          if (cd.pinyin && avoidPinyins.has(cd.pinyin.toLowerCase())) return false;
+          const cd = findKnownChar(ch);
+          if (cd?.pinyin && avoidPinyins.has(cd.pinyin.toLowerCase())) return false;
         }
       }
       return true;

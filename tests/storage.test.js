@@ -27,7 +27,7 @@ describe('storage', () => {
     const state = loadState(storage);
 
     expect(state.profile.count).toBe(20);
-    expect(state.profile.useTrueSolarTime).toBe(true);
+    expect(state.profile.useTrueSolarTime).toBe(false);
     expect(state.favorites[0].name.fullName).toBe('李清言');
   });
 

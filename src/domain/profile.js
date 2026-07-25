@@ -1,7 +1,7 @@
 import { Solar } from 'lunar-javascript';
 import { clampInt, formatLunarInput } from './constants.js';
 import { STYLE_LABELS } from './data.js';
-import { getCityLongitude } from './places.js';
+import { normalizeBirthHour, normalizeBirthLongitude } from './input-boundaries.js';
 
 // Module-level cache: today's lunar date string, recomputed once per calendar day
 let _cachedToday = '';
@@ -25,39 +25,28 @@ function getTodayLunar() {
   return _cachedToday;
 }
 
-export function normalizeProfile(input = {}) {
+export function normalizeProfile(rawInput = {}) {
+  const input = rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput) ? rawInput : {};
   const today = getTodayLunar();
-  const rawSurname = String(input.surname || '李').trim();
-  const surname = [...rawSurname][0] || '李';
+  const surname = input.surname === undefined
+    ? '李'
+    : String(input.surname ?? '').trim();
   const rawOriginalName = String(input.originalName || '').trim();
-  const originalName = rawSurname.length > surname.length && rawOriginalName.startsWith(rawSurname)
-    ? surname + rawOriginalName.slice(rawSurname.length)
-    : rawOriginalName;
   const birthProvince = String(input.birthProvince || '').trim();
   const birthCity = String(input.birthCity || '').trim();
-  const parsedLongitude = Number(input.birthLongitude);
-  const hasExplicitLongitude = input.birthLongitude !== null
-    && input.birthLongitude !== undefined
-    && String(input.birthLongitude).trim() !== ''
-    && Number.isFinite(parsedLongitude)
-    && parsedLongitude >= -180
-    && parsedLongitude <= 180;
-  const birthLongitude = hasExplicitLongitude
-    ? parsedLongitude
-    : getCityLongitude(birthCity, birthProvince);
   return {
     surname,
     gender: ['male', 'female', 'neutral'].includes(input.gender) ? input.gender : 'neutral',
     birthDate: input.birthDate || today,
-    birthHour: Number.isFinite(Number(input.birthHour)) ? Number(input.birthHour) : 9,
-    useTrueSolarTime: input.useTrueSolarTime !== false && String(input.useTrueSolarTime) !== 'false',
+    birthHour: normalizeBirthHour(input.birthHour),
+    useTrueSolarTime: input.useTrueSolarTime === true || String(input.useTrueSolarTime) === 'true',
     birthProvince,
     birthCity,
-    birthLongitude,
+    birthLongitude: normalizeBirthLongitude(input.birthLongitude),
     style: STYLE_LABELS[input.style] ? input.style : 'balanced',
-    generationChar: String(input.generationChar || '').trim().slice(0, 1),
+    generationChar: String(input.generationChar || '').trim(),
     count: clampInt(input.count, 20, 10, 80),
-    originalName,
+    originalName: rawOriginalName,
     ancestorNames: String(input.ancestorNames || '').trim()
   };
 }

@@ -7,6 +7,7 @@ export const DEFAULT_PROFILE = {
   birthDate: '2024-05-20',
   birthProvince: '北京市',
   birthHour: '9',
+  birthLongitude: '116.4',
   style: 'balanced',
   originalName: '李若曦'
 };
@@ -38,6 +39,7 @@ export async function fillProfile(page, overrides = {}) {
   );
   await page.locator('select[name="birthProvince"]').selectOption(profile.birthProvince);
   await page.locator('select[name="birthCity"]').selectOption(profile.birthCity ?? '');
+  await page.locator('input[name="birthLongitude"]').fill(profile.birthLongitude ?? '');
   await page.locator('select[name="style"]').selectOption(profile.style);
   await page.locator('input[name="generationChar"]').fill(profile.generationChar ?? '');
   await page.locator('input[name="ancestorNames"]').fill(profile.ancestorNames ?? '');

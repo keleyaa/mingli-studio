@@ -47,7 +47,7 @@ function persist() {
 export function useAppStore() {
   function patch(updates) {
     Object.assign(state, updates);
-    persist();
+    if (['profile', 'favorites', 'recent'].some((key) => key in updates)) persist();
 
     if ('toast' in updates) {
       if (toastTimer) window.clearTimeout(toastTimer);

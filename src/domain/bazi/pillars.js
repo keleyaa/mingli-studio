@@ -136,18 +136,44 @@ function calcXunKong(stemIndex, branchIndex) {
 
 export function calcPillars(date, hour) {
   const lunar = getLunar(date, hour);
+  return annotatePillars(rawPillars(lunar, branchByHour(hour)));
+}
+
+export function calcThreePillars(date) {
+  return calcStablePillarsForUnknownTime(date).pillars;
+}
+
+export function calcStablePillarsForUnknownTime(date) {
+  const start = rawPillars(Solar.fromYmdHms(date.getFullYear(), date.getMonth() + 1, date.getDate(), 0, 0, 0).getLunar());
+  const end = rawPillars(Solar.fromYmdHms(date.getFullYear(), date.getMonth() + 1, date.getDate(), 23, 59, 59).getLunar());
+  const raw = {};
+  const unavailablePillars = [];
+
+  for (const key of ['year', 'month', 'day']) {
+    if (start[key].text === end[key].text) raw[key] = start[key];
+    else unavailablePillars.push(key);
+  }
+
+  return { pillars: annotatePillars(raw), unavailablePillars };
+}
+
+function rawPillars(lunar, hourBranch = null) {
   const raw = {
     year: makePillar('年柱', lunar.getYearInGanZhiExact()),
     month: makePillar('月柱', lunar.getMonthInGanZhiExact()),
-    day: makePillar('日柱', lunar.getDayInGanZhi()),
-    hour: makePillar('时柱', lunar.getTimeInGanZhi(branchByHour(hour)))
+    day: makePillar('日柱', lunar.getDayInGanZhi())
   };
-  const dayStem = raw.day.stem;
+  if (hourBranch) raw.hour = makePillar('时柱', lunar.getTimeInGanZhi(hourBranch));
+  return raw;
+}
+
+function annotatePillars(raw) {
+  const dayStem = raw.day?.stem;
   // Annotate ten gods relative to day stem
   for (const pillar of Object.values(raw)) {
-    pillar.tenGod = calcTenGod(dayStem, pillar.stem);
+    pillar.tenGod = dayStem ? calcTenGod(dayStem, pillar.stem) : '';
     for (const h of pillar.hiddenStems) {
-      h.tenGod = calcTenGod(dayStem, h.stem);
+      h.tenGod = dayStem ? calcTenGod(dayStem, h.stem) : '';
     }
   }
   return raw;

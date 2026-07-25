@@ -1,29 +1,39 @@
 import { buildCompareVerdict, scoreName } from '../scoring/index.js';
-import { findOrCreateChar, getSurname } from './characters.js';
+import { assertScoreableNameData, findOrCreateChar, getSurname } from './characters.js';
 import { generateNamesForAnalysis } from './candidates.js';
 
 const MAX_GIVEN_CHARS = 2;
 
 export function compareNameForAnalysis(input, analysis, rawInput = {}) {
-  if (analysis.error) {
-    return { analysis, original: null, target: null, targets: [], alternatives: [], verdict: '排盘失败，无法对比。请检查出生日期。' };
+  if (analysis.status !== 'complete' || analysis.error || !analysis.candidateGenerationAllowed) {
+    return {
+      analysis,
+      original: null,
+      target: null,
+      targets: [],
+      alternatives: [],
+      verdict: analysis.limitation || analysis.error || '当前出生信息不支持姓名对比。'
+    };
   }
   const surname = getSurname(input.surname);
-  const rawSurname = String(rawInput.surname || input.surname).trim();
   const maxGivenChars = MAX_GIVEN_CHARS;
   const givenText = stripSurname(input.originalName, input.surname);
   assertGivenNameLength(givenText);
   const targetTexts = normalizeCompareTargets(
     rawInput.compareTargetNames ?? rawInput.compareTargetName,
     input.surname,
-    maxGivenChars,
-    rawSurname
+    maxGivenChars
   );
   const givenChars = [...givenText].slice(0, maxGivenChars).map(findOrCreateChar);
+  assertScoreableNameData(surname, givenChars);
   const original = givenChars.length
     ? scoreName(surname, givenChars, analysis)
     : null;
-  const targets = targetTexts.map((targetText) => scoreName(surname, [...targetText].map(findOrCreateChar), analysis));
+  const targets = targetTexts.map((targetText) => {
+    const targetChars = [...targetText].map(findOrCreateChar);
+    assertScoreableNameData(surname, targetChars);
+    return scoreName(surname, targetChars, analysis);
+  });
   const target = targets[0] || null;
   const excludedNames = new Set([original?.fullName, ...targets.map((item) => item.fullName)].filter(Boolean));
   const generated = generateNamesForAnalysis({ ...input, count: Math.max(input.count, 20) }, analysis).names;
@@ -53,13 +63,13 @@ function assertGivenNameLength(value) {
   }
 }
 
-function normalizeCompareTargets(value, surname, maxGivenChars, rawSurname = surname) {
+function normalizeCompareTargets(value, surname, maxGivenChars) {
   const values = Array.isArray(value) ? value : [value];
   const seen = new Set();
   return values
     .flatMap((item) => splitCompareTargetText(item))
     .flatMap((item) => expandCompareTargetVariants(item))
-    .map((item) => normalizeCompareTarget(item, surname, maxGivenChars, rawSurname))
+    .map((item) => normalizeCompareTarget(item, surname, maxGivenChars))
     .filter(Boolean)
     .filter((item) => {
       if (seen.has(item)) return false;
@@ -107,12 +117,9 @@ function expandCompareTargetVariants(value) {
   return [primary, ...variants].filter(Boolean);
 }
 
-function normalizeCompareTarget(value, surname, maxGivenChars, rawSurname) {
+function normalizeCompareTarget(value, surname, maxGivenChars) {
   const text = String(value || '').trim();
-  const normalized = rawSurname.length > surname.length && text.startsWith(rawSurname)
-    ? surname + text.slice(rawSurname.length)
-    : text;
-  const stripped = stripSurname(normalized, surname);
+  const stripped = stripSurname(text, surname);
   assertGivenNameLength(stripped);
   return [...stripped].slice(0, maxGivenChars).join('');
 }

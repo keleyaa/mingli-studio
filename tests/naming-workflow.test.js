@@ -16,6 +16,7 @@ const BASE_PROFILE = {
   birthHour: 9,
   useTrueSolarTime: true,
   birthProvince: '北京市',
+  birthLongitude: 116.4,
   style: 'balanced',
   count: 20
 };
@@ -48,7 +49,7 @@ describe('naming workflow', () => {
       analysis: context.analysis,
       names: []
     });
-    expect(compareNameFromContext(context).verdict).toContain('排盘失败');
+    expect(compareNameFromContext(context).verdict).toContain('出生日期不可用');
   });
 
   it('keeps the engine generation facade compatible with the workflow wrapper', () => {

@@ -12,11 +12,21 @@ describe('profile input boundaries', () => {
     expect(getLocalCalendarKey(date)).toBe('2026-07-21');
   });
 
-  it('falls back to the selected city for an out-of-range longitude', () => {
+  it('keeps an invalid or missing longitude unknown instead of deriving a city default', () => {
     const profile = normalizeProfile({
       birthProvince: '新疆维吾尔自治区',
       birthCity: '乌鲁木齐市',
       birthLongitude: 999
+    });
+
+    expect(profile.birthLongitude).toBeNull();
+  });
+
+  it('preserves an explicit valid longitude without applying location lookup', () => {
+    const profile = normalizeProfile({
+      birthProvince: '新疆维吾尔自治区',
+      birthCity: '乌鲁木齐市',
+      birthLongitude: 87.6
     });
 
     expect(profile.birthLongitude).toBe(87.6);

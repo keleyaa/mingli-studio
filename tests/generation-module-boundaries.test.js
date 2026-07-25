@@ -44,18 +44,15 @@ describe('generation module boundaries', () => {
     expect(charactersSource).toContain('const charMap = new Map();');
   });
 
-  it('keeps character fallback contracts available through the facade', () => {
+  it('returns unresolved markers instead of estimating unsupported name data', () => {
     expect(generation.getSurname('欧阳')).toMatchObject({
       text: '欧阳',
-      strokes: expect.any(Number),
-      element: expect.any(String)
+      source: 'unresolved'
     });
-    expect(generation.kangxiStrokes('')).toBe(8);
+    expect(generation.kangxiStrokes('')).toBeNull();
     expect(generation.findOrCreateChar('𠮷')).toMatchObject({
       char: '𠮷',
-      strokes: expect.any(Number),
-      element: expect.any(String),
-      source: 'estimated'
+      source: 'unresolved'
     });
   });
 });
