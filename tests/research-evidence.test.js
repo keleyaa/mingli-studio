@@ -137,7 +137,18 @@ function blockquoteFenceContext(line) {
   while (line[position] === '>') {
     quoteDepth += 1;
     position += 1;
-    if (line[position] === ' ') position += 1;
+
+    const spacesStart = position;
+    let nestedSpacing = 0;
+    while (nestedSpacing < 3 && line[position] === ' ') {
+      position += 1;
+      nestedSpacing += 1;
+    }
+
+    if (line[position] === '>') continue;
+
+    position = spacesStart + (nestedSpacing > 0 ? 1 : 0);
+    break;
   }
 
   return { content: line.slice(position), quoteDepth };
@@ -625,6 +636,32 @@ describe('research evidence closure gate', () => {
     }
   });
 
+  it('ignores closed and unclosed spaced nested-blockquote fences', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+
+    for (const fencedIndex of [
+      `>  > \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex, '>  > ')}\n>  > \`\`\``,
+      `>  > \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex, '>  > ')}`,
+    ]) {
+      expect(() => expectIndexContract(fencedIndex)).toThrow();
+    }
+  });
+
+  it('ignores fields and Alpha declarations hidden by spaced nested-blockquote fences', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+
+    expect(() =>
+      expectFormalRecordContract(
+        `# 可见标题\n\n>  > ~~~markdown\n${quoteMarkdownLines(fieldLines, '>  > ')}\n>  > ~~~`,
+      ),
+    ).toThrow();
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n>  > ~~~markdown\n>  > 不允许进入计算核心 Alpha\n>  > ~~~',
+      ),
+    ).toThrow();
+  });
+
   it('ignores an Alpha declaration hidden by a blockquote fence', () => {
     expect(() =>
       expectBaselineExitContract(
@@ -634,7 +671,7 @@ describe('research evidence closure gate', () => {
   });
 
   it('keeps ordinary non-fenced blockquote content visible', () => {
-    const visibleIndex = `${quoteMarkdownLines(substantiveIndexMarkdown())}\n\n> ${INDEX_BLOCKING_DECLARATION}`;
+    const visibleIndex = `${quoteMarkdownLines(substantiveIndexMarkdown(), '>  > ')}\n\n>  > ${INDEX_BLOCKING_DECLARATION}`;
 
     expect(() => expectIndexContract(visibleIndex)).not.toThrow();
   });
