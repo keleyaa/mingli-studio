@@ -372,6 +372,7 @@ const BASELINE_EXIT_GATES = [
   '下一阶段许可',
 ];
 const BASELINE_EXIT_REPORT_STATES = ['阻塞', '通过'];
+const BASELINE_EXIT_GATE_STATES = ['阻塞', '通过'];
 const RESEARCH_QUESTION_CONTRACTS = [
   { id: 'Q-01', title: '当前字库、笔画、字义、五行与拼音链路' },
   { id: 'Q-02', title: '行政区与经纬度' },
@@ -1095,6 +1096,9 @@ function baselineExitGateContractViolations(markdown) {
     }
     if (owner && owner !== '项目维护者') {
       violations.push(`${gate}: 负责人 must be 项目维护者`);
+    }
+    if (status && !BASELINE_EXIT_GATE_STATES.includes(status)) {
+      violations.push(`${gate}: invalid 状态 ${status}`);
     }
     if (status === '阻塞' && alphaAllowed !== '否') {
       violations.push(`${gate}: 阻塞 gate must not allow calculation core Alpha`);
@@ -2485,6 +2489,19 @@ describe('professional rebuild research artifacts', () => {
 
     expect(baselineExitGateContractViolations(passedWithBlocker))
       .toContain('状态：通过 cannot coexist with 阻塞 gate records');
+  });
+
+  it('rejects a decorated blocked status outside the frozen exit-gate enum', () => {
+    const rows = baselineExitGateRows().map((row) => [
+      ...row.slice(0, 2),
+      '通过',
+      ...row.slice(3),
+    ]);
+    rows[0][2] = '阻塞（待核验）';
+    const passedWithDecoratedBlocker = baselineExitReportFixture({ status: '通过', rows });
+
+    expect(baselineExitGateContractViolations(passedWithDecoratedBlocker))
+      .toContain('legacy 审计: invalid 状态 阻塞（待核验）');
   });
 
   it('adds a professional rebuild entry that limits the current README to the legacy reference app', async () => {
