@@ -314,8 +314,25 @@ function nextHtmlTag(content, start) {
   return null;
 }
 
+function isRawTextContainer(tag) {
+  return !tag.isClosing && !tag.isSelfClosing && ['script', 'style'].includes(tag.tagName);
+}
+
+function rawTextContainerEnd(content, openingTag) {
+  const closingTagPattern = new RegExp(
+    `<\\/[\\t\\n\\f\\r ]*${openingTag.tagName}[\\t\\n\\f\\r ]*>`,
+    'iu',
+  );
+  const closingTag = closingTagPattern.exec(content.slice(openingTag.end));
+
+  return closingTag
+    ? openingTag.end + closingTag.index + closingTag[0].length
+    : content.length;
+}
+
 function hiddenHtmlContainerEnd(content, openingTag) {
   if (openingTag.isSelfClosing) return openingTag.end;
+  if (isRawTextContainer(openingTag)) return rawTextContainerEnd(content, openingTag);
 
   let depth = 1;
   let cursor = openingTag.end;
@@ -323,6 +340,13 @@ function hiddenHtmlContainerEnd(content, openingTag) {
   while (true) {
     const tag = nextHtmlTag(content, cursor);
     if (!tag) return content.length;
+
+    if (isRawTextContainer(tag)) {
+      const end = rawTextContainerEnd(content, tag);
+      if (end === content.length) return content.length;
+      cursor = end;
+      continue;
+    }
 
     if (tag.tagName === openingTag.tagName) {
       if (tag.isClosing) {
@@ -841,6 +865,36 @@ describe('research evidence closure gate', () => {
         '# 退出报告\n\n状态：阻塞\n\n<template>\n<template>\n内部说明\n</template>\n不允许进入计算核心 Alpha\n</template>',
       ),
     ).toThrow();
+  });
+
+  it('keeps fields hidden after raw script text imitates an outer template close', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+    const hiddenFields = `# 可见标题\n\n<template>\n<script>\nconst fakeClose = "</template>";\n</script>\n${fieldLines}\n</template>`;
+
+    expect(visibleMarkdown(hiddenFields)).not.toContain('状态：阻塞');
+    expect(() => expectFormalRecordContract(hiddenFields)).toThrow();
+  });
+
+  it('keeps index links and declarations hidden after raw style text imitates an outer close', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+    const hiddenContainer = `<div hidden>\n<style>\n.example::after { content: "</div>"; }\n</style>\n${hiddenIndex}\n</div>`;
+
+    expect(() => expectIndexContract(hiddenContainer)).toThrow();
+  });
+
+  it('keeps Alpha declarations hidden after raw style text imitates an outer close', () => {
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n<section hidden>\n<style>\n.example::after { content: "</section>"; }\n</style>\n不允许进入计算核心 Alpha\n</section>',
+      ),
+    ).toThrow();
+  });
+
+  it('masks a surrounding container through EOF when inner raw script text is unclosed', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+    const unclosedScript = `<template>\n<script>\nconst fakeClose = "</template>";\n${hiddenIndex}`;
+
+    expect(() => expectIndexContract(unclosedScript)).toThrow();
   });
 
   it('ignores index links and declarations hidden by script containers', () => {
