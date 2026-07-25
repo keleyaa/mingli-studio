@@ -314,11 +314,27 @@ function nextHtmlTag(content, start) {
   return null;
 }
 
-function isRawTextContainer(tag) {
-  return !tag.isClosing && !tag.isSelfClosing && ['script', 'style'].includes(tag.tagName);
+function isRawTextOrRcdataContainer(tag) {
+  return (
+    !tag.isClosing &&
+    !tag.isSelfClosing &&
+    [
+      'script',
+      'style',
+      'textarea',
+      'title',
+      'xmp',
+      'iframe',
+      'noembed',
+      'noframes',
+      'plaintext',
+    ].includes(tag.tagName)
+  );
 }
 
-function rawTextContainerEnd(content, openingTag) {
+function rawTextOrRcdataContainerEnd(content, openingTag) {
+  if (openingTag.tagName === 'plaintext') return content.length;
+
   const closingTagPattern = new RegExp(
     `<\\/[\\t\\n\\f\\r ]*${openingTag.tagName}[\\t\\n\\f\\r ]*>`,
     'iu',
@@ -332,7 +348,9 @@ function rawTextContainerEnd(content, openingTag) {
 
 function hiddenHtmlContainerEnd(content, openingTag) {
   if (openingTag.isSelfClosing) return openingTag.end;
-  if (isRawTextContainer(openingTag)) return rawTextContainerEnd(content, openingTag);
+  if (isRawTextOrRcdataContainer(openingTag)) {
+    return rawTextOrRcdataContainerEnd(content, openingTag);
+  }
 
   let depth = 1;
   let cursor = openingTag.end;
@@ -341,8 +359,8 @@ function hiddenHtmlContainerEnd(content, openingTag) {
     const tag = nextHtmlTag(content, cursor);
     if (!tag) return content.length;
 
-    if (isRawTextContainer(tag)) {
-      const end = rawTextContainerEnd(content, tag);
+    if (isRawTextOrRcdataContainer(tag)) {
+      const end = rawTextOrRcdataContainerEnd(content, tag);
       if (end === content.length) return content.length;
       cursor = end;
       continue;
@@ -895,6 +913,46 @@ describe('research evidence closure gate', () => {
     const unclosedScript = `<template>\n<script>\nconst fakeClose = "</template>";\n${hiddenIndex}`;
 
     expect(() => expectIndexContract(unclosedScript)).toThrow();
+  });
+
+  it('keeps standard RCDATA and raw-text container contents from closing an outer template', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+    const cases = [
+      {
+        content: `# 可见标题\n\n<template>\n<TeXtArEa>"</template>"</TEXTAREA>\n${fieldLines}\n</template>`,
+        expectHidden: (content) => expect(() => expectFormalRecordContract(content)).toThrow(),
+      },
+      {
+        content: `<template>\n<title>"</template>"</title>\n${hiddenIndex}\n</template>`,
+        expectHidden: (content) => expect(() => expectIndexContract(content)).toThrow(),
+      },
+      {
+        content: '# 退出报告\n\n状态：阻塞\n\n<template>\n<xmp>"</template>"</xmp>\n不允许进入计算核心 Alpha\n</template>',
+        expectHidden: (content) => expect(() => expectBaselineExitContract(content)).toThrow(),
+      },
+      {
+        content: `# 可见标题\n\n<template>\n<iframe>"</template>"</iframe>\n${fieldLines}\n</template>`,
+        expectHidden: (content) => expect(() => expectFormalRecordContract(content)).toThrow(),
+      },
+      {
+        content: `<template>\n<noembed>"</template>"</noembed>\n${hiddenIndex}\n</template>`,
+        expectHidden: (content) => expect(() => expectIndexContract(content)).toThrow(),
+      },
+      {
+        content: '# 退出报告\n\n状态：阻塞\n\n<template>\n<noframes>"</template>"</noframes>\n不允许进入计算核心 Alpha\n</template>',
+        expectHidden: (content) => expect(() => expectBaselineExitContract(content)).toThrow(),
+      },
+    ];
+
+    for (const { content, expectHidden } of cases) expectHidden(content);
+  });
+
+  it('masks a surrounding container through EOF after plaintext begins', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+    const plaintext = `<template>\n<PLAINTEXT>\n"</template>"\n${hiddenIndex}`;
+
+    expect(() => expectIndexContract(plaintext)).toThrow();
   });
 
   it('ignores index links and declarations hidden by script containers', () => {
