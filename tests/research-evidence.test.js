@@ -238,34 +238,137 @@ function isHiddenHtmlContainer(tagName, attributes) {
   return ['template', 'script', 'style'].includes(tagName.toLowerCase()) || hasHiddenAttribute(attributes);
 }
 
+function isHtmlTagNameStart(character) {
+  return Boolean(character && /[A-Za-z]/u.test(character));
+}
+
+function isHtmlTagNameCharacter(character) {
+  return Boolean(character && /[A-Za-z0-9:-]/u.test(character));
+}
+
+function isHtmlWhitespace(character) {
+  return [' ', '\t', '\n', '\f', '\r'].includes(character);
+}
+
+function readHtmlTag(content, start) {
+  if (content[start] !== '<') return null;
+
+  let index = start + 1;
+  let isClosing = false;
+  if (content[index] === '/') {
+    isClosing = true;
+    index += 1;
+    while (isHtmlWhitespace(content[index])) index += 1;
+  }
+
+  if (!isHtmlTagNameStart(content[index])) return null;
+
+  const nameStart = index;
+  while (isHtmlTagNameCharacter(content[index])) index += 1;
+
+  const tagName = content.slice(nameStart, index).toLowerCase();
+  const attributesStart = index;
+  let quote = null;
+
+  while (index < content.length) {
+    const character = content[index];
+    if (quote) {
+      if (character === quote) quote = null;
+      index += 1;
+      continue;
+    }
+
+    if (character === '"' || character === "'") {
+      quote = character;
+      index += 1;
+      continue;
+    }
+
+    if (character === '>') {
+      const attributes = content.slice(attributesStart, index);
+      return {
+        start,
+        end: index + 1,
+        tagName,
+        isClosing,
+        isSelfClosing: !isClosing && /\/[\t\n\f\r ]*$/u.test(attributes),
+        attributes,
+      };
+    }
+
+    index += 1;
+  }
+
+  return null;
+}
+
+function nextHtmlTag(content, start) {
+  let candidate = content.indexOf('<', start);
+
+  while (candidate !== -1) {
+    const tag = readHtmlTag(content, candidate);
+    if (tag) return tag;
+    candidate = content.indexOf('<', candidate + 1);
+  }
+
+  return null;
+}
+
+function hiddenHtmlContainerEnd(content, openingTag) {
+  if (openingTag.isSelfClosing) return openingTag.end;
+
+  let depth = 1;
+  let cursor = openingTag.end;
+
+  while (true) {
+    const tag = nextHtmlTag(content, cursor);
+    if (!tag) return content.length;
+
+    if (tag.tagName === openingTag.tagName) {
+      if (tag.isClosing) {
+        depth -= 1;
+        if (depth === 0) return tag.end;
+      } else if (!tag.isSelfClosing) {
+        depth += 1;
+      }
+    }
+
+    cursor = tag.end;
+  }
+}
+
 function maskHiddenHtmlContainers(content) {
-  const openingTagPattern = /<([A-Za-z][A-Za-z0-9:-]*)([^>]*)>/giu;
   let result = '';
   let maskedThrough = 0;
-  let match;
+  let tag = nextHtmlTag(content, 0);
 
-  while ((match = openingTagPattern.exec(content))) {
-    const [openingTag, tagName, attributes] = match;
-    if (!isHiddenHtmlContainer(tagName, attributes)) continue;
+  while (tag) {
+    if (tag.isClosing || !isHiddenHtmlContainer(tag.tagName, tag.attributes)) {
+      tag = nextHtmlTag(content, tag.end);
+      continue;
+    }
 
-    const contentStart = openingTagPattern.lastIndex;
-    const closingTagPattern = new RegExp(
-      `<\\/[\\t\\n\\f\\r ]*${tagName}[\\t\\n\\f\\r ]*>`,
-      'iu',
-    );
-    const closingTag = /\/\s*$/u.test(openingTag)
-      ? null
-      : closingTagPattern.exec(content.slice(contentStart));
-    const end = closingTag
-      ? contentStart + closingTag.index + closingTag[0].length
-      : /\/\s*$/u.test(openingTag)
-        ? contentStart
-        : content.length;
+    const end = hiddenHtmlContainerEnd(content, tag);
 
-    result += content.slice(maskedThrough, match.index);
-    result += maskHiddenMarkdown(content.slice(match.index, end));
+    result += content.slice(maskedThrough, tag.start);
+    result += maskHiddenMarkdown(content.slice(tag.start, end));
     maskedThrough = end;
-    openingTagPattern.lastIndex = end;
+    tag = nextHtmlTag(content, end);
+  }
+
+  return result + content.slice(maskedThrough);
+}
+
+function maskHtmlTags(content) {
+  let result = '';
+  let maskedThrough = 0;
+  let tag = nextHtmlTag(content, 0);
+
+  while (tag) {
+    result += content.slice(maskedThrough, tag.start);
+    result += maskHiddenMarkdown(content.slice(tag.start, tag.end));
+    maskedThrough = tag.end;
+    tag = nextHtmlTag(content, tag.end);
   }
 
   return result + content.slice(maskedThrough);
@@ -364,7 +467,7 @@ function fieldValue(content, field) {
 }
 
 function markdownLinkTargets(content) {
-  const readableContent = maskInlineCodeSpans(content);
+  const readableContent = maskInlineCodeSpans(maskHtmlTags(content));
 
   return Array.from(
     readableContent.matchAll(/(?<![!\\])\[[^\]\r\n]+\]\(([^)\s]+)\)/g),
@@ -717,6 +820,29 @@ describe('research evidence closure gate', () => {
     expect(visibleMarkdown('<template>\n# 隐藏标题\n</template>')).not.toContain('# 隐藏标题');
   });
 
+  it('keeps fields hidden until an outer nested template closes', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+    const hiddenFields = `# 可见标题\n\n<template data-note="inner > outer">\n<TEMPLATE>\n内部说明\n</template>\n${fieldLines}\n</TEMPLATE>`;
+
+    expect(visibleMarkdown(hiddenFields)).not.toContain('状态：阻塞');
+    expect(() => expectFormalRecordContract(hiddenFields)).toThrow();
+  });
+
+  it('keeps index links and declarations hidden when an outer template remains unclosed', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+    const nestedTemplate = `<template>\n<template>\n内部说明\n</template>\n${hiddenIndex}`;
+
+    expect(() => expectIndexContract(nestedTemplate)).toThrow();
+  });
+
+  it('keeps Alpha declarations hidden until an outer nested template closes', () => {
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n<template>\n<template>\n内部说明\n</template>\n不允许进入计算核心 Alpha\n</template>',
+      ),
+    ).toThrow();
+  });
+
   it('ignores index links and declarations hidden by script containers', () => {
     const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
 
@@ -739,6 +865,20 @@ describe('research evidence closure gate', () => {
 
   it('keeps visible HTML whose attribute value mentions hidden', () => {
     const visibleIndex = `<section title="visible hidden prose">\n${substantiveIndexMarkdown()}\n${INDEX_BLOCKING_DECLARATION}\n</section>`;
+
+    expect(() => expectIndexContract(visibleIndex)).not.toThrow();
+  });
+
+  it('does not count index targets or declarations embedded in HTML attributes', () => {
+    const [primaryRecord, calendarRecord] = FORMAL_RECORD_LINKS;
+    const hiddenIndex = `<section data-note="literal > text" data-primary="[正式记录](${primaryRecord.target})" data-calendar='[正式记录](${calendarRecord.target})' data-blocking="${INDEX_BLOCKING_DECLARATION}"></section>`;
+
+    expect(() => expectIndexContract(hiddenIndex)).toThrow();
+  });
+
+  it('keeps tag-external Markdown links when HTML attributes are noisy', () => {
+    const [primaryRecord, calendarRecord] = FORMAL_RECORD_LINKS;
+    const visibleIndex = `可见正文\n<section data-note="literal > text" data-primary="[正式记录](${primaryRecord.target})" data-calendar='[正式记录](${calendarRecord.target})'></section>\n${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
 
     expect(() => expectIndexContract(visibleIndex)).not.toThrow();
   });
