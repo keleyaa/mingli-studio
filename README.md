@@ -2,6 +2,12 @@
 
 本地运行的中文起名工作台，涵盖八字排盘、用神推导、多重命名策略、原名对比、收藏和最近推演记录。基于 Vue 3 构建的单页应用。
 
+## 专业重建中
+
+面向成人正式中文姓名与改名辅助的研究测试版正在依据 [设计规格](docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md) 重建；请参阅 [研究目录](docs/research/README.md) 与 [研究基线退出报告](docs/research/baseline-exit-report.md)。
+
+下方功能和数据说明仅描述 legacy 参考应用，不是新研究测试版，未按新证据门槛确认。它不宣称专家认证、准确预测或科学预测，也不把 legacy 算法或数据作为新研究基线背书。
+
 ## 开发命令
 
 ```bash

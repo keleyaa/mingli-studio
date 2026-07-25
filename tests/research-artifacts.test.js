@@ -357,6 +357,21 @@ const RESEARCH_LEDGER_HEADERS = [
 const RESEARCH_REQUIRED_LEDGER_ASSETS = ['lunar-javascript', 'cnchar', '当前字库', '当前经纬度数据'];
 const RESEARCH_IMPLEMENTATION_CANDIDATES = ['lunar-javascript', 'cnchar'];
 const RESEARCH_BLOCKED_ASSETS = ['当前字库', '当前经纬度数据'];
+const BASELINE_EXIT_GATE_HEADERS = [
+  '门槛', '证据文件', '状态', '阻塞原因或结论', '负责人', '解除条件',
+  '是否允许进入计算核心 Alpha',
+];
+const BASELINE_EXIT_GATES = [
+  'legacy 审计',
+  '来源目录',
+  '许可证台账',
+  '历法黄金样例',
+  '传统规则矩阵',
+  '竞品审计',
+  '未决问题',
+  '下一阶段许可',
+];
+const BASELINE_EXIT_REPORT_STATES = ['阻塞', '通过'];
 const RESEARCH_QUESTION_CONTRACTS = [
   { id: 'Q-01', title: '当前字库、笔画、字义、五行与拼音链路' },
   { id: 'Q-02', title: '行政区与经纬度' },
@@ -585,6 +600,27 @@ function markdownTable(headers, rows) {
     `| ${headers.map(() => '---').join(' | ')} |`,
     ...rows.map((row) => `| ${row.join(' | ')} |`),
   ].join('\n');
+}
+
+function baselineExitGateRows() {
+  return BASELINE_EXIT_GATES.map((gate) => [
+    gate,
+    'docs/research/example.md',
+    '阻塞',
+    '仍有待关闭的研究证据缺口。',
+    '项目维护者',
+    '补齐可审计证据并复核。',
+    '否',
+  ]);
+}
+
+function baselineExitReportFixture({ status = '阻塞', rows = baselineExitGateRows() } = {}) {
+  return [
+    '# 研究基线退出报告',
+    `状态：${status}`,
+    '## 门槛清单',
+    markdownTable(BASELINE_EXIT_GATE_HEADERS, rows),
+  ].join('\n\n');
 }
 
 function sourceCatalogFixture({ sectionTitle = '目录记录', rows = sourceCatalogRows(), appendix = '' } = {}) {
@@ -1005,6 +1041,70 @@ function traditionalRuleRecords(markdown) {
 
 function competitorAuditRecords(markdown) {
   return exactTableRecords(markdown, '## 公开页面记录', COMPETITOR_AUDIT_HEADERS, '公开页面记录');
+}
+
+function baselineExitGateRecords(markdown) {
+  return exactTableRecords(markdown, '## 门槛清单', BASELINE_EXIT_GATE_HEADERS, '退出门槛');
+}
+
+function baselineExitReportStatus(markdown) {
+  const document = preprocessMarkdown(markdown);
+  if (document.error) return { error: document.error };
+  const firstSectionIndex = document.lines.findIndex((line) => /^##[ \t]+/.test(line));
+  const metadataLines = document.lines.slice(0, firstSectionIndex === -1 ? document.lines.length : firstSectionIndex);
+  const statusLines = metadataLines.filter((line) => line.trim().startsWith('状态：'));
+  if (statusLines.length !== 1) {
+    return { error: `退出报告: expected exactly one top-level 状态 line, found ${statusLines.length}` };
+  }
+  const status = statusLines[0].trim().slice('状态：'.length).trim();
+  if (!status) return { error: '退出报告: top-level 状态 must not be empty' };
+  return { status };
+}
+
+function baselineExitGateContractViolations(markdown) {
+  const violations = [];
+  const reportStatus = baselineExitReportStatus(markdown);
+  if (reportStatus.error) violations.push(reportStatus.error);
+  else if (!BASELINE_EXIT_REPORT_STATES.includes(reportStatus.status)) {
+    violations.push(`退出报告: invalid top-level 状态 ${reportStatus.status}`);
+  }
+
+  const { error, records } = baselineExitGateRecords(markdown);
+  if (error) return [...violations, error];
+  if (records.length !== BASELINE_EXIT_GATES.length) {
+    violations.push(`退出门槛: expected exactly ${BASELINE_EXIT_GATES.length} rows, found ${records.length}`);
+  }
+
+  for (const gate of BASELINE_EXIT_GATES) {
+    const count = records.filter(([recordedGate]) => recordedGate === gate).length;
+    if (count !== 1) violations.push(`退出门槛: expected exactly one ${gate} record, found ${count}`);
+  }
+
+  for (const record of records) {
+    const [gate, evidence, status, conclusion, owner, closeCondition, alphaAllowed] = record;
+    for (const [field, value] of [
+      ['门槛', gate],
+      ['证据文件', evidence],
+      ['状态', status],
+      ['阻塞原因或结论', conclusion],
+      ['负责人', owner],
+      ['解除条件', closeCondition],
+      ['是否允许进入计算核心 Alpha', alphaAllowed],
+    ]) {
+      if (!value) violations.push(`${gate || '退出门槛'}: ${field} must not be empty`);
+    }
+    if (owner && owner !== '项目维护者') {
+      violations.push(`${gate}: 负责人 must be 项目维护者`);
+    }
+    if (status === '阻塞' && alphaAllowed !== '否') {
+      violations.push(`${gate}: 阻塞 gate must not allow calculation core Alpha`);
+    }
+  }
+
+  if (reportStatus.status === '通过' && records.some(([, , status]) => status === '阻塞')) {
+    violations.push('状态：通过 cannot coexist with 阻塞 gate records');
+  }
+  return violations;
 }
 
 function exactSectionLineViolations(markdown, heading, requiredLines, label, { exact = false } = {}) {
@@ -2366,6 +2466,40 @@ describe('professional rebuild research artifacts', () => {
         expect(content).toContain(`## ${section}`);
       }
     }
+  });
+
+  it('keeps all baseline exit gates in one auditable table and blocks calculation core Alpha', async () => {
+    const report = await read('docs/research/baseline-exit-report.md');
+    const { error, records } = baselineExitGateRecords(report);
+
+    expect(error).toBeUndefined();
+    expect(records.map(([gate]) => gate)).toEqual(BASELINE_EXIT_GATES);
+    expect(records.every(([, evidence, status, conclusion, owner, closeCondition, alphaAllowed]) => (
+      evidence && status && conclusion && owner === '项目维护者' && closeCondition && alphaAllowed === '否'
+    ))).toBe(true);
+    expect(baselineExitGateContractViolations(report)).toEqual([]);
+  });
+
+  it('rejects a passed exit report when its formal gate table retains a blocker', () => {
+    const passedWithBlocker = baselineExitReportFixture({ status: '通过' });
+
+    expect(baselineExitGateContractViolations(passedWithBlocker))
+      .toContain('状态：通过 cannot coexist with 阻塞 gate records');
+  });
+
+  it('adds a professional rebuild entry that limits the current README to the legacy reference app', async () => {
+    const readme = await read('README.md');
+    const rebuilding = topLevelMarkdownSection(readme, '专业重建中');
+
+    expect(rebuilding).not.toBe('');
+    expect(rebuilding).toContain('(docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md)');
+    expect(rebuilding).toContain('(docs/research/README.md)');
+    expect(rebuilding).toContain('(docs/research/baseline-exit-report.md)');
+    expect(rebuilding).toContain('legacy');
+    expect(rebuilding).toContain('不是新研究测试版');
+    expect(rebuilding).toContain('未按新证据门槛确认');
+    expect(rebuilding).toContain('不宣称专家认证、准确预测或科学预测');
+    expect(readme).not.toContain('改名改变命运');
   });
 
   it('preserves the research governance boundaries', async () => {
