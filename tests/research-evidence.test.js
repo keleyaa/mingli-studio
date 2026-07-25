@@ -196,6 +196,35 @@ function maskFencedCodeBlocks(content) {
     .join('');
 }
 
+function hasIndentedCodeBlock(line) {
+  const { content } = blockquoteFenceContext(line);
+  let indentationColumns = 0;
+
+  for (const character of content) {
+    if (character === ' ') {
+      indentationColumns += 1;
+    } else if (character === '\t') {
+      indentationColumns += 4 - (indentationColumns % 4);
+    } else {
+      return indentationColumns >= 4;
+    }
+
+    if (indentationColumns >= 4) return true;
+  }
+
+  return false;
+}
+
+function maskIndentedCodeBlocks(content) {
+  return content
+    .split(/(?<=\n)/)
+    .map((line) => {
+      const lineBody = line.replace(/(?:\r\n|\n|\r)$/, '');
+      return hasIndentedCodeBlock(lineBody) ? maskHiddenMarkdown(line) : line;
+    })
+    .join('');
+}
+
 function maskHtmlComments(content) {
   let result = '';
   let index = 0;
@@ -225,7 +254,7 @@ function maskHtmlComments(content) {
 }
 
 function visibleMarkdown(content) {
-  return maskHtmlComments(maskFencedCodeBlocks(content));
+  return maskHtmlComments(maskIndentedCodeBlocks(maskFencedCodeBlocks(content)));
 }
 
 function fieldValue(content, field) {
@@ -678,20 +707,41 @@ describe('research evidence closure gate', () => {
   });
 
   it('keeps ordinary non-fenced blockquote content visible', () => {
-    for (const prefix of ['>  > ', '>    > ']) {
+    for (const prefix of ['> ', '>  > ', '>    > ']) {
       const visibleIndex = `${quoteMarkdownLines(substantiveIndexMarkdown(), prefix)}\n\n${prefix}${INDEX_BLOCKING_DECLARATION}`;
 
       expect(() => expectIndexContract(visibleIndex)).not.toThrow();
     }
   });
 
-  it('does not treat an over-indented quote marker as a nested container', () => {
+  it('ignores fields and links inside root-level indented code blocks', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+
+    for (const prefix of ['    ', '\t', ' \t']) {
+      const hiddenFields = `# 可见标题\n\n${quoteMarkdownLines(fieldLines, prefix)}`;
+
+      expect(visibleMarkdown(hiddenFields)).not.toContain('状态：阻塞');
+      expect(() => expectFormalRecordContract(hiddenFields)).toThrow();
+      expect(() => expectIndexContract(quoteMarkdownLines(hiddenIndex, prefix))).toThrow();
+    }
+  });
+
+  it('treats content after an over-indented quote marker as indented code', () => {
     const visibleIndex = `>     > \`\`\`markdown\n${quoteMarkdownLines(
       `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`,
       '>     > ',
     )}\n>     > \`\`\``;
 
-    expect(() => expectIndexContract(visibleIndex)).not.toThrow();
+    expect(() => expectIndexContract(visibleIndex)).toThrow();
+  });
+
+  it('ignores an Alpha declaration inside an over-indented quote marker', () => {
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n>     > 不允许进入计算核心 Alpha',
+      ),
+    ).toThrow();
   });
 
   it('does not count a hidden index blocking declaration', () => {
