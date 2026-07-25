@@ -369,6 +369,7 @@ const RESEARCH_QUESTION_FIELDS = [
   '直接证据', '版本或日期', '缺口', '替代获取路径', '验证方法', '关闭条件',
 ];
 const BLOCKED_CLOSE_DECISION_LINE = '- 关闭判定：不得关闭。';
+const TASK5_LAST_VERIFIED_DATE = '2026-07-25';
 const TRADITIONAL_RULE_HEADERS = [
   '模块', '来源候选/缺口', '直接 URL', '版本/位置', '流派', '所需证据等级',
   '证据边界', '与姓名选择的关系', '生产状态', '争议', 'Alpha 决定', '产品显示约束',
@@ -487,7 +488,8 @@ const TRADITIONAL_EVIDENCE_BOUNDARIES = new Map(
   TASK5_TRADITIONAL_ROWS.map((row) => [row[0], row[6]]),
 );
 const Q05_DIRECT_EVIDENCE_CONTRACT = '传统模块矩阵 `docs/research/traditional-rule-matrix.md`；国立国会图书馆《三命通會12卷》书目 https://ndlsearch.ndl.go.jp/books/R100000002-I000007566935 、《新刊合併官板音義評註淵海子平》书目 https://ndlsearch.ndl.go.jp/books/R100000136-I1970304959960398639 、熊崎健翁《姓名の神秘：運命判斷》书目 https://ndlsearch.ndl.go.jp/books/R100000002-I000000791028 ；早稻田大学《窮通宝鑑欄江綱》馆藏与影像入口 https://www.wul.waseda.ac.jp/kotenseki/html/bunko19/bunko19_f0111/ 。';
-const Q05_VERSION_CONTRACT = '上述直接页面于 2026-07-25 核验；NDL 的《三命通會12卷》记录为 1735、12 册，《淵海子平》候选记录年代为 `[19--]`，《姓名の神秘：運命判斷》记录为 1929-06；早稻田页面馆藏号为“文庫19 F0111”且出版地、出版者不明。中文维基文库 API 同日两次 SSL 连接超时，未取得页面修订 ID。';
+const Q05_VERSION_CONTRACT = `上述直接页面于 ${TASK5_LAST_VERIFIED_DATE} 核验；`
+  + 'NDL 的《三命通會12卷》记录为 1735、12 册，《淵海子平》候选记录年代为 `[19--]`，《姓名の神秘：運命判斷》记录为 1929-06；早稻田页面馆藏号为“文庫19 F0111”且出版地、出版者不明。中文维基文库 API 同日两次 SSL 连接超时，未取得页面修订 ID。';
 const Q05_CLOSE_CONTRACT = '每个拟启用模块都逐条具备固定文本版本、规则级位置、可复查引文、流派与前提、可执行公式、版本差异、争议、许可/展示边界、规则级冻结黄金样例和独立测试；黄金样例还须与正例、反例和边界测试分别登记，模块可以单独关闭和撤回。未满足前，子平八字最多保持研究候选，其他模块保持阻塞，Alpha 全部不启用。';
 const TRADITIONAL_PRODUCT_BOUNDARIES = [
   '传统解释是文化解释。',
@@ -509,7 +511,7 @@ const TASK5_COMPETITOR_ROWS = [
   [
     '起名网/姓名大全与测名入口',
     'https://www.yw11.com/ceming/',
-    '2026-07-25',
+    TASK5_LAST_VERIFIED_DATE,
     '无需登录可浏览；页面提供姓名、性别、出生时间输入，并从公开表单进入测名；导航另列成人改名与八字起名入口。本次未提交表单。',
     '页面自述为原起名网官网，并声明提供在线测名打分服务；这些均仅按页面公开声明记录，未独立验证。',
     '公开表单拟收集姓名、性别、出生时间；当前页未观察到就近说明处理用途、保存期限或删除路径，本次未核验后台行为。',
@@ -521,7 +523,7 @@ const TASK5_COMPETITOR_ROWS = [
   [
     '美名腾/智能起名官网首页',
     'https://www.meimingteng.com/',
-    '2026-07-25',
+    TASK5_LAST_VERIFIED_DATE,
     '无需登录可浏览首页；公开入口将自助起名改名、姓名测试、专家服务等分区，并提供登录、注册与会员入口。本次未登录、注册、付费或提交信息。',
     '页面宣称起名与测名会涉及五行、生肖、五格、诗词或字义等维度，并将部分方法表述为自有方法；这里只记录其自述，不视为有效性证据。',
     '首页可见账户登录、注册、会员入口及服务条款链接；本次页面范围内未观察到独立隐私政策入口，也未核验账户、支付或数据留存行为。',
@@ -533,7 +535,7 @@ const TASK5_COMPETITOR_ROWS = [
   [
     '卜易居/姓名测试入口',
     'https://xm.buyiju.com/',
-    '2026-07-25',
+    TASK5_LAST_VERIFIED_DATE,
     '无需登录可浏览；表单将姓与名分开输入并提示使用简体汉字，提交后进入测试。本次未提交表单或打开具体测试结果。',
     '页面声明按五格八十一数理、周易五行和特定繁体笔画口径测算；这里只记录公开口径，不把其商业结论当作传统事实或生产规则。',
     '本次未提交个人信息；页面公开展示其他测试条目的姓名列表，但当前页未观察到展示授权、保存期限、删除路径或就近隐私说明。',
@@ -560,7 +562,7 @@ const TASK5_QUESTION_FIELD_VALUES = {
   },
   'Q-06': {
     直接证据: Q06_DIRECT_EVIDENCE_CONTRACT,
-    版本或日期: '三处页面于 2026-07-25 以单次只读请求核验并返回 HTTP 200；审计没有登录、提交个人出生或姓名资料、生成完整报告、绕过 robots、爬取或批量采集。',
+    版本或日期: `三处页面于 ${TASK5_LAST_VERIFIED_DATE} 以单次只读请求核验并返回 HTTP 200；审计没有登录、提交个人出生或姓名资料、生成完整报告、绕过 robots、爬取或批量采集。`,
     缺口: '公开入口只能证明页面当时可见的输入项、流程入口和营销/说明文字；后台算法与隐私处理保持未知，不能证明字库来源、评分真值、数据保存期限、第三方共享、删除机制或实际网络行为。页面未见的隐私内容只能记为“未观察到”，不能推断不存在；商业自述也不能成为传统规则的准确性证据。',
     替代获取路径: '只继续核验产品自有的公开功能说明、隐私政策和用户协议直接页面；需要理解数据处理时，以不提交真实敏感资料的最小测试和浏览器网络记录另立合规任务。找不到公开证据就保留缺口，不用搜索摘要、结果报告、公开姓名列表或逆向采集替代。',
     验证方法: '按固定表头人工复查直接 URL、访问日期、可见输入、页面声明、隐私链接和解释层级，并区分“已观察”“未观察到”“未核验”。抽查审计记录没有保存或复述他方评分、字库、报告模板、公开姓名列表和营销文案，也没有把不同产品结论合并为规则。',
@@ -631,6 +633,7 @@ function traditionalRuleFixture({
 } = {}) {
   return [
     '# 传统规则矩阵',
+    `最后核验：${TASK5_LAST_VERIFIED_DATE}`,
     `## ${sectionTitle}`,
     markdownTable(TRADITIONAL_RULE_HEADERS, rows),
     '## 产品边界',
@@ -651,6 +654,7 @@ function competitorAuditFixture({
 } = {}) {
   return [
     '# 同类产品审计',
+    `最后核验：${TASK5_LAST_VERIFIED_DATE}`,
     `## ${sectionTitle}`,
     markdownTable(COMPETITOR_AUDIT_HEADERS, rows),
     '## 审计边界',
@@ -686,17 +690,20 @@ function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五
   });
   return [
     '# 开放问题',
-    '最后核验：2026-07-25',
+    `最后核验：${TASK5_LAST_VERIFIED_DATE}`,
     `## ${questionParent}`,
     ...sections,
     appendix,
   ].filter(Boolean).join('\n\n');
 }
 
+const MARKDOWN_INVISIBLE_BLOCK_BOUNDARY = '⟦不可见 Markdown 区块边界⟧';
+
 function preprocessMarkdown(markdown) {
   const lines = typeof markdown === 'string' ? markdown.split(/\r?\n/) : [];
   const visibleLines = [];
   let openFence = null;
+  let openHtmlComment = null;
 
   for (const [index, line] of lines.entries()) {
     if (openFence) {
@@ -709,16 +716,41 @@ function preprocessMarkdown(markdown) {
       continue;
     }
 
-    const openingFence = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (openingFence) {
-      openFence = {
-        character: openingFence[1][0],
-        length: openingFence[1].length,
-        line: index + 1,
-      };
-      continue;
+    if (!openHtmlComment) {
+      const openingFence = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (openingFence) {
+        openFence = {
+          character: openingFence[1][0],
+          length: openingFence[1].length,
+          line: index + 1,
+        };
+        visibleLines.push(MARKDOWN_INVISIBLE_BLOCK_BOUNDARY);
+        continue;
+      }
     }
-    visibleLines.push(line);
+
+    let visibleLine = '';
+    let cursor = 0;
+    while (cursor <= line.length) {
+      if (openHtmlComment) {
+        const closeIndex = line.indexOf('-->', cursor);
+        if (closeIndex === -1) break;
+        openHtmlComment = null;
+        cursor = closeIndex + 3;
+        continue;
+      }
+
+      const openIndex = line.indexOf('<!--', cursor);
+      if (openIndex === -1) {
+        visibleLine += line.slice(cursor);
+        break;
+      }
+      visibleLine += line.slice(cursor, openIndex);
+      visibleLine += MARKDOWN_INVISIBLE_BLOCK_BOUNDARY;
+      openHtmlComment = { line: index + 1 };
+      cursor = openIndex + 4;
+    }
+    visibleLines.push(visibleLine);
   }
 
   if (openFence) {
@@ -727,7 +759,32 @@ function preprocessMarkdown(markdown) {
       lines: visibleLines,
     };
   }
+  if (openHtmlComment) {
+    return {
+      error: `Markdown: unclosed HTML comment at line ${openHtmlComment.line}`,
+      lines: visibleLines,
+    };
+  }
   return { lines: visibleLines };
+}
+
+function task5LastVerifiedViolations(markdown, label) {
+  const document = preprocessMarkdown(markdown);
+  if (document.error) return [document.error];
+  const entries = document.lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => line.startsWith('最后核验：'));
+  const firstSubheadingIndex = document.lines.findIndex((line) => /^#{2,6}[ \t]+/.test(line));
+  if (entries.length !== 1
+    || (firstSubheadingIndex !== -1 && entries[0].index > firstSubheadingIndex)) {
+    return [`${label}: expected exactly one top-level 最后核验`];
+  }
+
+  const verifiedAt = entries[0].line.slice('最后核验：'.length).trim();
+  if (verifiedAt !== TASK5_LAST_VERIFIED_DATE || !isValidIsoCalendarDate(verifiedAt)) {
+    return [`${label}: 最后核验 must equal ${TASK5_LAST_VERIFIED_DATE} and be a valid ISO date`];
+  }
+  return [];
 }
 
 function uniqueExactHeading(lines, heading) {
@@ -756,6 +813,14 @@ function exactMarkdownSection(markdown, heading) {
   return { lines: lines.slice(sectionStart + 1, sectionEnd) };
 }
 
+function isEscapedCharacterAt(value, index) {
+  let precedingBackslashes = 0;
+  for (let cursor = index - 1; cursor >= 0 && value[cursor] === '\\'; cursor -= 1) {
+    precedingBackslashes += 1;
+  }
+  return precedingBackslashes % 2 === 1;
+}
+
 function splitMarkdownTableRow(line) {
   if (typeof line !== 'string') {
     return { error: 'Markdown table row: expected a string', cells: [] };
@@ -768,7 +833,7 @@ function splitMarkdownTableRow(line) {
 
   for (let index = 0; index < line.length;) {
     const character = line[index];
-    if (character === '`') {
+    if (character === '`' && !isEscapedCharacterAt(line, index)) {
       let runLength = 1;
       while (line[index + runLength] === '`') runLength += 1;
       currentCell += '`'.repeat(runLength);
@@ -782,11 +847,7 @@ function splitMarkdownTableRow(line) {
     }
 
     if (character === '|' && inlineCodeDelimiterLength === null) {
-      let precedingBackslashes = 0;
-      for (let cursor = index - 1; cursor >= 0 && line[cursor] === '\\'; cursor -= 1) {
-        precedingBackslashes += 1;
-      }
-      if (precedingBackslashes % 2 === 1) {
+      if (isEscapedCharacterAt(line, index)) {
         currentCell += character;
         index += 1;
         continue;
@@ -930,13 +991,20 @@ function frozenTableRowViolations(records, headers, frozenRows, {
 }
 
 function traditionalRuleContractViolations(markdown) {
+  const metadataViolations = task5LastVerifiedViolations(markdown, '传统规则矩阵');
+  if (metadataViolations.some((violation) => violation.startsWith('Markdown:'))) {
+    return metadataViolations;
+  }
   const { error, records } = traditionalRuleRecords(markdown);
-  if (error) return [error];
-  const violations = frozenTableRowViolations(records, TRADITIONAL_RULE_HEADERS, TASK5_TRADITIONAL_ROWS, {
-    tableLabel: '模块记录',
-    rowNoun: 'module',
-    mismatchLabel: 'research',
-  });
+  if (error) return [...metadataViolations, error];
+  const violations = [
+    ...metadataViolations,
+    ...frozenTableRowViolations(records, TRADITIONAL_RULE_HEADERS, TASK5_TRADITIONAL_ROWS, {
+      tableLabel: '模块记录',
+      rowNoun: 'module',
+      mismatchLabel: 'research',
+    }),
+  ];
   violations.push(...exactSectionLineViolations(
     markdown,
     '## 产品边界',
@@ -948,13 +1016,20 @@ function traditionalRuleContractViolations(markdown) {
 }
 
 function competitorAuditContractViolations(markdown) {
+  const metadataViolations = task5LastVerifiedViolations(markdown, '同类产品审计');
+  if (metadataViolations.some((violation) => violation.startsWith('Markdown:'))) {
+    return metadataViolations;
+  }
   const { error, records } = competitorAuditRecords(markdown);
-  if (error) return [error];
-  const violations = frozenTableRowViolations(records, COMPETITOR_AUDIT_HEADERS, TASK5_COMPETITOR_ROWS, {
-    tableLabel: '公开页面记录',
-    rowNoun: 'product/page',
-    mismatchLabel: 'audit',
-  });
+  if (error) return [...metadataViolations, error];
+  const violations = [
+    ...metadataViolations,
+    ...frozenTableRowViolations(records, COMPETITOR_AUDIT_HEADERS, TASK5_COMPETITOR_ROWS, {
+      tableLabel: '公开页面记录',
+      rowNoun: 'product/page',
+      mismatchLabel: 'audit',
+    }),
+  ];
   violations.push(...exactSectionLineViolations(
     markdown,
     '## 审计边界',
@@ -1134,7 +1209,7 @@ function questionSemanticContractViolations(id, label, sectionLines, documentLin
 function openQuestionsContractViolations(markdown) {
   const document = preprocessMarkdown(markdown);
   if (document.error) return [document.error];
-  const violations = [];
+  const violations = task5LastVerifiedViolations(markdown, '开放问题');
   for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
     const label = `${id}：${title}`;
     const question = exactQuestionSection(markdown, id, title);
@@ -2357,6 +2432,12 @@ describe('professional rebuild research artifacts', () => {
     });
   });
 
+  it('does not open an inline code span on a backslash-escaped backtick', () => {
+    expect(splitMarkdownTableRow('| 甲\\`乙 | 丁 |')).toEqual({
+      cells: ['甲\\`乙', '丁'],
+    });
+  });
+
   it('rejects a duplicate exact source-catalog heading', () => {
     const duplicateCatalog = sourceCatalogFixture({
       appendix: `## 目录记录\n\n${markdownTable(RESEARCH_SOURCE_CATALOG_HEADERS, sourceCatalogRows())}`,
@@ -2397,12 +2478,61 @@ describe('professional rebuild research artifacts', () => {
       .toContain('missing exact ### Q-05：传统文本与规则取证 section');
   });
 
+  it('ignores complete research contracts inside closed HTML comments', () => {
+    const commentedMatrix = `<!--\n${traditionalRuleFixture()}\n-->`;
+    const commentedAudit = `<!--\n${competitorAuditFixture()}\n-->`;
+    const commentedQuestions = `<!--\n${openQuestionsFixture()}\n-->`;
+
+    expect(traditionalRuleContractViolations(commentedMatrix))
+      .toContain('missing exact ## 模块记录 section');
+    expect(competitorAuditContractViolations(commentedAudit))
+      .toContain('missing exact ## 公开页面记录 section');
+    expect(openQuestionsContractViolations(commentedQuestions))
+      .toContain('missing exact ### Q-05：传统文本与规则取证 section');
+  });
+
+  it('preserves same-line and cross-line HTML comments as visible block boundaries', () => {
+    expect(preprocessMarkdown('前文 <!-- 隐藏 --> 后文')).toEqual({
+      lines: ['前文 ⟦不可见 Markdown 区块边界⟧ 后文'],
+    });
+    expect(preprocessMarkdown('前文\n<!-- 隐藏\n仍然隐藏 -->\n后文')).toEqual({
+      lines: ['前文', '⟦不可见 Markdown 区块边界⟧', '', '后文'],
+    });
+  });
+
   it('reports an unclosed Markdown fence as a violation without throwing', () => {
     const unclosed = `\`\`\`markdown\n${traditionalRuleFixture()}`;
 
     expect(() => traditionalRuleContractViolations(unclosed)).not.toThrow();
     expect(traditionalRuleContractViolations(unclosed))
       .toContain('Markdown: unclosed fenced code block at line 1');
+  });
+
+  it('reports an unclosed HTML comment as a violation without throwing', () => {
+    const unclosed = `<!--\n${traditionalRuleFixture()}`;
+
+    expect(() => traditionalRuleContractViolations(unclosed)).not.toThrow();
+    expect(traditionalRuleContractViolations(unclosed))
+      .toContain('Markdown: unclosed HTML comment at line 1');
+  });
+
+  it('does not join table headers to separators across fenced block boundaries', () => {
+    const withBoundary = (fixture, headers) => {
+      const [header, separator] = markdownTable(headers, []).split('\n');
+      return fixture.replace(
+        `${header}\n${separator}`,
+        `${header}\n\`\`\`text\n不可见内容\n\`\`\`\n${separator}`,
+      );
+    };
+
+    expect(traditionalRuleContractViolations(withBoundary(
+      traditionalRuleFixture(),
+      TRADITIONAL_RULE_HEADERS,
+    ))).toContain('模块记录: missing exact target table');
+    expect(competitorAuditContractViolations(withBoundary(
+      competitorAuditFixture(),
+      COMPETITOR_AUDIT_HEADERS,
+    ))).toContain('公开页面记录: missing exact target table');
   });
 
   it('requires Q-05 and Q-06 to be direct children of the current-conclusion section', () => {
@@ -2500,6 +2630,42 @@ describe('professional rebuild research artifacts', () => {
     const matrix = await read('docs/research/traditional-rule-matrix.md');
 
     expect(traditionalRuleContractViolations(matrix)).toEqual([]);
+  });
+
+  it('requires one valid frozen top-level last-verified date in all three task-5 documents', async () => {
+    const documents = [
+      {
+        label: '传统规则矩阵',
+        markdown: await read('docs/research/traditional-rule-matrix.md'),
+        validate: traditionalRuleContractViolations,
+      },
+      {
+        label: '同类产品审计',
+        markdown: await read('docs/research/competitor-audit.md'),
+        validate: competitorAuditContractViolations,
+      },
+      {
+        label: '开放问题',
+        markdown: await read('docs/research/open-questions.md'),
+        validate: openQuestionsContractViolations,
+      },
+    ];
+
+    for (const { label, markdown, validate } of documents) {
+      for (const replacement of ['最后核验：2026-02-30', '最后核验：2026-07-24']) {
+        const mutated = markdown.replace('最后核验：2026-07-25', replacement);
+        expect(validate(mutated), `${label} ${replacement}`).toContain(
+          `${label}: 最后核验 must equal 2026-07-25 and be a valid ISO date`,
+        );
+      }
+      const duplicate = markdown.replace(
+        '最后核验：2026-07-25',
+        '最后核验：2026-07-25\n最后核验：2026-07-25',
+      );
+      expect(validate(duplicate), `${label} duplicate`).toContain(
+        `${label}: expected exactly one top-level 最后核验`,
+      );
+    }
   });
 
   it('uses an exact machine-readable evidence boundary for every traditional module', async () => {
