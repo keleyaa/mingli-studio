@@ -1,5 +1,7 @@
 # 质量边界重构 实现计划
 
+> **历史计划：** 本文记录 2026-07-20 的 legacy 工程改造计划；复选框不是当前任务状态，也不授权新研究测试版采用 legacy 算法或数据。当前重建路线以 [成人姓名系统重建设计](../specs/2026-07-24-professional-adult-naming-rebuild-design.md) 为准。
+
 > **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
 **目标：** 建立可信的 E2E 发布门禁，将浏览器持久化与领域规则分层，并拆分生成和评分模块，同时保持现有行为、公开导入与返回结构。

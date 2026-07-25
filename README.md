@@ -4,7 +4,9 @@
 
 ## 专业重建中
 
-面向成人正式中文姓名与改名辅助的研究测试版正在依据 [设计规格](docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md) 重建；请参阅 [研究目录](docs/research/README.md) 与 [研究基线退出报告](docs/research/baseline-exit-report.md)。
+面向成人正式中文姓名与改名辅助的研究测试版正在依据 [设计规格](docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md) 重建；请参阅 [研究目录](docs/research/README.md)、[研究基线退出报告](docs/research/baseline-exit-report.md) 与 [证据闭合索引门禁](docs/research/evidence/2026-07-25-evidence-closure-index.gate.md)。
+
+当前机器权威状态以闭合索引门禁为准：Q-01 至 Q-04 仍为 `blocked`，生产输入、候选生成和计算核心 Alpha 均为 `denied`。研究说明和退出报告只能帮助人工审查，不能解除这些限制。
 
 下方功能和数据说明仅描述 legacy 参考应用，不是新研究测试版，未按新证据门槛确认。它不宣称专家认证、准确预测或科学预测，也不把 legacy 算法或数据作为新研究基线背书。
 
@@ -13,7 +15,8 @@
 ```bash
 npm install
 npm run dev          # 开发服务器 (localhost:5173)
-npm test             # 单元测试 (vitest, 192项)
+npm test             # 运行 Vitest 单元测试
+npm run test:evidence # 校验证据门禁
 npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
 npm run build-data   # 从康熙CSV重建字库和笔画数据
@@ -163,7 +166,11 @@ scripts/
   build-places.cjs      # 生成省市经度表（真太阳时用）
   curated-meanings.json # 手工精选字义字典（数据构建输入）
 
-tests/
+tests/  # 研究门禁与 legacy 应用回归；完整列表以 npm test 为准
+  research-artifacts.test.js    # 研究产物、来源与退出门槛契约
+  research-evidence.test.js     # Evidence Gate 解析器、bundle 与对抗性测试
+
+  # 以下为 legacy 应用测试示例
   engine.test.js              # 引擎核心测试 (19项)
   bazi-internals.test.js      # 排盘内部单元测试 (11项)
   domain-improvements.test.js # 领域逻辑改进测试 (11项)
@@ -192,7 +199,7 @@ tests/
 
 - Vue 3.5（Composition API + `<script setup>`）+ vue-router
 - Vite 8 + Rolldown
-- Vitest 4（192项单元测试）
+- Vitest 4（单元测试）
 - Playwright 1.60（E2E测试）
 - lunar-javascript 1.7.7（农历计算）
 - cnchar 系列（构建时数据生成）

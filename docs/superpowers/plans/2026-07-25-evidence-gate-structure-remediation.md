@@ -1,5 +1,7 @@
 # 结构化证据门禁补救实现计划
 
+> **历史状态（2026-07-26）：** 本计划所述结构化门禁已合并到本地 `main`。下方未勾选复选框保留原始执行顺序，不是实时任务面板；当前 Q-01 至 Q-04 仍为 `blocked`，计算核心 Alpha 仍为 `denied`，以 [证据闭合索引门禁](../../research/evidence/2026-07-25-evidence-closure-index.gate.md) 为准。文末“不合并、不修改 `main`”仅是当时的隔离执行边界，后续本地合并由 2026-07-26 用户指令授权。
+
 > **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
 **目标：** 用严格、可见、fail-closed 的证据门禁记录替换对自由 Markdown/HTML/CSS “可见性”的推断，使 Q-01 至 Q-04、候选输入和计算核心 Alpha 的阻塞状态无法由格式化文本伪造。

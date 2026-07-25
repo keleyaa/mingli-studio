@@ -1,7 +1,7 @@
 # 研究产物规范
 
 状态：已确认
-最后核验：2026-07-24
+最后核验：2026-07-26
 证据等级：一级到四级的治理规范
 
 ## 用途
@@ -44,7 +44,7 @@
 
 ## 证据门禁
 
-evidence/ 目录中的 .gate.md 文件是 Q-01 至 Q-04、生产输入、候选生成、计算核心 Alpha 和自动解除状态的唯一机器状态源。长篇研究说明、来源表格、索引或说明文件只能作为支持材料，绝不自动解除阻塞，也不能覆盖 gate 中的 blocked 或 denied 值。
+evidence/ 目录中的 .gate.md 文件是 Q-01 至 Q-04、生产输入、候选生成、计算核心 Alpha 和自动解除状态的唯一机器状态源。当前结论以 [证据闭合索引门禁](./evidence/2026-07-25-evidence-closure-index.gate.md) 为准：Q-01 至 Q-04 为 `blocked`，生产输入、候选生成和计算核心 Alpha 为 `denied`。普通历法 Risk 可保持或更新为 `blocked`／`research-continue`；只有记录为 `cross-validated` 时才必须满足完整独立交叉验证合同。任何 Risk 更新都不解除上述全局拒绝，也不授权 Alpha。长篇研究说明、来源表格、索引或说明文件只能作为支持材料，绝不自动解除阻塞，也不能覆盖 gate 中的 `blocked` 或 `denied` 值。
 
 门禁格式和固定字段见 [证据门禁说明](./evidence/README.md) 与 [Evidence Gate Format v1](./evidence/GATE-FORMAT-v1.md)。对门禁状态的修改必须通过受限语法解析与 bundle 绑定校验，不能依赖 Markdown 可见性、CSS 或自由文本推断。
 

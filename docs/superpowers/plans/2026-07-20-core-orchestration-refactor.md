@@ -1,5 +1,7 @@
 # 核心编排重构 实现计划
 
+> **历史计划：** 本文记录 2026-07-20 的 legacy 工程改造计划；复选框不是当前任务状态，也不授权新研究测试版采用 legacy 算法或数据。当前重建路线以 [成人姓名系统重建设计](../specs/2026-07-24-professional-adult-naming-rebuild-design.md) 为准。
+
 > 面向 AI 代理的工作者：必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用 - [ ] 语法跟踪进度。
 
 **目标：** 让一次起名或对比操作只创建一次画像分析上下文，同时保留现有 engine.js 调用契约与用户可见输出。

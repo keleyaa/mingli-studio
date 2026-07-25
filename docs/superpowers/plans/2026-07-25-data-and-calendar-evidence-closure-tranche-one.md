@@ -1,5 +1,7 @@
 # 数据与历法证据闭合第一阶段实现计划
 
+> **历史状态（2026-07-26）：** 本计划所述研究与门禁产物已合并到本地 `main`。下方未勾选复选框保留原始执行顺序，不是实时任务面板；Q-01 至 Q-04 仍为 `blocked`，计算核心 Alpha 仍为 `denied`，以 [证据闭合索引门禁](../../research/evidence/2026-07-25-evidence-closure-index.gate.md) 为准。
+
 > **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
 **目标：** 为成人姓名研究测试版补齐可审计的一手数据来源证据与历法独立输出可行性记录，明确哪些输入可继续研究、哪些风险面仍必须阻塞。
