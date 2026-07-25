@@ -82,7 +82,8 @@ const PROTOCOL_REQUIREMENTS = [
   INDEX_BLOCKING_DECLARATION,
 ];
 const FORMAL_RECORD_TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*(?:\r?\n|$)/;
-const EVIDENCE_LEVEL_PATTERN = /^(?:一|二|三|四)级/u;
+const EVIDENCE_LEVEL_WITH_REASON_PATTERN =
+  /^(?:一|二|三|四)级(?:[\t ]*[：:][\t ]*(.+)|[\t ]*[（(][\t ]*(.+?)[\t ]*[）)])$/u;
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ACCESS_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[\t ].+|[（(][^（）()\r\n]+[）)])?$/u;
 const VERSION_OR_SNAPSHOT_PATTERN = /^v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?$/u;
@@ -126,17 +127,38 @@ function maskHiddenMarkdown(content) {
   return content.replace(/[^\r\n]/g, ' ');
 }
 
+function blockquoteFenceContext(line) {
+  const leadingSpaces = line.match(/^ {0,3}/)[0].length;
+  let position = leadingSpaces;
+
+  if (line[position] !== '>') return { content: line, quoteDepth: 0 };
+
+  let quoteDepth = 0;
+  while (line[position] === '>') {
+    quoteDepth += 1;
+    position += 1;
+    if (line[position] === ' ') position += 1;
+  }
+
+  return { content: line.slice(position), quoteDepth };
+}
+
 function openingFence(line) {
-  const match = line.match(/^(?: {0,3})(`{3,}|~{3,})/);
+  const context = blockquoteFenceContext(line);
+  const match = context.content.match(/^(?: {0,3})(`{3,}|~{3,})/);
   if (!match) return null;
 
-  return { marker: match[1][0], length: match[1].length };
+  return { marker: match[1][0], length: match[1].length, quoteDepth: context.quoteDepth };
 }
 
 function closesFence(line, fence) {
-  const match = line.match(/^(?: {0,3})(`+|~+)[\t ]*$/);
+  const context = blockquoteFenceContext(line);
+  const match = context.content.match(/^(?: {0,3})(`+|~+)[\t ]*$/);
   return Boolean(
-    match && match[1][0] === fence.marker && match[1].length >= fence.length,
+    match &&
+      context.quoteDepth === fence.quoteDepth &&
+      match[1][0] === fence.marker &&
+      match[1].length >= fence.length,
   );
 }
 
@@ -291,6 +313,13 @@ function isVersionOrSnapshot(value) {
   );
 }
 
+function isEvidenceLevelWithReason(value) {
+  const match = value.match(EVIDENCE_LEVEL_WITH_REASON_PATTERN);
+  const reason = match?.[1] ?? match?.[2];
+
+  return Boolean(reason && isExplanatoryValue(reason, 3));
+}
+
 function expectFieldValueContract(field, value) {
   if (field === '状态') {
     expect(ALLOWED_RECORD_STATUSES).toContain(value);
@@ -308,7 +337,7 @@ function expectFieldValueContract(field, value) {
   }
 
   if (field === '证据等级') {
-    expect(EVIDENCE_LEVEL_PATTERN.test(value)).toBe(true);
+    expect(isEvidenceLevelWithReason(value)).toBe(true);
     return;
   }
 
@@ -349,6 +378,13 @@ function substantiveFormalRecord(overrides = {}) {
 
 function substantiveIndexMarkdown() {
   return FORMAL_RECORD_LINKS.map(({ target }) => `- [正式记录](${target})`).join('\n');
+}
+
+function quoteMarkdownLines(content, prefix = '> ') {
+  return content
+    .split('\n')
+    .map((line) => `${prefix}${line}`)
+    .join('\n');
 }
 
 describe('research evidence closure gate', () => {
@@ -446,6 +482,21 @@ describe('research evidence closure gate', () => {
     }
 
     for (const value of ['x', '未知', 'N/A', '']) {
+      expect(() => expectFormalRecordContract(substantiveFormalRecord({ 证据等级: value }))).toThrow();
+    }
+  });
+
+  it('requires an evidence level with a substantive applicability reason', () => {
+    for (const value of [
+      '一级：IANA 官方数据',
+      '一级（IANA 官方数据）',
+      '一级 （IANA 官方数据）',
+      '二级：固定版本整理本',
+    ]) {
+      expect(() => expectFormalRecordContract(substantiveFormalRecord({ 证据等级: value }))).not.toThrow();
+    }
+
+    for (const value of ['一级', '一级：<待填写>', '一级：x', '一级（待补充）']) {
       expect(() => expectFormalRecordContract(substantiveFormalRecord({ 证据等级: value }))).toThrow();
     }
   });
@@ -549,6 +600,43 @@ describe('research evidence closure gate', () => {
     ]) {
       expect(visibleMarkdown(hiddenTitle)).not.toMatch(FORMAL_RECORD_TITLE_PATTERN);
     }
+  });
+
+  it('ignores fields hidden by fenced code in root and nested blockquotes', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+
+    for (const hiddenFields of [
+      `# 可见标题\n\n> \`\`\`markdown\n${quoteMarkdownLines(fieldLines)}\n> \`\`\`\``,
+      `# 可见标题\n\n> > \`\`\`\`markdown\n> > \`\`\`\n${quoteMarkdownLines(fieldLines, '> > ')}\n> > \`\`\`\``,
+    ]) {
+      expect(() => expectFormalRecordContract(hiddenFields)).toThrow();
+    }
+  });
+
+  it('ignores index links and blocking declarations hidden by blockquote fences', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+
+    for (const fencedIndex of [
+      `> \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex)}\n> \`\`\`\``,
+      `> > \`\`\`\`markdown\n> > \`\`\`\n${quoteMarkdownLines(hiddenIndex, '> > ')}\n> > \`\`\`\``,
+      `> \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex)}`,
+    ]) {
+      expect(() => expectIndexContract(fencedIndex)).toThrow();
+    }
+  });
+
+  it('ignores an Alpha declaration hidden by a blockquote fence', () => {
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n> ~~~markdown\n> 不允许进入计算核心 Alpha\n> ~~~',
+      ),
+    ).toThrow();
+  });
+
+  it('keeps ordinary non-fenced blockquote content visible', () => {
+    const visibleIndex = `${quoteMarkdownLines(substantiveIndexMarkdown())}\n\n> ${INDEX_BLOCKING_DECLARATION}`;
+
+    expect(() => expectIndexContract(visibleIndex)).not.toThrow();
   });
 
   it('does not count a hidden index blocking declaration', () => {
