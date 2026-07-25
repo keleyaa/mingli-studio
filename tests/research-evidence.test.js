@@ -14,16 +14,32 @@ const FORMAL_RECORD_FIELDS = [
   '状态',
   '最后核验',
   '证据等级',
+  '一手来源',
+  '访问日期',
   '原始 URL',
   '版本或快照',
   '许可证或使用条件',
+  '可复现性',
+  '独立性',
   '允许的当前用途',
   '不允许推论',
   '复核结论',
 ];
 const DESCRIPTIVE_RECORD_FIELDS = [
+  '一手来源',
   '版本或快照',
   '许可证或使用条件',
+  '可复现性',
+  '独立性',
+  '允许的当前用途',
+  '不允许推论',
+  '复核结论',
+];
+const EXPLANATORY_RECORD_FIELDS = [
+  '一手来源',
+  '许可证或使用条件',
+  '可复现性',
+  '独立性',
   '允许的当前用途',
   '不允许推论',
   '复核结论',
@@ -33,9 +49,13 @@ const FORMAL_RECORD_VALUE_EXAMPLES = {
   状态: '阻塞',
   最后核验: '2026-07-25',
   证据等级: '一级：国家标准来源',
+  一手来源: '示例来源发布机构',
+  访问日期: '2026-07-25（UTC+08:00）',
   '原始 URL': 'https://example.com/primary-source',
   版本或快照: 'v1.0.0；2026-07-25 快照',
   许可证或使用条件: '许可证未公开；仅可用于研究核验',
+  可复现性: '保留访问日期、路径与转换步骤',
+  独立性: '尚未确认独立上游，保持阻塞',
   允许的当前用途: '仅用于来源核验和差异复核',
   不允许推论: '不得推论生产可用性或独立性',
   复核结论: '来源仍待独立复核，保持阻塞',
@@ -64,8 +84,19 @@ const PROTOCOL_REQUIREMENTS = [
 const FORMAL_RECORD_TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*(?:\r?\n|$)/;
 const EVIDENCE_LEVEL_PATTERN = /^(?:一|二|三|四)级/u;
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const NON_SUBSTANTIVE_VALUE_PATTERN =
-  /^(?:<[^>\r\n]*>|(?:TODO|TBD)(?:[\t ]*(?:[:：].*)?)?|N\/A|[-—–]|未知|待(?:核验|补充|定)|不可得|无法取得|x)$/iu;
+const ACCESS_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[\t ].+|[（(][^（）()\r\n]+[）)])?$/u;
+const VERSION_OR_SNAPSHOT_PATTERN = /^v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?$/u;
+const BARE_PLACEHOLDER_VALUE_PATTERN =
+  /^(?:<[^>\r\n]*>|(?:TODO|TBD)(?:[\t ]*(?:[:：].*)?)?|N\/A|[-—–]+|未知|待(?:核验|补充|定)|不可得|无法取得|x+)$/iu;
+const EXPLANATORY_FIELD_MINIMUM_LENGTHS = {
+  一手来源: 3,
+  许可证或使用条件: 3,
+  可复现性: 4,
+  独立性: 4,
+  允许的当前用途: 4,
+  不允许推论: 4,
+  复核结论: 4,
+};
 const DESCRIPTIVE_FIELD_PLACEHOLDERS = [
   'N/A',
   '—',
@@ -77,6 +108,10 @@ const DESCRIPTIVE_FIELD_PLACEHOLDERS = [
   '<待填写>',
   '不可得',
   '无法取得',
+  'xx',
+  '--',
+  '??',
+  '不可得：x',
 ];
 
 async function readMarkdown(path) {
@@ -91,11 +126,73 @@ function maskHiddenMarkdown(content) {
   return content.replace(/[^\r\n]/g, ' ');
 }
 
-function visibleMarkdown(content) {
+function openingFence(line) {
+  const match = line.match(/^(?: {0,3})(`{3,}|~{3,})/);
+  if (!match) return null;
+
+  return { marker: match[1][0], length: match[1].length };
+}
+
+function closesFence(line, fence) {
+  const match = line.match(/^(?: {0,3})(`+|~+)[\t ]*$/);
+  return Boolean(
+    match && match[1][0] === fence.marker && match[1].length >= fence.length,
+  );
+}
+
+function maskFencedCodeBlocks(content) {
+  let activeFence = null;
+
   return content
-    .replace(/```[\s\S]*?```/g, maskHiddenMarkdown)
-    .replace(/~~~[\s\S]*?~~~/g, maskHiddenMarkdown)
-    .replace(/<!--[\s\S]*?-->/g, maskHiddenMarkdown);
+    .split(/(?<=\n)/)
+    .map((line) => {
+      const lineBody = line.replace(/(?:\r\n|\n|\r)$/, '');
+
+      if (activeFence) {
+        const maskedLine = maskHiddenMarkdown(line);
+        if (closesFence(lineBody, activeFence)) activeFence = null;
+        return maskedLine;
+      }
+
+      const fence = openingFence(lineBody);
+      if (!fence) return line;
+
+      activeFence = fence;
+      return maskHiddenMarkdown(line);
+    })
+    .join('');
+}
+
+function maskHtmlComments(content) {
+  let result = '';
+  let index = 0;
+  let inComment = false;
+
+  while (index < content.length) {
+    if (!inComment && content.startsWith('<!--', index)) {
+      result += '    ';
+      index += 4;
+      inComment = true;
+      continue;
+    }
+
+    if (inComment && content.startsWith('-->', index)) {
+      result += '   ';
+      index += 3;
+      inComment = false;
+      continue;
+    }
+
+    const character = content[index];
+    result += inComment && character !== '\r' && character !== '\n' ? ' ' : character;
+    index += 1;
+  }
+
+  return result;
+}
+
+function visibleMarkdown(content) {
+  return maskHtmlComments(maskFencedCodeBlocks(content));
 }
 
 function fieldValue(content, field) {
@@ -126,6 +223,18 @@ function expectIndexMarkdownLinks(content) {
   }
 }
 
+function expectIndexContract(content) {
+  expectIndexMarkdownLinks(content);
+  expect(visibleMarkdown(content)).toContain(INDEX_BLOCKING_DECLARATION);
+}
+
+function expectBaselineExitContract(content) {
+  const visibleContent = visibleMarkdown(content);
+
+  expect(visibleContent).toMatch(/^状态：阻塞$/m);
+  expect(visibleContent).toContain('不允许进入计算核心 Alpha');
+}
+
 function isCalendarValidIsoDate(value) {
   const match = value.match(ISO_DATE_PATTERN);
   if (!match) return false;
@@ -150,6 +259,38 @@ function isHttpsUrl(value) {
   }
 }
 
+function isValidAccessDate(value) {
+  const match = value.match(ACCESS_DATE_PATTERN);
+  return Boolean(match && isCalendarValidIsoDate(match[1]));
+}
+
+function compactValue(value) {
+  return value.replace(/\s/gu, '');
+}
+
+function isExplanatoryValue(value, minimumLength) {
+  const unavailableExplanation = value.match(/^不可得[：:][\t ]*(.+)$/u);
+  if (unavailableExplanation) {
+    return isExplanatoryValue(unavailableExplanation[1], minimumLength);
+  }
+
+  const compact = compactValue(value);
+  return (
+    compact.length >= minimumLength &&
+    !BARE_PLACEHOLDER_VALUE_PATTERN.test(value) &&
+    !/^(?:x+|[?？]+|[-—–_]+)$/iu.test(compact) &&
+    !/^[\p{P}\p{S}]+$/u.test(compact)
+  );
+}
+
+function isVersionOrSnapshot(value) {
+  return (
+    VERSION_OR_SNAPSHOT_PATTERN.test(value) ||
+    isCalendarValidIsoDate(value) ||
+    isExplanatoryValue(value, 4)
+  );
+}
+
 function expectFieldValueContract(field, value) {
   if (field === '状态') {
     expect(ALLOWED_RECORD_STATUSES).toContain(value);
@@ -158,6 +299,11 @@ function expectFieldValueContract(field, value) {
 
   if (field === '最后核验') {
     expect(isCalendarValidIsoDate(value)).toBe(true);
+    return;
+  }
+
+  if (field === '访问日期') {
+    expect(isValidAccessDate(value)).toBe(true);
     return;
   }
 
@@ -171,8 +317,12 @@ function expectFieldValueContract(field, value) {
     return;
   }
 
-  expect(value.length).toBeGreaterThanOrEqual(2);
-  expect(NON_SUBSTANTIVE_VALUE_PATTERN.test(value)).toBe(false);
+  if (field === '版本或快照') {
+    expect(isVersionOrSnapshot(value)).toBe(true);
+    return;
+  }
+
+  expect(isExplanatoryValue(value, EXPLANATORY_FIELD_MINIMUM_LENGTHS[field])).toBe(true);
 }
 
 function expectFormalRecordContract(content) {
@@ -213,8 +363,7 @@ describe('research evidence closure gate', () => {
   it('requires the dated evidence-closure index to link both formal records', async () => {
     const index = await readMarkdown(EVIDENCE_CLOSURE_INDEX_PATH);
 
-    expectIndexMarkdownLinks(index);
-    expect(index).toContain(INDEX_BLOCKING_DECLARATION);
+    expectIndexContract(index);
   });
 
   it('requires the protocol index template to use resolving same-directory Markdown links', async () => {
@@ -267,6 +416,18 @@ describe('research evidence closure gate', () => {
     }
   });
 
+  it('requires an ISO access date with only an optional timezone explanation', () => {
+    expect(() =>
+      expectFormalRecordContract(
+        substantiveFormalRecord({ 访问日期: '2026-07-25（Asia/Shanghai）' }),
+      ),
+    ).not.toThrow();
+
+    for (const value of ['N/A', '2026-02-29', '2026-7-25', '未知', '']) {
+      expect(() => expectFormalRecordContract(substantiveFormalRecord({ 访问日期: value }))).toThrow();
+    }
+  });
+
   it('requires an HTTPS original URL', () => {
     expect(() =>
       expectFormalRecordContract(
@@ -294,6 +455,28 @@ describe('research evidence closure gate', () => {
       for (const value of DESCRIPTIVE_FIELD_PLACEHOLDERS) {
         expect(() => expectFormalRecordContract(substantiveFormalRecord({ [field]: value }))).toThrow();
       }
+    }
+  });
+
+  it('rejects short pseudo-text in explanatory evidence fields', () => {
+    for (const field of EXPLANATORY_RECORD_FIELDS) {
+      for (const value of ['xx', '--', '??']) {
+        expect(() => expectFormalRecordContract(substantiveFormalRecord({ [field]: value }))).toThrow();
+      }
+    }
+  });
+
+  it('accepts a version snapshot or a detailed unavailable explanation', () => {
+    expect(() =>
+      expectFormalRecordContract(substantiveFormalRecord({ '版本或快照': '17.0.0' })),
+    ).not.toThrow();
+
+    for (const field of DESCRIPTIVE_RECORD_FIELDS) {
+      expect(() =>
+        expectFormalRecordContract(
+          substantiveFormalRecord({ [field]: '不可得：上游未公开，待取得正式版本或复现路径' }),
+        ),
+      ).not.toThrow();
     }
   });
 
@@ -331,6 +514,71 @@ describe('research evidence closure gate', () => {
     }
   });
 
+  it('ignores fields hidden by nested or unclosed fenced blocks and comments', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+
+    for (const hiddenFields of [
+      `# 可见标题\n\n\`\`\`\`markdown\n\`\`\`\n${fieldLines}\n\`\`\`\``,
+      `# 可见标题\n\n~~~~markdown\n~~~\n${fieldLines}\n~~~~`,
+      `# 可见标题\n\n\`\`\`markdown\n${fieldLines}`,
+      `# 可见标题\n\n<!--\n${fieldLines}`,
+    ]) {
+      expect(() => expectFormalRecordContract(hiddenFields)).toThrow();
+    }
+  });
+
+  it('ignores links hidden by nested or unclosed fenced blocks and comments', () => {
+    const links = substantiveIndexMarkdown();
+
+    for (const hiddenLinks of [
+      `\`\`\`\`markdown\n\`\`\`\n${links}\n\`\`\`\``,
+      `~~~~markdown\n~~~\n${links}\n~~~~`,
+      `\`\`\`markdown\n${links}`,
+      `<!--\n${links}`,
+    ]) {
+      expect(() => expectIndexMarkdownLinks(hiddenLinks)).toThrow();
+    }
+  });
+
+  it('does not expose titles hidden by nested or unclosed fences and comments', () => {
+    for (const hiddenTitle of [
+      '\`\`\`\`markdown\n\`\`\`\n# 隐藏标题\n\`\`\`\`',
+      '~~~~markdown\n~~~\n# 隐藏标题\n~~~~',
+      '\`\`\`markdown\n# 隐藏标题',
+      '<!--\n# 隐藏标题',
+    ]) {
+      expect(visibleMarkdown(hiddenTitle)).not.toMatch(FORMAL_RECORD_TITLE_PATTERN);
+    }
+  });
+
+  it('does not count a hidden index blocking declaration', () => {
+    const links = substantiveIndexMarkdown();
+
+    for (const hiddenDeclaration of [
+      `\`\`\`markdown\n${INDEX_BLOCKING_DECLARATION}\n\`\`\``,
+      `<!-- ${INDEX_BLOCKING_DECLARATION} -->`,
+    ]) {
+      expect(() => expectIndexContract(`${links}\n\n${hiddenDeclaration}`)).toThrow();
+    }
+  });
+
+  it('does not count hidden baseline-exit blocking statements', () => {
+    const visibleStatus = '状态：阻塞';
+    const visibleAlphaBoundary = '不允许进入计算核心 Alpha';
+
+    for (const hide of [
+      (text) => `\`\`\`markdown\n${text}\n\`\`\``,
+      (text) => `<!-- ${text} -->`,
+    ]) {
+      expect(() =>
+        expectBaselineExitContract(`# 退出报告\n\n${visibleStatus}\n\n${hide(visibleAlphaBoundary)}`),
+      ).toThrow();
+      expect(() =>
+        expectBaselineExitContract(`# 退出报告\n\n${hide(visibleStatus)}\n\n${visibleAlphaBoundary}`),
+      ).toThrow();
+    }
+  });
+
   it('keeps the protocol explicit without fabricating a source conclusion', async () => {
     const protocol = visibleMarkdown(await readMarkdown(EVIDENCE_PROTOCOL_PATH));
 
@@ -343,7 +591,6 @@ describe('research evidence closure gate', () => {
   it('keeps the baseline exit report blocked from computational-core Alpha', async () => {
     const report = await readMarkdown(BASELINE_EXIT_REPORT_PATH);
 
-    expect(report).toMatch(/^状态：阻塞$/m);
-    expect(report).toContain('不允许进入计算核心 Alpha');
+    expectBaselineExitContract(report);
   });
 });
