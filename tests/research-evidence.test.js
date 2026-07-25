@@ -23,6 +23,16 @@ const FORMAL_RECORD_FIELDS = [
 ];
 
 const FORMAL_RECORD_PATHS = [PRIMARY_DATA_RECORD_PATH, CALENDAR_RECORD_PATH];
+const FORMAL_RECORD_LINKS = [
+  {
+    path: PRIMARY_DATA_RECORD_PATH,
+    target: './2026-07-25-primary-data-source-verification.md',
+  },
+  {
+    path: CALENDAR_RECORD_PATH,
+    target: './2026-07-25-calendar-source-verification.md',
+  },
+];
 const INDEX_BLOCKING_DECLARATION = '不会自动解除阻塞';
 const PROTOCOL_REQUIREMENTS = [
   '一手来源、访问日期、版本或快照、许可证或使用条件、可复现性、独立性',
@@ -32,17 +42,65 @@ const PROTOCOL_REQUIREMENTS = [
   EVIDENCE_CLOSURE_INDEX_PATH,
   INDEX_BLOCKING_DECLARATION,
 ];
+const FORMAL_RECORD_TITLE_PATTERN = /^#[ \t]+\S[^\r\n]*(?:\r?\n|$)/;
+const PLACEHOLDER_FIELD_VALUE_PATTERN =
+  /^(?:<[^>\r\n]*>|(?:TODO|TBD)(?:[\t ]*(?:[:：].*)?)?|待(?:补充|定)(?:[\t ]*(?:[:：].*)?)?)$/iu;
 
 async function readMarkdown(path) {
   return readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 }
 
+function projectFileUrl(path) {
+  return new URL(`../${path}`, import.meta.url);
+}
+
+function fieldValue(content, field) {
+  const escapedField = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = content.match(
+    new RegExp(`^${escapedField}：[\\t ]*([^\\r\\n]*?)[\\t ]*$`, 'm'),
+  );
+
+  expect(match).not.toBeNull();
+  return match?.[1].trim() ?? '';
+}
+
+function markdownLinkTargets(content) {
+  return Array.from(
+    content.matchAll(/\[[^\]\r\n]+\]\(([^)\s]+)\)/g),
+    ([, target]) => target,
+  );
+}
+
+function expectIndexMarkdownLinks(content) {
+  const targets = markdownLinkTargets(content);
+
+  for (const { path, target } of FORMAL_RECORD_LINKS) {
+    expect(targets).toContain(target);
+    expect(new URL(target, projectFileUrl(EVIDENCE_CLOSURE_INDEX_PATH)).href).toBe(
+      projectFileUrl(path).href,
+    );
+  }
+}
+
 function expectFormalRecordContract(content) {
-  expect(content).toMatch(/^#[ \t]+\S/m);
+  expect(content).toMatch(FORMAL_RECORD_TITLE_PATTERN);
 
   for (const field of FORMAL_RECORD_FIELDS) {
-    expect(content).toContain(`${field}：`);
+    const value = fieldValue(content, field);
+
+    expect(value).not.toBe('');
+    expect(PLACEHOLDER_FIELD_VALUE_PATTERN.test(value)).toBe(false);
   }
+}
+
+function substantiveFormalRecord(overrides = {}) {
+  return [
+    '# 示例正式记录',
+    '',
+    ...FORMAL_RECORD_FIELDS.map(
+      (field) => `${field}：${overrides[field] ?? `${field} 的已核验说明`}`,
+    ),
+  ].join('\n');
 }
 
 describe('research evidence closure gate', () => {
@@ -57,10 +115,24 @@ describe('research evidence closure gate', () => {
   it('requires the dated evidence-closure index to link both formal records', async () => {
     const index = await readMarkdown(EVIDENCE_CLOSURE_INDEX_PATH);
 
-    for (const recordPath of FORMAL_RECORD_PATHS) {
-      expect(index).toContain(recordPath);
-    }
+    expectIndexMarkdownLinks(index);
     expect(index).toContain(INDEX_BLOCKING_DECLARATION);
+  });
+
+  it('requires the protocol index template to use resolving same-directory Markdown links', async () => {
+    expectIndexMarkdownLinks(await readMarkdown(EVIDENCE_PROTOCOL_PATH));
+  });
+
+  it('rejects a formal-record title that is not at the start of the file', () => {
+    expect(() => expectFormalRecordContract(`说明\n${substantiveFormalRecord()}`)).toThrow();
+  });
+
+  it('rejects blank and placeholder values for every formal-record field', () => {
+    for (const field of FORMAL_RECORD_FIELDS) {
+      for (const value of ['', '<待填写>', 'TODO', '待补充']) {
+        expect(() => expectFormalRecordContract(substantiveFormalRecord({ [field]: value }))).toThrow();
+      }
+    }
   });
 
   it('keeps the protocol explicit without fabricating a source conclusion', async () => {

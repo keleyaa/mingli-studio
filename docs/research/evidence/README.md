@@ -53,13 +53,13 @@
 
 ## 证据闭合索引的格式合同
 
-正式索引必须链接两份带日期的正式记录，并保留其各自状态与未满足条件。索引只做导航和汇总，不把同站点镜像、相同上游转载或同一 API 的多次观测计作独立证据。
+正式索引必须链接两份带日期的正式记录，并保留其各自状态与未满足条件。三份工件位于同一目录，索引链接必须使用以 `./` 开头的同目录相对 Markdown target。索引只做导航和汇总，不把同站点镜像、相同上游转载或同一 API 的多次观测计作独立证据。
 
 ```markdown
 # 证据闭合索引
 
-- [一手数据来源核验记录](docs/research/evidence/2026-07-25-primary-data-source-verification.md)
-- [历法来源核验记录](docs/research/evidence/2026-07-25-calendar-source-verification.md)
+- [一手数据来源核验记录](./2026-07-25-primary-data-source-verification.md)
+- [历法来源核验记录](./2026-07-25-calendar-source-verification.md)
 
 不会自动解除阻塞。
 ```
