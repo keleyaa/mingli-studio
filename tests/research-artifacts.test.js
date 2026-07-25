@@ -704,6 +704,7 @@ function preprocessMarkdown(markdown) {
   const visibleLines = [];
   let openFence = null;
   let openHtmlComment = null;
+  let inlineCodeDelimiterLength = null;
 
   for (const [index, line] of lines.entries()) {
     if (openFence) {
@@ -724,6 +725,7 @@ function preprocessMarkdown(markdown) {
           length: openingFence[1].length,
           line: index + 1,
         };
+        inlineCodeDelimiterLength = null;
         visibleLines.push(MARKDOWN_INVISIBLE_BLOCK_BOUNDARY);
         continue;
       }
@@ -731,7 +733,7 @@ function preprocessMarkdown(markdown) {
 
     let visibleLine = '';
     let cursor = 0;
-    while (cursor <= line.length) {
+    while (cursor < line.length) {
       if (openHtmlComment) {
         const closeIndex = line.indexOf('-->', cursor);
         if (closeIndex === -1) break;
@@ -740,15 +742,30 @@ function preprocessMarkdown(markdown) {
         continue;
       }
 
-      const openIndex = line.indexOf('<!--', cursor);
-      if (openIndex === -1) {
-        visibleLine += line.slice(cursor);
-        break;
+      if (line[cursor] === '`') {
+        let runLength = 1;
+        while (line[cursor + runLength] === '`') runLength += 1;
+        visibleLine += '`'.repeat(runLength);
+        if (inlineCodeDelimiterLength === null
+          && !isEscapedCharacterAt(line, cursor)) {
+          inlineCodeDelimiterLength = runLength;
+        } else if (inlineCodeDelimiterLength !== null
+          && runLength === inlineCodeDelimiterLength) {
+          inlineCodeDelimiterLength = null;
+        }
+        cursor += runLength;
+        continue;
       }
-      visibleLine += line.slice(cursor, openIndex);
-      visibleLine += MARKDOWN_INVISIBLE_BLOCK_BOUNDARY;
-      openHtmlComment = { line: index + 1 };
-      cursor = openIndex + 4;
+
+      if (inlineCodeDelimiterLength === null && line.startsWith('<!--', cursor)) {
+        visibleLine += MARKDOWN_INVISIBLE_BLOCK_BOUNDARY;
+        openHtmlComment = { line: index + 1 };
+        cursor += 4;
+        continue;
+      }
+
+      visibleLine += line[cursor];
+      cursor += 1;
     }
     visibleLines.push(visibleLine);
   }
@@ -833,13 +850,14 @@ function splitMarkdownTableRow(line) {
 
   for (let index = 0; index < line.length;) {
     const character = line[index];
-    if (character === '`' && !isEscapedCharacterAt(line, index)) {
+    if (character === '`') {
       let runLength = 1;
       while (line[index + runLength] === '`') runLength += 1;
       currentCell += '`'.repeat(runLength);
-      if (inlineCodeDelimiterLength === null) {
+      if (inlineCodeDelimiterLength === null && !isEscapedCharacterAt(line, index)) {
         inlineCodeDelimiterLength = runLength;
-      } else if (runLength === inlineCodeDelimiterLength) {
+      } else if (inlineCodeDelimiterLength !== null
+        && runLength === inlineCodeDelimiterLength) {
         inlineCodeDelimiterLength = null;
       }
       index += runLength;
@@ -2438,6 +2456,12 @@ describe('professional rebuild research artifacts', () => {
     });
   });
 
+  it('closes an inline code span with a matching backtick even after a backslash', () => {
+    expect(splitMarkdownTableRow('| `甲\\` | 丁 |')).toEqual({
+      cells: ['`甲\\`', '丁'],
+    });
+  });
+
   it('rejects a duplicate exact source-catalog heading', () => {
     const duplicateCatalog = sourceCatalogFixture({
       appendix: `## 目录记录\n\n${markdownTable(RESEARCH_SOURCE_CATALOG_HEADERS, sourceCatalogRows())}`,
@@ -2498,6 +2522,18 @@ describe('professional rebuild research artifacts', () => {
     expect(preprocessMarkdown('前文\n<!-- 隐藏\n仍然隐藏 -->\n后文')).toEqual({
       lines: ['前文', '⟦不可见 Markdown 区块边界⟧', '', '后文'],
     });
+  });
+
+  it('keeps HTML-comment markers literal inside matched inline code spans', () => {
+    for (const markdown of [
+      '前 `<!-- -->` 后',
+      '前 `<!--` 后',
+      '前 ``跨行\n<!-- -->`` 后',
+    ]) {
+      expect(preprocessMarkdown(markdown), markdown).toEqual({
+        lines: markdown.split('\n'),
+      });
+    }
   });
 
   it('reports an unclosed Markdown fence as a violation without throwing', () => {
