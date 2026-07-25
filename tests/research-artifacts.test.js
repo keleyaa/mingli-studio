@@ -1057,7 +1057,7 @@ function baselineExitGateRecords(markdown) {
 function baselineExitReportStatus(markdown) {
   const document = preprocessMarkdown(markdown);
   if (document.error) return { error: document.error };
-  const firstSectionIndex = document.lines.findIndex((line) => /^##[ \t]+/.test(line));
+  const firstSectionIndex = document.lines.findIndex((line) => /^#{2,6}[ \t]+/.test(line));
   const metadataLines = document.lines.slice(0, firstSectionIndex === -1 ? document.lines.length : firstSectionIndex);
   const statusLines = metadataLines.filter((line) => line.startsWith('状态：'));
   if (statusLines.length !== 1) {
@@ -2520,6 +2520,19 @@ describe('professional rebuild research artifacts', () => {
       .replace('状态：通过', '    状态：通过');
 
     expect(baselineExitGateContractViolations(indentedStatus))
+      .toContain('退出报告: expected exactly one top-level 状态 line, found 0');
+  });
+
+  it('does not use a status nested below an earlier third-level heading as top-level metadata', () => {
+    const rows = baselineExitGateRows().map((row) => [
+      ...row.slice(0, 2),
+      '通过',
+      ...row.slice(3),
+    ]);
+    const nestedStatus = baselineExitReportFixture({ status: '通过', rows })
+      .replace('状态：通过', '### 伪状态\n状态：通过');
+
+    expect(baselineExitGateContractViolations(nestedStatus))
       .toContain('退出报告: expected exactly one top-level 状态 line, found 0');
   });
 
