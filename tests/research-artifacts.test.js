@@ -878,6 +878,12 @@ function preprocessMarkdown(markdown) {
   return { lines: visibleLines };
 }
 
+function visibleTopLevelMarkdownSection(markdown, title) {
+  const document = preprocessMarkdown(markdown);
+  if (document.error) return '';
+  return topLevelMarkdownSection(document.lines.join('\n'), title);
+}
+
 function task5LastVerifiedViolations(markdown, label) {
   const document = preprocessMarkdown(markdown);
   if (document.error) return [document.error];
@@ -1053,7 +1059,7 @@ function baselineExitReportStatus(markdown) {
   if (document.error) return { error: document.error };
   const firstSectionIndex = document.lines.findIndex((line) => /^##[ \t]+/.test(line));
   const metadataLines = document.lines.slice(0, firstSectionIndex === -1 ? document.lines.length : firstSectionIndex);
-  const statusLines = metadataLines.filter((line) => line.trim().startsWith('状态：'));
+  const statusLines = metadataLines.filter((line) => line.startsWith('状态：'));
   if (statusLines.length !== 1) {
     return { error: `退出报告: expected exactly one top-level 状态 line, found ${statusLines.length}` };
   }
@@ -2504,9 +2510,48 @@ describe('professional rebuild research artifacts', () => {
       .toContain('legacy 审计: invalid 状态 阻塞（待核验）');
   });
 
+  it('does not use an indented code-block status as top-level exit-report metadata', () => {
+    const rows = baselineExitGateRows().map((row) => [
+      ...row.slice(0, 2),
+      '通过',
+      ...row.slice(3),
+    ]);
+    const indentedStatus = baselineExitReportFixture({ status: '通过', rows })
+      .replace('状态：通过', '    状态：通过');
+
+    expect(baselineExitGateContractViolations(indentedStatus))
+      .toContain('退出报告: expected exactly one top-level 状态 line, found 0');
+  });
+
+  it('does not accept a professional rebuild entry hidden in a fenced code block', () => {
+    const hiddenEntry = [
+      '```markdown',
+      '## 专业重建中',
+      '[设计规格](docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md)',
+      '[研究目录](docs/research/README.md)',
+      '[研究基线退出报告](docs/research/baseline-exit-report.md)',
+      '```',
+    ].join('\n');
+
+    expect(visibleTopLevelMarkdownSection(hiddenEntry, '专业重建中')).toBe('');
+  });
+
+  it('does not accept a professional rebuild entry hidden in an HTML comment', () => {
+    const hiddenEntry = [
+      '<!--',
+      '## 专业重建中',
+      '[设计规格](docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md)',
+      '[研究目录](docs/research/README.md)',
+      '[研究基线退出报告](docs/research/baseline-exit-report.md)',
+      '-->',
+    ].join('\n');
+
+    expect(visibleTopLevelMarkdownSection(hiddenEntry, '专业重建中')).toBe('');
+  });
+
   it('adds a professional rebuild entry that limits the current README to the legacy reference app', async () => {
     const readme = await read('README.md');
-    const rebuilding = topLevelMarkdownSection(readme, '专业重建中');
+    const rebuilding = visibleTopLevelMarkdownSection(readme, '专业重建中');
 
     expect(rebuilding).not.toBe('');
     expect(rebuilding).toContain('(docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md)');
