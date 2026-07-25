@@ -225,6 +225,52 @@ function maskIndentedCodeBlocks(content) {
     .join('');
 }
 
+function hasHiddenAttribute(attributes) {
+  const attributePattern =
+    /(?:^|[\t\n\f\r ])([^\t\n\f\r =/]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'|[^\t\n\f\r "'=<>`]+))?/gu;
+
+  return Array.from(attributes.matchAll(attributePattern), ([, name]) => name).some(
+    (name) => name.toLowerCase() === 'hidden',
+  );
+}
+
+function isHiddenHtmlContainer(tagName, attributes) {
+  return ['template', 'script', 'style'].includes(tagName.toLowerCase()) || hasHiddenAttribute(attributes);
+}
+
+function maskHiddenHtmlContainers(content) {
+  const openingTagPattern = /<([A-Za-z][A-Za-z0-9:-]*)([^>]*)>/giu;
+  let result = '';
+  let maskedThrough = 0;
+  let match;
+
+  while ((match = openingTagPattern.exec(content))) {
+    const [openingTag, tagName, attributes] = match;
+    if (!isHiddenHtmlContainer(tagName, attributes)) continue;
+
+    const contentStart = openingTagPattern.lastIndex;
+    const closingTagPattern = new RegExp(
+      `<\\/[\\t\\n\\f\\r ]*${tagName}[\\t\\n\\f\\r ]*>`,
+      'iu',
+    );
+    const closingTag = /\/\s*$/u.test(openingTag)
+      ? null
+      : closingTagPattern.exec(content.slice(contentStart));
+    const end = closingTag
+      ? contentStart + closingTag.index + closingTag[0].length
+      : /\/\s*$/u.test(openingTag)
+        ? contentStart
+        : content.length;
+
+    result += content.slice(maskedThrough, match.index);
+    result += maskHiddenMarkdown(content.slice(match.index, end));
+    maskedThrough = end;
+    openingTagPattern.lastIndex = end;
+  }
+
+  return result + content.slice(maskedThrough);
+}
+
 function maskHtmlComments(content) {
   let result = '';
   let index = 0;
@@ -254,7 +300,57 @@ function maskHtmlComments(content) {
 }
 
 function visibleMarkdown(content) {
-  return maskHtmlComments(maskIndentedCodeBlocks(maskFencedCodeBlocks(content)));
+  return maskHiddenHtmlContainers(
+    maskHtmlComments(maskIndentedCodeBlocks(maskFencedCodeBlocks(content))),
+  );
+}
+
+function backtickRunLength(content, start) {
+  let end = start;
+  while (content[end] === '`') end += 1;
+  return end - start;
+}
+
+function maskInlineCodeSpans(content) {
+  let result = '';
+  let index = 0;
+
+  while (index < content.length) {
+    if (content[index] !== '`') {
+      result += content[index];
+      index += 1;
+      continue;
+    }
+
+    const delimiterLength = backtickRunLength(content, index);
+    let searchIndex = index + delimiterLength;
+    let closingIndex = -1;
+
+    while (searchIndex < content.length) {
+      const nextBacktick = content.indexOf('`', searchIndex);
+      if (nextBacktick === -1) break;
+
+      const nextDelimiterLength = backtickRunLength(content, nextBacktick);
+      if (nextDelimiterLength === delimiterLength) {
+        closingIndex = nextBacktick;
+        break;
+      }
+
+      searchIndex = nextBacktick + nextDelimiterLength;
+    }
+
+    if (closingIndex === -1) {
+      result += content.slice(index, index + delimiterLength);
+      index += delimiterLength;
+      continue;
+    }
+
+    const end = closingIndex + delimiterLength;
+    result += maskHiddenMarkdown(content.slice(index, end));
+    index = end;
+  }
+
+  return result;
 }
 
 function fieldValue(content, field) {
@@ -268,8 +364,10 @@ function fieldValue(content, field) {
 }
 
 function markdownLinkTargets(content) {
+  const readableContent = maskInlineCodeSpans(content);
+
   return Array.from(
-    content.matchAll(/\[[^\]\r\n]+\]\(([^)\s]+)\)/g),
+    readableContent.matchAll(/(?<![!\\])\[[^\]\r\n]+\]\(([^)\s]+)\)/g),
     ([, target]) => target,
   );
 }
@@ -603,6 +701,74 @@ describe('research evidence closure gate', () => {
     for (const hiddenLinks of [`\`\`\`markdown\n${links}\n\`\`\``, `<!--\n${links}\n-->`]) {
       expect(() => expectIndexMarkdownLinks(hiddenLinks)).toThrow();
     }
+  });
+
+  it('ignores titles and fields hidden by closed or unclosed template containers', () => {
+    const fieldLines = substantiveFormalRecord().split('\n').slice(2).join('\n');
+
+    for (const hiddenFields of [
+      `# 可见标题\n\n<TEMPLATE>\n${fieldLines}`,
+      `# 可见标题\n\n<template>\n${fieldLines}\n</TeMpLaTe>`,
+    ]) {
+      expect(visibleMarkdown(hiddenFields)).not.toContain('状态：阻塞');
+      expect(() => expectFormalRecordContract(hiddenFields)).toThrow();
+    }
+
+    expect(visibleMarkdown('<template>\n# 隐藏标题\n</template>')).not.toContain('# 隐藏标题');
+  });
+
+  it('ignores index links and declarations hidden by script containers', () => {
+    const hiddenIndex = `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`;
+
+    expect(() => expectIndexContract(`<ScRiPt>\n${hiddenIndex}\n</sCrIpT>`)).toThrow();
+  });
+
+  it('ignores Alpha declarations hidden by simple hidden HTML containers', () => {
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n<section hidden>\n不允许进入计算核心 Alpha\n</section>',
+      ),
+    ).toThrow();
+  });
+
+  it('keeps ordinary visible HTML and Markdown content visible', () => {
+    const visibleIndex = `<section>\n${substantiveIndexMarkdown()}\n${INDEX_BLOCKING_DECLARATION}\n</section>`;
+
+    expect(() => expectIndexContract(visibleIndex)).not.toThrow();
+  });
+
+  it('keeps visible HTML whose attribute value mentions hidden', () => {
+    const visibleIndex = `<section title="visible hidden prose">\n${substantiveIndexMarkdown()}\n${INDEX_BLOCKING_DECLARATION}\n</section>`;
+
+    expect(() => expectIndexContract(visibleIndex)).not.toThrow();
+  });
+
+  it('does not count index targets inside inline code spans', () => {
+    const inlineCodeLinks = FORMAL_RECORD_LINKS.map(
+      ({ target }) => `\`[正式记录](${target})\``,
+    ).join('\n');
+
+    expect(() =>
+      expectIndexContract(`${inlineCodeLinks}\n\n${INDEX_BLOCKING_DECLARATION}`),
+    ).toThrow();
+  });
+
+  it('does not count images as navigable index links', () => {
+    const imageLinks = FORMAL_RECORD_LINKS.map(({ target }) => `![正式记录](${target})`).join('\n');
+
+    expect(() => expectIndexContract(`${imageLinks}\n\n${INDEX_BLOCKING_DECLARATION}`)).toThrow();
+  });
+
+  it('does not count escaped index link text as navigable links', () => {
+    const escapedLinks = FORMAL_RECORD_LINKS.map(({ target }) => `\\[正式记录](${target})`).join('\n');
+
+    expect(() => expectIndexContract(`${escapedLinks}\n\n${INDEX_BLOCKING_DECLARATION}`)).toThrow();
+  });
+
+  it('keeps ordinary Markdown index links navigable', () => {
+    expect(() =>
+      expectIndexContract(`${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`),
+    ).not.toThrow();
   });
 
   it('ignores fields hidden by nested or unclosed fenced blocks and comments', () => {
