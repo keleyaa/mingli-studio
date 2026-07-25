@@ -369,110 +369,126 @@ const RESEARCH_QUESTION_FIELDS = [
   '直接证据', '版本或日期', '缺口', '替代获取路径', '验证方法', '关闭条件',
 ];
 const BLOCKED_CLOSE_DECISION_LINE = '- 关闭判定：不得关闭。';
-const TRADITIONAL_RULE_MODULES = ['子平八字', '五格', '三才', '生肖', '神煞', '大运', '流年'];
 const TRADITIONAL_RULE_HEADERS = [
   '模块', '来源候选/缺口', '直接 URL', '版本/位置', '流派', '所需证据等级',
   '证据边界', '与姓名选择的关系', '生产状态', '争议', 'Alpha 决定', '产品显示约束',
 ];
 const TRADITIONAL_STRUCTURED_RULE_HEADERS = [...TRADITIONAL_RULE_HEADERS];
-const TRADITIONAL_EVIDENCE_BOUNDARIES = new Map(TRADITIONAL_RULE_MODULES.map((module) => [
-  module,
-  module === '生肖' ? '无可核验来源，不证明规则' : '仅书目/影像入口，不证明规则',
-]));
-const TRADITIONAL_SOURCE_DESCRIPTIONS = new Map([
-  ['子平八字', '国立国会图书馆《三命通會12卷》书目与早稻田《窮通宝鑑欄江綱》影像入口；具体规则、页码和版本对读仍有缺口'],
-  ['五格', '国立国会图书馆有熊崎健翁 1929 年《姓名の神秘：運命判斷》书目线索；未核读正文，五格公式、笔画口径及中文传播链有缺口'],
-  ['三才', '与五格共用的熊崎式书目线索不能证明三才定义、表格或与五格的独立关系；规则级来源缺口'],
-  ['生肖', '未取得可引用的“生肖—姓名用字”规则文本、固定版本、流派和规则级位置，存在明确来源缺口'],
-  ['神煞', '《三命通会》书目只能作为后续定位线索；本轮未核读神煞原文、页码和计算前提，规则级来源有缺口'],
-  ['大运', '国立国会图书馆《淵海子平》版本书目可作文本定位线索；顺逆、起运、历法和时刻精度规则尚未定位'],
-  ['流年', '《三命通会》与《渊海子平》书目仅为后续检索线索；逐年规则、与大运交互及规则位置均有缺口'],
-]);
-const TRADITIONAL_RULE_ALLOWED_STATUS = new Map([
-  ['子平八字', '研究候选'],
-  ['五格', '阻塞'],
-  ['三才', '阻塞'],
-  ['生肖', '阻塞'],
-  ['神煞', '阻塞'],
-  ['大运', '阻塞'],
-  ['流年', '阻塞'],
-]);
 const TRADITIONAL_VERIFIED_SOURCE_URLS = {
   sanming: 'https://ndlsearch.ndl.go.jp/books/R100000002-I000007566935',
   yuanhai: 'https://ndlsearch.ndl.go.jp/books/R100000136-I1970304959960398639',
   kumasaki: 'https://ndlsearch.ndl.go.jp/books/R100000002-I000000791028',
   qiongtong: 'https://www.wul.waseda.ac.jp/kotenseki/html/bunko19/bunko19_f0111/',
 };
-const TRADITIONAL_VERSION_CONTRACTS = new Map([
-  ['子平八字', 'NDLBibID 000007566935，1735，12 册；早稻田文庫19 F0111 为另一版本线索'],
-  ['五格', 'NDLBibID 000000791028，實業之日本社，1929-06；未取得可引用规则位置'],
-  ['三才', '同一书目记录，不是第二条独立证据；正文和规则位置未核读'],
-  ['生肖', '未定位版本或位置'],
-  ['神煞', 'NDLBibID 000007566935；仅书目元数据，未定位具体卷页'],
-  ['大运', '《新刊合併官板音義評註淵海子平》5 卷，千頃堂書局，[19--]；无可引用规则页'],
-  ['流年', '仅书目层核验；没有冻结卷页、公式或版本对读'],
-]);
-const TRADITIONAL_ROW_URL_SET_CONTRACTS = new Map([
-  ['子平八字', [
-    [TRADITIONAL_VERIFIED_SOURCE_URLS.sanming],
-    [TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong],
-  ]],
-  ['五格', [[TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki]]],
-  ['三才', [[TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki]]],
-  ['生肖', [[]]],
-  ['神煞', [[TRADITIONAL_VERIFIED_SOURCE_URLS.sanming]]],
-  ['大运', [[TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai]]],
-  ['流年', [[TRADITIONAL_VERIFIED_SOURCE_URLS.sanming]]],
-]);
+// This is the machine-enforced projection of the reviewed research document. A legitimate
+// research update must review both this contract and the human-readable document diff.
+const TASK5_TRADITIONAL_ROWS = [
+  [
+    '子平八字',
+    '国立国会图书馆《三命通會12卷》书目与早稻田《窮通宝鑑欄江綱》影像入口；具体规则、页码和版本对读仍有缺口',
+    TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
+    'NDLBibID 000007566935，1735，12 册；早稻田文庫19 F0111 为另一版本线索',
+    '子平法内部流派尚未冻结',
+    '至少二级固定或可引用版本的规则级文本，完成规则级位置、前提、公式、争议、许可与独立测试',
+    '仅书目/影像入口，不证明规则',
+    '关闭后也只能提供出生资料相关的独立文化解释，不得自动把所谓喜忌或五行映射成用字决定',
+    '研究候选',
+    '版本、格局、强弱、用神、换日和时刻口径可能分歧，尚未形成规则清单',
+    'Alpha 不启用',
+    '独立显示来源、版本、流派、证据状态、争议和限制；不得伪装为科学结论',
+  ],
+  [
+    '五格',
+    '国立国会图书馆有熊崎健翁 1929 年《姓名の神秘：運命判斷》书目线索；未核读正文，五格公式、笔画口径及中文传播链有缺口',
+    TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
+    'NDLBibID 000000791028，實業之日本社，1929-06；未取得可引用规则位置',
+    '熊崎式姓名判断只是待证来源线索，未冻结为本项目流派',
+    '至少二级可引用版本的规则级文本，补齐适用前提、公式原文、页码、笔画字表口径、传播链、版本差异、争议、许可和独立测试',
+    '仅书目/影像入口，不证明规则',
+    '即使关闭也只能作为与现代姓名质量分离的附加解释，不能主导姓名选择',
+    '阻塞',
+    '简繁与新旧字形的笔画口径、公式版本和跨语言移植均未解决',
+    'Alpha 不启用',
+    '必须独立显示口径和争议；不得把数字结果合并为综合吉凶分',
+  ],
+  [
+    '三才',
+    '与五格共用的熊崎式书目线索不能证明三才定义、表格或与五格的独立关系；规则级来源缺口',
+    TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
+    '同一书目记录，不是第二条独立证据；正文和规则位置未核读',
+    '熊崎式相关线索，具体派别与中文版本未确认',
+    '至少二级可引用版本的规则级文本，补齐适用前提、三才定义、可执行组合规则、组合表来源、版本差异、争议、许可和独立测试',
+    '仅书目/影像入口，不证明规则',
+    '只能作为单独附加解释，不得借五格已计算而自动启用，也不得决定候选排序',
+    '阻塞',
+    '组合表、吉凶映射、与五格的依赖边界及中文版本来源均不明',
+    'Alpha 不启用',
+    '与五格分栏显示来源和证据状态；不得共用一个不透明分数',
+  ],
+  [
+    '生肖',
+    '未取得可引用的“生肖—姓名用字”规则文本、固定版本、流派和规则级位置，存在明确来源缺口',
+    '缺口：尚无可核验直接 URL',
+    '未定位版本或位置',
+    '未确认；不得把民俗汇编默认为统一流派',
+    '至少二级固定或版本明确的规则级原始/可靠整理文本，并有逐条规则、前提、反例、争议、许可和独立测试',
+    '无可核验来源，不证明规则',
+    '即使关闭也只能作为可选择的民俗附加解释，不能排除常用字或覆盖成人现实偏好',
+    '阻塞',
+    '不同民俗资料的宜忌对应、地域和时代差异尚无可审计边界',
+    'Alpha 不启用',
+    '默认不显示；以后若启用须明确称为民俗解释并允许完全关闭',
+  ],
+  [
+    '神煞',
+    '《三命通会》书目只能作为后续定位线索；本轮未核读神煞原文、页码和计算前提，规则级来源有缺口',
+    TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
+    'NDLBibID 000007566935；仅书目元数据，未定位具体卷页',
+    '子平文献内神煞系统，名称与取法的流派差异未冻结',
+    '至少二级固定版本的规则级引文，记录前提、算法、冲突、许可和独立测试',
+    '仅书目/影像入口，不证明规则',
+    '与姓名选择没有已证明的直接关系；不得借神煞标签自动加减姓名分数',
+    '阻塞',
+    '同名神煞的取法、重要性和解释常有差异，且容易被包装为确定性事件预测',
+    'Alpha 不启用',
+    '若未来研究展示，只能逐项说明来源与不确定性，不显示灾祸或必然结果',
+  ],
+  [
+    '大运',
+    '国立国会图书馆《淵海子平》版本书目可作文本定位线索；顺逆、起运、历法和时刻精度规则尚未定位',
+    TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai,
+    '《新刊合併官板音義評註淵海子平》5 卷，千頃堂書局，[19--]；无可引用规则页',
+    '子平大运法；性别、阴阳、顺逆和起运口径未冻结',
+    '至少二级固定版本的规则级文本，补齐前提、算法、版本差异、口径争议、许可、独立历法/时区证据、可复现计算和边界测试',
+    '仅书目/影像入口，不证明规则',
+    '属于时间变化解释，不是姓名质量事实；不得用于宣称某名字会改变人生阶段',
+    '阻塞',
+    '性别输入、顺逆、起运时点、节气精度、未知出生时间和流派差异均未关闭',
+    'Alpha 不启用',
+    '不展示时间预测；未知出生时间不得补默认时刻或启用依赖时柱的结论',
+  ],
+  [
+    '流年',
+    '《三命通会》与《渊海子平》书目仅为后续检索线索；逐年规则、与大运交互及规则位置均有缺口',
+    TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
+    '仅书目层核验；没有冻结卷页、公式或版本对读',
+    '子平流年法；与大运、命局交互口径未冻结',
+    '至少二级固定版本的规则级文本，补齐前提、可执行交互规则、版本差异、口径争议、许可、固定历法输入和独立测试',
+    '仅书目/影像入口，不证明规则',
+    '不能据此为姓名设置年度吉凶，也不能把改名与未来事件作因果绑定',
+    '阻塞',
+    '流年边界、交互权重、事件化解释和确定性表述风险均未解决',
+    'Alpha 不启用',
+    '不展示年度运势或事件预测；未来研究也必须与姓名建议完全分层',
+  ],
+];
+const TRADITIONAL_RULE_MODULES = TASK5_TRADITIONAL_ROWS.map(([module]) => module);
+const TRADITIONAL_EVIDENCE_BOUNDARIES = new Map(
+  TASK5_TRADITIONAL_ROWS.map((row) => [row[0], row[6]]),
+);
 const Q05_DIRECT_EVIDENCE_CONTRACT = '传统模块矩阵 `docs/research/traditional-rule-matrix.md`；国立国会图书馆《三命通會12卷》书目 https://ndlsearch.ndl.go.jp/books/R100000002-I000007566935 、《新刊合併官板音義評註淵海子平》书目 https://ndlsearch.ndl.go.jp/books/R100000136-I1970304959960398639 、熊崎健翁《姓名の神秘：運命判斷》书目 https://ndlsearch.ndl.go.jp/books/R100000002-I000000791028 ；早稻田大学《窮通宝鑑欄江綱》馆藏与影像入口 https://www.wul.waseda.ac.jp/kotenseki/html/bunko19/bunko19_f0111/ 。';
 const Q05_VERSION_CONTRACT = '上述直接页面于 2026-07-25 核验；NDL 的《三命通會12卷》记录为 1735、12 册，《淵海子平》候选记录年代为 `[19--]`，《姓名の神秘：運命判斷》记录为 1929-06；早稻田页面馆藏号为“文庫19 F0111”且出版地、出版者不明。中文维基文库 API 同日两次 SSL 连接超时，未取得页面修订 ID。';
 const Q05_CLOSE_CONTRACT = '每个拟启用模块都逐条具备固定文本版本、规则级位置、可复查引文、流派与前提、可执行公式、版本差异、争议、许可/展示边界、规则级冻结黄金样例和独立测试；黄金样例还须与正例、反例和边界测试分别登记，模块可以单独关闭和撤回。未满足前，子平八字最多保持研究候选，其他模块保持阻塞，Alpha 全部不启用。';
-const TRADITIONAL_MODULE_SOURCE_CONTRACTS = new Map([
-  ['子平八字', {
-    allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming },
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong },
-    ],
-  }],
-  ['五格', {
-    allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki },
-    ],
-  }],
-  ['三才', {
-    allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki },
-    ],
-  }],
-  ['生肖', {
-    explicitGap: '缺口：尚无可核验直接 URL',
-  }],
-  ['神煞', {
-    allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming },
-    ],
-  }],
-  ['大运', {
-    allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai },
-    ],
-  }],
-  ['流年', {
-    allowedSources: [
-      { url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming },
-    ],
-  }],
-]);
-const TRADITIONAL_REQUIRED_EVIDENCE_PATTERNS = [
-  /(固定版本|版本明确|可引用版本)/,
-  /规则级/,
-  /(前提|适用条件)/,
-  /(公式|算法|逐条规则|可执行.{0,8}规则)/,
-  /(争议|差异|冲突|口径)/,
-  /许可/,
-  /测试/,
-];
-const TRADITIONAL_OVERSTATEMENT_PATTERN = /(已证明.{0,24}(公式|规则).{0,12}(正确)?|无需更多证据|生产可用|已确认|缺口.{0,8}(已关闭|已解决|不存在|已消除)|(?:没有|不存在|不再有|已经没有|已无).{0,8}缺口)/;
 const TRADITIONAL_PRODUCT_BOUNDARIES = [
   '传统解释是文化解释。',
   '每个模块独立取证、独立关闭。',
@@ -481,29 +497,76 @@ const TRADITIONAL_PRODUCT_BOUNDARIES = [
   'Alpha 当前不得启用任何未关闭规则。',
   '子平八字的“研究候选”不等于生产规则。',
   '成人改名与新生儿场景不得混用。',
+  '即使未来某一模块关闭证据缺口，也只能单独启用和单独撤回；不能以一个模块的证据为另一个模块背书。成人改名需要同时展示保留原名、非证件使用和正式变更的现实成本，不得把新生儿命名的决策条件套用到成人。',
 ];
 const TRADITIONAL_GOLDEN_CASE_REQUIREMENT = '每条拟启用规则还必须建立规则级冻结黄金样例；黄金样例不能由正例、反例、边界测试或独立测试替代。';
 const COMPETITOR_AUDIT_HEADERS = [
   '产品/页面', '直接 URL', '访问日期', '可观察流程', '公开来源/声明', '隐私观察',
   '可解释性', '可借鉴边界', '禁止复制内容', '证据状态',
 ];
-const COMPETITOR_AUDIT_STATUSES = ['已核验公开页', '入口候选（未核验）'];
-const COMPETITOR_VERIFIED_PAGE_CONTRACTS = [
-  {
-    productPage: '起名网/姓名大全与测名入口',
-    url: 'https://www.yw11.com/ceming/',
-  },
-  {
-    productPage: '美名腾/智能起名官网首页',
-    url: 'https://www.meimingteng.com/',
-  },
-  {
-    productPage: '卜易居/姓名测试入口',
-    url: 'https://xm.buyiju.com/',
-  },
+// Keep this explicit rather than hashing it so factual research changes remain reviewable.
+const TASK5_COMPETITOR_ROWS = [
+  [
+    '起名网/姓名大全与测名入口',
+    'https://www.yw11.com/ceming/',
+    '2026-07-25',
+    '无需登录可浏览；页面提供姓名、性别、出生时间输入，并从公开表单进入测名；导航另列成人改名与八字起名入口。本次未提交表单。',
+    '页面自述为原起名网官网，并声明提供在线测名打分服务；这些均仅按页面公开声明记录，未独立验证。',
+    '公开表单拟收集姓名、性别、出生时间；当前页未观察到就近说明处理用途、保存期限或删除路径，本次未核验后台行为。',
+    '页面标出八字与测名等功能类别，但当前入口未公开完整规则、权重、版本、逐项来源或不确定性。',
+    '只借鉴敏感字段分组、提交前提示与成人场景独立入口；本项目应本地优先、最小收集并显式处理未知出生时间，不承接其评分或效用声明。',
+    '不得复制该页评分、字库、报告模板、流程文案或营销文案。',
+    '已核验公开页',
+  ],
+  [
+    '美名腾/智能起名官网首页',
+    'https://www.meimingteng.com/',
+    '2026-07-25',
+    '无需登录可浏览首页；公开入口将自助起名改名、姓名测试、专家服务等分区，并提供登录、注册与会员入口。本次未登录、注册、付费或提交信息。',
+    '页面宣称起名与测名会涉及五行、生肖、五格、诗词或字义等维度，并将部分方法表述为自有方法；这里只记录其自述，不视为有效性证据。',
+    '首页可见账户登录、注册、会员入口及服务条款链接；本次页面范围内未观察到独立隐私政策入口，也未核验账户、支付或数据留存行为。',
+    '页面列出若干分析维度和示例入口，但首页未给出完整计算规则、权重、版本化来源、争议处理或不确定性。',
+    '只借鉴功能入口分层和把解释维度拆开呈现；不得沿用封闭评分、付费路径、专有方法或确定性效果表达。',
+    '不得复制该页评分、字库、示例报告、界面文案或营销文案。',
+    '已核验公开页',
+  ],
+  [
+    '卜易居/姓名测试入口',
+    'https://xm.buyiju.com/',
+    '2026-07-25',
+    '无需登录可浏览；表单将姓与名分开输入并提示使用简体汉字，提交后进入测试。本次未提交表单或打开具体测试结果。',
+    '页面声明按五格八十一数理、周易五行和特定繁体笔画口径测算；这里只记录公开口径，不把其商业结论当作传统事实或生产规则。',
+    '本次未提交个人信息；页面公开展示其他测试条目的姓名列表，但当前页未观察到展示授权、保存期限、删除路径或就近隐私说明。',
+    '页面给出高层计算口径及少量部件笔画示例，但未给出完整公式、权重、字典版本、来源定位、争议或不确定性。',
+    '只借鉴姓与名分栏、字符范围提示和异常反馈入口；本项目不得公开用户输入，不得暗中转换笔画，也不得继承其评分口径。',
+    '不得复制该页评分、字库、公开姓名列表、报告模板或营销文案。',
+    '已核验公开页',
+  ],
 ];
+const COMPETITOR_VERIFIED_PAGE_CONTRACTS = TASK5_COMPETITOR_ROWS.map(([productPage, url]) => ({
+  productPage,
+  url,
+}));
 const Q06_DIRECT_EVIDENCE_CONTRACT = '同类产品审计 `docs/research/competitor-audit.md`；起名网姓名测试公开页 https://www.yw11.com/ceming/ 、美名腾公开首页 https://www.meimingteng.com/ 、卜易居姓名测试公开页 https://xm.buyiju.com/ ，三处均只按公开可见页面记录。';
 const Q06_CLOSE_CONTRACT = '产品流程层面的审计只有在相应第一方页面、访问日期、可见事实和隐私/声明边界均可复查时才可关闭；无法观察的后台事实必须永久标作未知。即使此问题关闭，同类产品仍只用于界面与风险提示借鉴，永远不得作为传统规则、评分、字库或准确性真值来源。';
+const TASK5_QUESTION_FIELD_VALUES = {
+  'Q-05': {
+    直接证据: Q05_DIRECT_EVIDENCE_CONTRACT,
+    版本或日期: Q05_VERSION_CONTRACT,
+    缺口: '书目或影像入口存在不等于具体规则已定位。子平八字仍没有冻结算法；五格、三才只有现代书目线索且未核读正文；生肖没有可靠规则入口；神煞、大运、流年没有规则级卷页、前提、公式、流派对读、争议、许可边界、规则级冻结黄金样例或独立测试。任何 legacy 注释都不能填补这些缺口。',
+    替代获取路径: '优先取得公共馆藏的固定原典影像、固定版次或使用条件明确的可靠整理本；逐条建立规则登记，保存书名、责任者、版次、馆藏号、卷页/影像序号、短引文校验值、流派、前提、公式、争议和允许展示范围。若公开数字版不可达，可通过图书馆书目与合法馆际/馆藏阅览取得版本，不复制受版权保护的整部正文。',
+    验证方法: '以固定影像或固定版次为底本完成双人式流程的机器转写与逐页人工复核，再与另一版本对读并登记异文；将每条公式写成可执行样例、反例和边界测试。不同站点转载同一底本不算独立证据，书目元数据不能验证正文规则。',
+    关闭条件: Q05_CLOSE_CONTRACT,
+  },
+  'Q-06': {
+    直接证据: Q06_DIRECT_EVIDENCE_CONTRACT,
+    版本或日期: '三处页面于 2026-07-25 以单次只读请求核验并返回 HTTP 200；审计没有登录、提交个人出生或姓名资料、生成完整报告、绕过 robots、爬取或批量采集。',
+    缺口: '公开入口只能证明页面当时可见的输入项、流程入口和营销/说明文字；后台算法与隐私处理保持未知，不能证明字库来源、评分真值、数据保存期限、第三方共享、删除机制或实际网络行为。页面未见的隐私内容只能记为“未观察到”，不能推断不存在；商业自述也不能成为传统规则的准确性证据。',
+    替代获取路径: '只继续核验产品自有的公开功能说明、隐私政策和用户协议直接页面；需要理解数据处理时，以不提交真实敏感资料的最小测试和浏览器网络记录另立合规任务。找不到公开证据就保留缺口，不用搜索摘要、结果报告、公开姓名列表或逆向采集替代。',
+    验证方法: '按固定表头人工复查直接 URL、访问日期、可见输入、页面声明、隐私链接和解释层级，并区分“已观察”“未观察到”“未核验”。抽查审计记录没有保存或复述他方评分、字库、报告模板、公开姓名列表和营销文案，也没有把不同产品结论合并为规则。',
+    关闭条件: Q06_CLOSE_CONTRACT,
+  },
+};
 const COMPETITOR_AUDIT_BOUNDARIES = [
   '不得复制评分。',
   '不得复制字库。',
@@ -511,8 +574,8 @@ const COMPETITOR_AUDIT_BOUNDARIES = [
   '不爬取。',
   '不批量采集。',
   '不把商业结论作规则真值。',
+  '本审计不绕过登录或 robots；只访问明确、无需认证的公开页面，不跟随采集结果页，也不保存评分、字库、报告正文、公开姓名列表或营销文案。',
 ];
-const COMPETITOR_MAX_VISIT_DATE = '2026-07-25';
 
 function markdownTable(headers, rows) {
   return [
@@ -557,43 +620,7 @@ function ledgerRows() {
 }
 
 function traditionalRuleRows() {
-  const sources = new Map([
-    ['子平八字', {
-      url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
-    }],
-    ['五格', {
-      url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
-    }],
-    ['三才', {
-      url: TRADITIONAL_VERIFIED_SOURCE_URLS.kumasaki,
-    }],
-    ['生肖', {
-      url: '缺口：尚无可核验直接 URL',
-    }],
-    ['神煞', {
-      url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
-    }],
-    ['大运', {
-      url: TRADITIONAL_VERIFIED_SOURCE_URLS.yuanhai,
-    }],
-    ['流年', {
-      url: TRADITIONAL_VERIFIED_SOURCE_URLS.sanming,
-    }],
-  ]);
-  return TRADITIONAL_RULE_MODULES.map((module) => [
-    module,
-    TRADITIONAL_SOURCE_DESCRIPTIONS.get(module),
-    sources.get(module).url,
-    TRADITIONAL_VERSION_CONTRACTS.get(module),
-    `${module}流派`,
-    '至少二级可引用版本与规则级文本，补齐前提、公式、争议、许可和独立测试',
-    TRADITIONAL_EVIDENCE_BOUNDARIES.get(module),
-    '只提供独立文化解释，不自动决定姓名选择',
-    TRADITIONAL_RULE_ALLOWED_STATUS.get(module),
-    '存在口径与流派争议',
-    'Alpha 不启用',
-    '独立显示来源、争议与限制',
-  ]);
+  return TASK5_TRADITIONAL_ROWS.map((row) => [...row]);
 }
 
 function traditionalRuleFixture({
@@ -613,18 +640,7 @@ function traditionalRuleFixture({
 }
 
 function competitorAuditRows() {
-  return COMPETITOR_VERIFIED_PAGE_CONTRACTS.map(({ productPage, url }) => [
-    productPage,
-    url,
-    '2026-07-25',
-    '公开页面可观察到输入、处理与结果入口',
-    '只记录页面公开声明，不作传统事实来源',
-    '只记录页面可见的收集声明，未测试后台行为',
-    '记录是否逐项解释以及未观察到的内容',
-    '只借鉴信息分层与风险提示',
-    '不得复制评分、字库、文案、报告模板或营销内容',
-    '已核验公开页',
-  ]);
+  return TASK5_COMPETITOR_ROWS.map((row) => [...row]);
 }
 
 function competitorAuditFixture({
@@ -644,30 +660,10 @@ function competitorAuditFixture({
 }
 
 function researchQuestionSemanticFieldValues(id) {
-  if (id === 'Q-05') {
-    return {
-      直接证据: Q05_DIRECT_EVIDENCE_CONTRACT,
-      版本或日期: Q05_VERSION_CONTRACT,
-      缺口: '缺少规则级位置、公式、流派、许可边界和冻结黄金样例。',
-      替代获取路径: '取得公共馆藏固定影像或固定版次，建立规则登记且不复制整部正文。',
-      验证方法: '固定底本后完成版本对读，并为规则建立样例、反例、边界测试和独立测试。',
-      关闭条件: Q05_CLOSE_CONTRACT,
-    };
-  }
-  if (id === 'Q-06') {
-    return {
-      直接证据: Q06_DIRECT_EVIDENCE_CONTRACT,
-      版本或日期: '2026-07-25 单次只读请求返回 HTTP 200；未登录且未提交资料。',
-      缺口: '后台算法与隐私处理保持未知，不能证明保存期限、共享或删除机制。',
-      替代获取路径: '只核验第一方公开页面，并且不提交真实敏感资料；不用搜索摘要替代。',
-      验证方法: '区分已观察、未观察到、未核验，并检查不复制评分、字库或文案。',
-      关闭条件: Q06_CLOSE_CONTRACT,
-    };
-  }
-  return {};
+  return { ...(TASK5_QUESTION_FIELD_VALUES[id] ?? {}) };
 }
 
-function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五行与拼音链路', q02Title = '行政区与经纬度', q01Status = '阻塞', q02Status = '阻塞', q01Fields = RESEARCH_QUESTION_FIELDS, q02Fields = RESEARCH_QUESTION_FIELDS, questionOverrides = {}, appendix = '' } = {}) {
+function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五行与拼音链路', q02Title = '行政区与经纬度', q01Status = '阻塞', q02Status = '阻塞', q01Fields = RESEARCH_QUESTION_FIELDS, q02Fields = RESEARCH_QUESTION_FIELDS, questionOverrides = {}, questionParent = '当前结论', appendix = '' } = {}) {
   const section = (id, title, status, fields, fieldValues = {}, closeDecision = null) => [
     `### ${id}：${title}`,
     `状态：${status}。`,
@@ -690,9 +686,48 @@ function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五
   });
   return [
     '# 开放问题',
+    '最后核验：2026-07-25',
+    `## ${questionParent}`,
     ...sections,
     appendix,
   ].filter(Boolean).join('\n\n');
+}
+
+function preprocessMarkdown(markdown) {
+  const lines = typeof markdown === 'string' ? markdown.split(/\r?\n/) : [];
+  const visibleLines = [];
+  let openFence = null;
+
+  for (const [index, line] of lines.entries()) {
+    if (openFence) {
+      const closingFence = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+      if (closingFence
+        && closingFence[1][0] === openFence.character
+        && closingFence[1].length >= openFence.length) {
+        openFence = null;
+      }
+      continue;
+    }
+
+    const openingFence = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (openingFence) {
+      openFence = {
+        character: openingFence[1][0],
+        length: openingFence[1].length,
+        line: index + 1,
+      };
+      continue;
+    }
+    visibleLines.push(line);
+  }
+
+  if (openFence) {
+    return {
+      error: `Markdown: unclosed fenced code block at line ${openFence.line}`,
+      lines: visibleLines,
+    };
+  }
+  return { lines: visibleLines };
 }
 
 function uniqueExactHeading(lines, heading) {
@@ -709,7 +744,9 @@ function uniqueExactHeading(lines, heading) {
 }
 
 function exactMarkdownSection(markdown, heading) {
-  const lines = markdown.split(/\r?\n/);
+  const document = preprocessMarkdown(markdown);
+  if (document.error) return { error: document.error };
+  const { lines } = document;
   const headingMatch = uniqueExactHeading(lines, heading);
   if (headingMatch.error) return headingMatch;
   const sectionStart = headingMatch.index;
@@ -717,6 +754,71 @@ function exactMarkdownSection(markdown, heading) {
   const sectionEndOffset = lines.slice(sectionStart + 1).findIndex((line) => /^#{1,2}[ \t]+/.test(line));
   const sectionEnd = sectionEndOffset === -1 ? lines.length : sectionStart + 1 + sectionEndOffset;
   return { lines: lines.slice(sectionStart + 1, sectionEnd) };
+}
+
+function splitMarkdownTableRow(line) {
+  if (typeof line !== 'string') {
+    return { error: 'Markdown table row: expected a string', cells: [] };
+  }
+
+  const cells = [];
+  let currentCell = '';
+  let hasOpeningPipe = false;
+  let inlineCodeDelimiterLength = null;
+
+  for (let index = 0; index < line.length;) {
+    const character = line[index];
+    if (character === '`') {
+      let runLength = 1;
+      while (line[index + runLength] === '`') runLength += 1;
+      currentCell += '`'.repeat(runLength);
+      if (inlineCodeDelimiterLength === null) {
+        inlineCodeDelimiterLength = runLength;
+      } else if (runLength === inlineCodeDelimiterLength) {
+        inlineCodeDelimiterLength = null;
+      }
+      index += runLength;
+      continue;
+    }
+
+    if (character === '|' && inlineCodeDelimiterLength === null) {
+      let precedingBackslashes = 0;
+      for (let cursor = index - 1; cursor >= 0 && line[cursor] === '\\'; cursor -= 1) {
+        precedingBackslashes += 1;
+      }
+      if (precedingBackslashes % 2 === 1) {
+        currentCell += character;
+        index += 1;
+        continue;
+      }
+
+      if (!hasOpeningPipe) {
+        if (currentCell.trim() !== '') {
+          return { error: 'Markdown table row: content before opening pipe', cells: [] };
+        }
+        hasOpeningPipe = true;
+      } else {
+        cells.push(currentCell.trim());
+      }
+      currentCell = '';
+      index += 1;
+      continue;
+    }
+
+    currentCell += character;
+    index += 1;
+  }
+
+  if (inlineCodeDelimiterLength !== null) {
+    return { error: 'Markdown table row: unclosed inline code span', cells: [] };
+  }
+  if (!hasOpeningPipe) {
+    return { error: 'Markdown table row: missing opening pipe', cells: [] };
+  }
+  if (currentCell.trim() !== '') {
+    return { error: 'Markdown table row: missing closing pipe', cells: [] };
+  }
+  return { cells };
 }
 
 function exactTableRecords(markdown, sectionHeading, headers, label) {
@@ -734,13 +836,22 @@ function exactTableRecords(markdown, sectionHeading, headers, label) {
   }
 
   const records = [];
-  for (const line of sectionLines.slice(index + 2)) {
+  let cursor = index + 2;
+  for (; cursor < sectionLines.length; cursor += 1) {
+    const line = sectionLines[cursor];
     if (!line.startsWith('|')) break;
-    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    const parsedRow = splitMarkdownTableRow(line);
+    if (parsedRow.error) {
+      return { error: `${label}: ${parsedRow.error}`, records: [] };
+    }
+    const { cells } = parsedRow;
     if (cells.length !== headers.length) {
       return { error: `${label}: expected ${headers.length} cells, found ${cells.length}`, records: [] };
     }
     records.push(cells);
+  }
+  if (sectionLines.slice(cursor).some((line) => line.trim() !== '')) {
+    return { error: `${label}: unexpected content outside the exact table`, records };
   }
   return { records };
 }
@@ -761,13 +872,59 @@ function competitorAuditRecords(markdown) {
   return exactTableRecords(markdown, '## 公开页面记录', COMPETITOR_AUDIT_HEADERS, '公开页面记录');
 }
 
-function exactSectionLineViolations(markdown, heading, requiredLines, label) {
+function exactSectionLineViolations(markdown, heading, requiredLines, label, { exact = false } = {}) {
   const section = exactMarkdownSection(markdown, heading);
   if (section.error) return [section.error];
   const violations = [];
-  for (const requiredLine of requiredLines) {
-    const count = section.lines.filter((line) => line === requiredLine).length;
+  const normalizedLines = section.lines.map((line) => line.trim()).filter(Boolean);
+  const normalizedRequiredLines = requiredLines.map((line) => line.trim());
+  for (const requiredLine of normalizedRequiredLines) {
+    const count = normalizedLines.filter((line) => line === requiredLine).length;
     if (count !== 1) violations.push(`${label}: expected exactly one line: ${requiredLine}`);
+  }
+  if (exact) {
+    for (const line of normalizedLines) {
+      if (!normalizedRequiredLines.includes(line)) {
+        violations.push(`${label}: unexpected line: ${line}`);
+      }
+    }
+    if (normalizedLines.length === normalizedRequiredLines.length
+      && normalizedLines.some((line, index) => line !== normalizedRequiredLines[index])) {
+      violations.push(`${label}: line order must match the frozen line set`);
+    }
+  }
+  return violations;
+}
+
+function frozenTableRowViolations(records, headers, frozenRows, {
+  tableLabel,
+  rowNoun,
+  mismatchLabel,
+}) {
+  const violations = [];
+  if (records.length !== frozenRows.length) {
+    violations.push(`${tableLabel}: expected exactly ${frozenRows.length} rows, found ${records.length}`);
+  }
+
+  for (const expectedRecord of frozenRows) {
+    const label = expectedRecord[0];
+    const matchingRecords = records.filter(([recordedLabel]) => recordedLabel === label);
+    if (matchingRecords.length !== 1) {
+      violations.push(`${label}: expected exactly one ${rowNoun} record, found ${matchingRecords.length}`);
+      continue;
+    }
+    for (const [fieldIndex, field] of headers.entries()) {
+      if (matchingRecords[0][fieldIndex] !== expectedRecord[fieldIndex]) {
+        violations.push(`${label}: ${field} must match the frozen ${mismatchLabel} row`);
+      }
+    }
+  }
+
+  const frozenLabels = new Set(frozenRows.map(([label]) => label));
+  for (const [rowIndex, [label]] of records.entries()) {
+    if (!frozenLabels.has(label)) {
+      violations.push(`${tableLabel} row ${rowIndex + 1}: unexpected ${rowNoun} ${label || '(empty)'}`);
+    }
   }
   return violations;
 }
@@ -775,94 +932,17 @@ function exactSectionLineViolations(markdown, heading, requiredLines, label) {
 function traditionalRuleContractViolations(markdown) {
   const { error, records } = traditionalRuleRecords(markdown);
   if (error) return [error];
-  const violations = [];
-  const moduleSection = exactMarkdownSection(markdown, '## 模块记录');
-  const nonEmptyModuleLines = moduleSection.error
-    ? []
-    : moduleSection.lines.filter((line) => line.trim() !== '');
-
-  if (!moduleSection.error && nonEmptyModuleLines.length !== records.length + 2) {
-    violations.push('模块记录: unexpected content outside the exact table');
-  }
-
-  if (records.length !== TRADITIONAL_RULE_MODULES.length) {
-    violations.push(`模块记录: expected exactly ${TRADITIONAL_RULE_MODULES.length} rows, found ${records.length}`);
-  }
-  for (const module of TRADITIONAL_RULE_MODULES) {
-    const matchingRecords = records.filter(([recordedModule]) => recordedModule === module);
-    if (matchingRecords.length !== 1) {
-      violations.push(`${module}: expected exactly one module record, found ${matchingRecords.length}`);
-      continue;
-    }
-    const record = matchingRecords[0];
-    for (const [fieldIndex, field] of TRADITIONAL_RULE_HEADERS.entries()) {
-      if (fieldIndex > 0 && !record[fieldIndex]) violations.push(`${module}: missing ${field}`);
-    }
-    if (!normalizeDirectHttpUrl(record[2]) && !`${record[1]} ${record[2]}`.includes('缺口')) {
-      violations.push(`${module}: requires a direct HTTP(S) URL or an explicit source gap`);
-    }
-    const sourceContract = TRADITIONAL_MODULE_SOURCE_CONTRACTS.get(module);
-    const evidenceRequirement = record[5] ?? '';
-    if (record[1] !== TRADITIONAL_SOURCE_DESCRIPTIONS.get(module)) {
-      violations.push(`${module}: 来源候选/缺口 must match the frozen research description`);
-    }
-    if (record[3] !== TRADITIONAL_VERSION_CONTRACTS.get(module)) {
-      violations.push(`${module}: 版本/位置 must match the frozen research version`);
-    }
-    const observedRowUrls = normalizedHttpUrlsInText(record.join(' '));
-    const rowUrlSetMatches = TRADITIONAL_ROW_URL_SET_CONTRACTS.get(module).some((expectedUrls) => {
-      const normalizedExpectedUrls = new Set(
-        expectedUrls.map((url) => normalizeDirectHttpUrl(url)).filter(Boolean),
-      );
-      return observedRowUrls.size === normalizedExpectedUrls.size
-        && [...normalizedExpectedUrls].every((url) => observedRowUrls.has(url));
-    });
-    if (!rowUrlSetMatches) {
-      violations.push(`${module}: row URL set must match the frozen source set`);
-    }
-    if (!TRADITIONAL_REQUIRED_EVIDENCE_PATTERNS.every((pattern) => pattern.test(evidenceRequirement))) {
-      violations.push(`${module}: 所需证据等级 must require unresolved rule-level evidence`);
-    }
-    if (record[6] !== TRADITIONAL_EVIDENCE_BOUNDARIES.get(module)) {
-      violations.push(`${module}: 证据边界 must match the frozen machine value`);
-    }
-    if (TRADITIONAL_OVERSTATEMENT_PATTERN.test(record.join(' '))) {
-      violations.push(`${module}: must not overstate bibliography/image evidence as confirmed or production-ready`);
-    }
-    if (sourceContract.explicitGap) {
-      if (record[2] !== sourceContract.explicitGap) {
-        violations.push(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
-      }
-    } else {
-      const normalizedUrl = normalizeDirectHttpUrl(record[2]);
-      const allowedSource = sourceContract.allowedSources.find(({ url }) => (
-        normalizeDirectHttpUrl(url) === normalizedUrl
-      ));
-      if (!allowedSource) {
-        violations.push(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
-      }
-    }
-    const expectedStatus = TRADITIONAL_RULE_ALLOWED_STATUS.get(module);
-    if (record[8] !== expectedStatus) {
-      violations.push(`${module}: expected 生产状态为${expectedStatus}`);
-    }
-    if (record[10] !== 'Alpha 不启用') {
-      violations.push(`${module}: Alpha 决定必须明确不启用`);
-    }
-    if (/生产启用|已确认/.test(record.join(' '))) {
-      violations.push(`${module}: must not claim production enablement or confirmation`);
-    }
-  }
-  for (const [rowIndex, [module]] of records.entries()) {
-    if (!TRADITIONAL_RULE_MODULES.includes(module)) {
-      violations.push(`模块记录 row ${rowIndex + 1}: unexpected module ${module || '(empty)'}`);
-    }
-  }
+  const violations = frozenTableRowViolations(records, TRADITIONAL_RULE_HEADERS, TASK5_TRADITIONAL_ROWS, {
+    tableLabel: '模块记录',
+    rowNoun: 'module',
+    mismatchLabel: 'research',
+  });
   violations.push(...exactSectionLineViolations(
     markdown,
     '## 产品边界',
     TRADITIONAL_PRODUCT_BOUNDARIES,
     '产品边界',
+    { exact: true },
   ));
   return violations;
 }
@@ -870,61 +950,17 @@ function traditionalRuleContractViolations(markdown) {
 function competitorAuditContractViolations(markdown) {
   const { error, records } = competitorAuditRecords(markdown);
   if (error) return [error];
-  const violations = [];
-
-  if (records.length < 3 || records.length > 5) {
-    violations.push(`公开页面记录: expected 3 to 5 rows, found ${records.length}`);
-  }
-  const labels = records.map(([label]) => label);
-  for (const label of new Set(labels.filter(Boolean))) {
-    const count = labels.filter((candidate) => candidate === label).length;
-    if (count !== 1) violations.push(`${label}: expected a unique product/page record, found ${count}`);
-  }
-  const normalizedUrls = new Map();
-  for (const [rowIndex, cells] of records.entries()) {
-    const label = cells[0] || `row ${rowIndex + 1}`;
-    for (const [fieldIndex, field] of COMPETITOR_AUDIT_HEADERS.entries()) {
-      if (!cells[fieldIndex]) violations.push(`${label}: missing ${field}`);
-    }
-    const normalizedUrl = normalizeDirectHttpUrl(cells[1]);
-    if (!normalizedUrl) {
-      violations.push(`${label}: invalid 直接 URL`);
-    } else {
-      const existingLabel = normalizedUrls.get(normalizedUrl);
-      if (existingLabel) {
-        violations.push(`${label}: duplicate direct URL already used by ${existingLabel}`);
-      } else {
-        normalizedUrls.set(normalizedUrl, label);
-      }
-    }
-    if (!isValidIsoCalendarDate(cells[2])) {
-      violations.push(`${label}: invalid 访问日期`);
-    } else if (cells[2] > COMPETITOR_MAX_VISIT_DATE) {
-      violations.push(`${label}: 访问日期 must not be later than ${COMPETITOR_MAX_VISIT_DATE}`);
-    }
-    if (cells[9] && !COMPETITOR_AUDIT_STATUSES.includes(cells[9])) {
-      violations.push(`${label}: invalid 证据状态`);
-    }
-    if (cells[8] && !/不得复制/.test(cells[8])) {
-      violations.push(`${label}: 禁止复制内容 must explicitly prohibit copying`);
-    }
-  }
-  for (const { productPage, url } of COMPETITOR_VERIFIED_PAGE_CONTRACTS) {
-    const normalizedExpectedUrl = normalizeDirectHttpUrl(url);
-    const matchingRecords = records.filter((record) => (
-      record[0] === productPage
-      && normalizeDirectHttpUrl(record[1]) === normalizedExpectedUrl
-      && record[9] === '已核验公开页'
-    ));
-    if (matchingRecords.length !== 1) {
-      violations.push(`${productPage}: expected exactly one frozen verified page record, found ${matchingRecords.length}`);
-    }
-  }
+  const violations = frozenTableRowViolations(records, COMPETITOR_AUDIT_HEADERS, TASK5_COMPETITOR_ROWS, {
+    tableLabel: '公开页面记录',
+    rowNoun: 'product/page',
+    mismatchLabel: 'audit',
+  });
   violations.push(...exactSectionLineViolations(
     markdown,
     '## 审计边界',
     COMPETITOR_AUDIT_BOUNDARIES,
     '审计边界',
+    { exact: true },
   ));
   return violations;
 }
@@ -1009,11 +1045,26 @@ function ledgerContractViolations(markdown) {
 }
 
 function exactQuestionSection(markdown, id, title) {
-  const lines = markdown.split(/\r?\n/);
+  const document = preprocessMarkdown(markdown);
+  if (document.error) return { error: document.error };
+  const { lines } = document;
   const heading = `### ${id}：${title}`;
   const headingMatch = uniqueExactHeading(lines, heading);
   if (headingMatch.error) return headingMatch;
   const start = headingMatch.index;
+
+  if (id === 'Q-05' || id === 'Q-06') {
+    let parentHeading = null;
+    for (let index = start - 1; index >= 0; index -= 1) {
+      if (/^#{1,2}[ \t]+/.test(lines[index])) {
+        parentHeading = lines[index];
+        break;
+      }
+    }
+    if (parentHeading !== '## 当前结论') {
+      return { error: `${heading}: expected direct parent ## 当前结论` };
+    }
+  }
 
   const endOffset = lines.slice(start + 1).findIndex((line) => /^#{1,3}[ \t]+/.test(line));
   const end = endOffset === -1 ? lines.length : start + 1 + endOffset;
@@ -1038,90 +1089,51 @@ function replaceExactQuestionFieldValue(markdown, id, title, field, transform) {
   return markdown.replace(originalLine, replacementLine);
 }
 
-function containsValidIsoCalendarDate(value) {
-  const dates = value?.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
-  return dates.some((date) => isValidIsoCalendarDate(date));
+function isoDatesInText(value) {
+  return value?.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
 }
 
-function normalizedHttpUrlsInText(value) {
-  const urls = value?.match(/https?:\/\/[^\s；，。、“”‘’（）()<>]+/g) ?? [];
-  return new Set(urls.map((url) => normalizeDirectHttpUrl(url)).filter(Boolean));
-}
-
-function questionSemanticContractViolations(id, label, sectionLines) {
+function questionSemanticContractViolations(id, label, sectionLines, documentLines) {
   const fields = Object.fromEntries(RESEARCH_QUESTION_FIELDS.map((field) => [
     field,
     exactQuestionFieldValue(sectionLines, field),
   ]));
-  const validators = {};
-
-  if (id === 'Q-05') {
-    validators['直接证据'] = (value) => {
-      const artifactReference = /(^|[\s`；，。])docs\/research\/traditional-rule-matrix\.md(?=$|[\s`；，。])/;
-      const observedUrls = normalizedHttpUrlsInText(value);
-      const expectedUrls = Object.values(TRADITIONAL_VERIFIED_SOURCE_URLS)
-        .map((url) => normalizeDirectHttpUrl(url));
-      return value === Q05_DIRECT_EVIDENCE_CONTRACT
-        && artifactReference.test(value)
-        && observedUrls.size === expectedUrls.length
-        && expectedUrls.every((url) => observedUrls.has(url));
-    };
-    validators['版本或日期'] = (value) => value === Q05_VERSION_CONTRACT;
-    validators['缺口'] = (value) => value?.includes('规则级')
-      && /(位置|卷页)/.test(value)
-      && value.includes('公式')
-      && value.includes('流派')
-      && /(许可|使用边界)/.test(value)
-      && value.includes('黄金样例');
-    validators['替代获取路径'] = (value) => value?.includes('固定')
-      && /(公共馆藏|固定影像|固定版次)/.test(value)
-      && value.includes('规则登记')
-      && value.includes('不复制');
-    validators['验证方法'] = (value) => value?.includes('固定')
-      && value.includes('对读')
-      && value.includes('测试');
-    validators['关闭条件'] = (value) => value === Q05_CLOSE_CONTRACT;
+  const violations = [];
+  const expectedFields = TASK5_QUESTION_FIELD_VALUES[id];
+  for (const field of RESEARCH_QUESTION_FIELDS) {
+    if (expectedFields && fields[field] !== expectedFields[field]) {
+      violations.push(`${label}: ${field} semantic contract failed`);
+    }
   }
 
   if (id === 'Q-06') {
-    validators['直接证据'] = (value) => {
-      const artifactReference = /(^|[\s`；，。])docs\/research\/competitor-audit\.md(?=$|[\s`；，。])/;
-      const observedUrls = normalizedHttpUrlsInText(value);
-      const expectedUrls = COMPETITOR_VERIFIED_PAGE_CONTRACTS
-        .map(({ url }) => normalizeDirectHttpUrl(url));
-      return value === Q06_DIRECT_EVIDENCE_CONTRACT
-        && artifactReference.test(value)
-        && observedUrls.size === expectedUrls.length
-        && expectedUrls.every((url) => observedUrls.has(url));
-    };
-    validators['版本或日期'] = (value) => containsValidIsoCalendarDate(value)
-      && value.includes('2026-07-25')
-      && value.includes('只读')
-      && value.includes('HTTP 200')
-      && /(未|没有).{0,20}(登录|提交)/.test(value);
-    validators['缺口'] = (value) => value?.includes('后台')
-      && value.includes('隐私')
-      && /(未知|不能证明|无法观察)/.test(value);
-    validators['替代获取路径'] = (value) => /(第一方|产品自有)/.test(value)
-      && value.includes('不提交真实敏感资料')
-      && value.includes('不用搜索摘要');
-    validators['验证方法'] = (value) => value?.includes('已观察')
-      && value.includes('未观察到')
-      && value.includes('未核验')
-      && /(不复制|没有保存或复述)/.test(value);
-    validators['关闭条件'] = (value) => value === Q06_CLOSE_CONTRACT;
-  }
-
-  const violations = [];
-  for (const [field, validator] of Object.entries(validators)) {
-    if (!validator(fields[field])) {
-      violations.push(`${label}: ${field} semantic contract failed`);
+    const versionDates = isoDatesInText(fields['版本或日期']);
+    for (const date of versionDates) {
+      if (!isValidIsoCalendarDate(date)) {
+        violations.push(`${label}: 版本或日期 contains invalid ISO date ${date}`);
+      }
+    }
+    const lastVerifiedDates = documentLines
+      .filter((line) => line.startsWith('最后核验：'))
+      .flatMap((line) => isoDatesInText(line));
+    const expectedDates = new Set([
+      ...TASK5_COMPETITOR_ROWS.map((row) => row[2]),
+      ...lastVerifiedDates,
+    ]);
+    const observedDates = new Set(versionDates);
+    if (lastVerifiedDates.length !== 1
+      || !lastVerifiedDates.every((date) => isValidIsoCalendarDate(date))
+      || observedDates.size !== expectedDates.size
+      || [...expectedDates].some((date) => !observedDates.has(date))) {
+      violations.push(`${label}: 版本或日期 set must match competitor visits and document last verification`);
     }
   }
   return violations;
 }
 
 function openQuestionsContractViolations(markdown) {
+  const document = preprocessMarkdown(markdown);
+  if (document.error) return [document.error];
   const violations = [];
   for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
     const label = `${id}：${title}`;
@@ -1157,7 +1169,7 @@ function openQuestionsContractViolations(markdown) {
       if (closeDecisionLines.length !== 1 || closeDecisionLines[0] !== BLOCKED_CLOSE_DECISION_LINE) {
         violations.push(`${label}: expected 关闭判定为不得关闭`);
       }
-      violations.push(...questionSemanticContractViolations(id, label, section));
+      violations.push(...questionSemanticContractViolations(id, label, section, document.lines));
     }
   }
   return violations;
@@ -2321,6 +2333,30 @@ describe('professional rebuild research artifacts', () => {
       .toContain('历法: missing 直接 URL');
   });
 
+  it('splits escaped pipes and pipes inside simple inline code spans as cell content', () => {
+    const markdown = [
+      '# 表格 fixture',
+      '## 记录',
+      markdownTable(['字段一', '字段二'], [['甲\\|乙', '`丙 | 丁`']]),
+    ].join('\n\n');
+
+    expect(exactTableRecords(markdown, '## 记录', ['字段一', '字段二'], '记录')).toEqual({
+      records: [['甲\\|乙', '`丙 | 丁`']],
+    });
+  });
+
+  it('returns table-row parse errors instead of throwing on malformed input', () => {
+    expect(() => splitMarkdownTableRow(null)).not.toThrow();
+    expect(splitMarkdownTableRow(null)).toEqual({
+      error: 'Markdown table row: expected a string',
+      cells: [],
+    });
+    expect(splitMarkdownTableRow('| 甲 | `未闭合 |')).toEqual({
+      error: 'Markdown table row: unclosed inline code span',
+      cells: [],
+    });
+  });
+
   it('rejects a duplicate exact source-catalog heading', () => {
     const duplicateCatalog = sourceCatalogFixture({
       appendix: `## 目录记录\n\n${markdownTable(RESEARCH_SOURCE_CATALOG_HEADERS, sourceCatalogRows())}`,
@@ -2346,6 +2382,39 @@ describe('professional rebuild research artifacts', () => {
     for (const { id, title } of RESEARCH_QUESTION_CONTRACTS) {
       expect(violations.join('\n')).toContain(`duplicate exact ### ${id}：${title} section: found 2`);
     }
+  });
+
+  it('ignores complete research contracts inside closed Markdown fences', () => {
+    const fencedMatrix = `\`\`\`markdown\n${traditionalRuleFixture()}\n\`\`\``;
+    const fencedAudit = `\`\`\`markdown\n${competitorAuditFixture()}\n\`\`\``;
+    const fencedQuestions = `\`\`\`markdown\n${openQuestionsFixture()}\n\`\`\``;
+
+    expect(traditionalRuleContractViolations(fencedMatrix))
+      .toContain('missing exact ## 模块记录 section');
+    expect(competitorAuditContractViolations(fencedAudit))
+      .toContain('missing exact ## 公开页面记录 section');
+    expect(openQuestionsContractViolations(fencedQuestions))
+      .toContain('missing exact ### Q-05：传统文本与规则取证 section');
+  });
+
+  it('reports an unclosed Markdown fence as a violation without throwing', () => {
+    const unclosed = `\`\`\`markdown\n${traditionalRuleFixture()}`;
+
+    expect(() => traditionalRuleContractViolations(unclosed)).not.toThrow();
+    expect(traditionalRuleContractViolations(unclosed))
+      .toContain('Markdown: unclosed fenced code block at line 1');
+  });
+
+  it('requires Q-05 and Q-06 to be direct children of the current-conclusion section', () => {
+    const misplaced = openQuestionsFixture({ questionParent: '附录' });
+    const violations = openQuestionsContractViolations(misplaced);
+
+    expect(violations).toContain(
+      '### Q-05：传统文本与规则取证: expected direct parent ## 当前结论',
+    );
+    expect(violations).toContain(
+      '### Q-06：同类产品公开声明与隐私证据限制: expected direct parent ## 当前结论',
+    );
   });
 
   it('rejects ledger blocker claims that only occur outside their asset records', () => {
@@ -2453,7 +2522,22 @@ describe('professional rebuild research artifacts', () => {
     rows.find(([module]) => module === '子平八字')[1] = '规则级证据全部齐备';
 
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
-      .toContain('子平八字: 来源候选/缺口 must match the frozen research description');
+      .toContain('子平八字: 来源候选/缺口 must match the frozen research row');
+  });
+
+  it('rejects placeholders in every frozen traditional interpretation field', () => {
+    const rows = traditionalRuleRows();
+    const ziping = rows.find(([module]) => module === '子平八字');
+    for (const fieldIndex of [4, 7, 9, 11]) ziping[fieldIndex] = '占位';
+
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual(
+      expect.arrayContaining([
+        '子平八字: 流派 must match the frozen research row',
+        '子平八字: 与姓名选择的关系 must match the frozen research row',
+        '子平八字: 争议 must match the frozen research row',
+        '子平八字: 产品显示约束 must match the frozen research row',
+      ]),
+    );
   });
 
   it('rejects supplemental claims outside the exact traditional module table', () => {
@@ -2464,6 +2548,15 @@ describe('professional rebuild research artifacts', () => {
 
     expect(traditionalRuleContractViolations(matrix))
       .toContain('模块记录: unexpected content outside the exact table');
+  });
+
+  it('requires product boundaries to contain only the frozen line set', () => {
+    const matrix = traditionalRuleFixture({
+      productBoundaries: [...TRADITIONAL_PRODUCT_BOUNDARIES, '允许复制'],
+    });
+
+    expect(traditionalRuleContractViolations(matrix))
+      .toContain('产品边界: unexpected line: 允许复制');
   });
 
   it('requires rule-level frozen golden cases in the exact traditional evidence and Q-05 closure fields', async () => {
@@ -2485,6 +2578,7 @@ describe('professional rebuild research artifacts', () => {
     ].join('\n\n');
     const questions = [
       '# 开放问题 fixture',
+      '## 当前结论',
       '### Q-05：传统文本与规则取证',
       '状态：阻塞。',
       '- 关闭条件：只有一般关闭条件。',
@@ -2509,10 +2603,9 @@ describe('professional rebuild research artifacts', () => {
     expect(violations).toEqual(expect.arrayContaining([
       '模块记录: expected exactly 7 rows, found 8',
       '五格: expected exactly one module record, found 2',
-      '子平八字: expected 生产状态为研究候选',
-      '子平八字: must not claim production enablement or confirmation',
-      '生肖: missing 直接 URL',
-      '生肖: requires a direct HTTP(S) URL or an explicit source gap',
+      '子平八字: 生产状态 must match the frozen research row',
+      '生肖: 来源候选/缺口 must match the frozen research row',
+      '生肖: 直接 URL must match the frozen research row',
     ]));
   });
 
@@ -2527,7 +2620,7 @@ describe('professional rebuild research artifacts', () => {
     const violations = traditionalRuleContractViolations(traditionalRuleFixture({ rows }));
 
     for (const module of TRADITIONAL_RULE_MODULES) {
-      expect(violations).toContain(`${module}: direct URL is not an approved verified bibliography/image entry or explicit gap`);
+      expect(violations).toContain(`${module}: 直接 URL must match the frozen research row`);
     }
   });
 
@@ -2536,17 +2629,15 @@ describe('professional rebuild research artifacts', () => {
     rows.find(([module]) => module === '子平八字')[3] = '固定版本第 1 页';
 
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
-      .toContain('子平八字: 版本/位置 must match the frozen research version');
+      .toContain('子平八字: 版本/位置 must match the frozen research row');
   });
 
   it('rejects fabricated version positions and extra URLs hidden elsewhere in a traditional row', () => {
     const rows = traditionalRuleRows();
     rows.find(([module]) => module === '子平八字')[3] = 'NDLBibID 000007566935；伪造页码第 999 页；额外来源 https://example.test/unverified';
 
-    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual(expect.arrayContaining([
-      '子平八字: 版本/位置 must match the frozen research version',
-      '子平八字: row URL set must match the frozen source set',
-    ]));
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
+      .toContain('子平八字: 版本/位置 must match the frozen research row');
   });
 
   it('rejects valid traditional version markers extended with fabricated digits', () => {
@@ -2559,7 +2650,7 @@ describe('professional rebuild research artifacts', () => {
       const rows = traditionalRuleRows();
       rows.find(([recordedModule]) => recordedModule === module)[3] = fabricatedVersion;
       expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })), module)
-        .toContain(`${module}: 版本/位置 must match the frozen research version`);
+        .toContain(`${module}: 版本/位置 must match the frozen research row`);
     }
   });
 
@@ -2570,8 +2661,8 @@ describe('professional rebuild research artifacts', () => {
     ziping[5] = '无需更多证据';
 
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual(expect.arrayContaining([
-      '子平八字: 所需证据等级 must require unresolved rule-level evidence',
-      '子平八字: must not overstate bibliography/image evidence as confirmed or production-ready',
+      '子平八字: 来源候选/缺口 must match the frozen research row',
+      '子平八字: 所需证据等级 must match the frozen research row',
     ]));
   });
 
@@ -2581,7 +2672,7 @@ describe('professional rebuild research artifacts', () => {
     sancai[5] = '至少二级可引用版本的规则级文本，补齐定义、版本差异、争议、许可和独立测试';
 
     expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
-      .toContain('三才: 所需证据等级 must require unresolved rule-level evidence');
+      .toContain('三才: 所需证据等级 must match the frozen research row');
   });
 
   it('rejects closed-gap claims and overstatement hidden outside source fields', () => {
@@ -2593,17 +2684,24 @@ describe('professional rebuild research artifacts', () => {
     rows.find(([module]) => module === '神煞')[1] = '书目候选仅作线索；规则已经没有缺口';
     const violations = traditionalRuleContractViolations(traditionalRuleFixture({ rows }));
 
-    for (const module of ['子平八字', '五格', '三才', '生肖', '神煞']) {
-      expect(violations).toContain(`${module}: must not overstate bibliography/image evidence as confirmed or production-ready`);
+    for (const [module, field] of [
+      ['子平八字', '来源候选/缺口'],
+      ['五格', '版本/位置'],
+      ['三才', '争议'],
+      ['生肖', '流派'],
+      ['神煞', '来源候选/缺口'],
+    ]) {
+      expect(violations).toContain(`${module}: ${field} must match the frozen research row`);
     }
   });
 
-  it('accepts the verified Waseda image entry only with its frozen collection marker', () => {
+  it('keeps the Waseda image entry in Q-05 without substituting it for the frozen row URL', () => {
     const rows = traditionalRuleRows();
     const ziping = rows.find(([module]) => module === '子平八字');
     ziping[2] = TRADITIONAL_VERIFIED_SOURCE_URLS.qiongtong;
 
-    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows }))).toEqual([]);
+    expect(traditionalRuleContractViolations(traditionalRuleFixture({ rows })))
+      .toContain('子平八字: 直接 URL must match the frozen research row');
   });
 
   it('accepts an explicit source gap but does not accept product boundaries moved to an appendix', () => {
@@ -2621,7 +2719,7 @@ describe('professional rebuild research artifacts', () => {
       .toContain(`产品边界: expected exactly one line: ${requiredBoundary}`);
   });
 
-  it('requires 3 to 5 traceable first-party competitor-page observations', async () => {
+  it('requires exactly three frozen first-party competitor-page observations', async () => {
     const audit = await read('docs/research/competitor-audit.md');
 
     expect(competitorAuditContractViolations(audit)).toEqual([]);
@@ -2638,12 +2736,10 @@ describe('professional rebuild research artifacts', () => {
 
     const violations = competitorAuditContractViolations(competitorAuditFixture({ rows }));
     expect(violations).toEqual(expect.arrayContaining([
-      '起名网/姓名大全与测名入口: expected a unique product/page record, found 2',
-      '起名网/姓名大全与测名入口: duplicate direct URL already used by 起名网/姓名大全与测名入口',
-      '起名网/姓名大全与测名入口: missing 隐私观察',
-      '起名网/姓名大全与测名入口: invalid 证据状态',
-      '卜易居/姓名测试入口: invalid 访问日期',
-      '卜易居/姓名测试入口: 禁止复制内容 must explicitly prohibit copying',
+      '起名网/姓名大全与测名入口: expected exactly one product/page record, found 2',
+      '美名腾/智能起名官网首页: expected exactly one product/page record, found 0',
+      '卜易居/姓名测试入口: 访问日期 must match the frozen audit row',
+      '卜易居/姓名测试入口: 禁止复制内容 must match the frozen audit row',
     ]));
   });
 
@@ -2653,26 +2749,42 @@ describe('professional rebuild research artifacts', () => {
 
     expect(competitorAuditContractViolations(competitorAuditFixture({ rows }))).toEqual(expect.arrayContaining(
       COMPETITOR_VERIFIED_PAGE_CONTRACTS.map(({ productPage }) => (
-        `${productPage}: expected exactly one frozen verified page record, found 0`
+        `${productPage}: 证据状态 must match the frozen audit row`
       )),
     ));
+  });
+
+  it('rejects placeholders in every frozen competitor observation field', () => {
+    const rows = competitorAuditRows();
+    const yw11 = rows[0];
+    for (const fieldIndex of [3, 4, 5, 6, 7]) yw11[fieldIndex] = '占位';
+
+    expect(competitorAuditContractViolations(competitorAuditFixture({ rows }))).toEqual(
+      expect.arrayContaining([
+        '起名网/姓名大全与测名入口: 可观察流程 must match the frozen audit row',
+        '起名网/姓名大全与测名入口: 公开来源/声明 must match the frozen audit row',
+        '起名网/姓名大全与测名入口: 隐私观察 must match the frozen audit row',
+        '起名网/姓名大全与测名入口: 可解释性 must match the frozen audit row',
+        '起名网/姓名大全与测名入口: 可借鉴边界 must match the frozen audit row',
+      ]),
+    );
   });
 
   it('rejects a changed domain, downgraded status, or reused page in a frozen competitor record', () => {
     const changedDomainRows = competitorAuditRows();
     changedDomainRows[0][1] = 'https://www.yw11.example.test/ceming/';
     expect(competitorAuditContractViolations(competitorAuditFixture({ rows: changedDomainRows })))
-      .toContain('起名网/姓名大全与测名入口: expected exactly one frozen verified page record, found 0');
+      .toContain('起名网/姓名大全与测名入口: 直接 URL must match the frozen audit row');
 
     const downgradedRows = competitorAuditRows();
     downgradedRows[1][9] = '入口候选（未核验）';
     expect(competitorAuditContractViolations(competitorAuditFixture({ rows: downgradedRows })))
-      .toContain('美名腾/智能起名官网首页: expected exactly one frozen verified page record, found 0');
+      .toContain('美名腾/智能起名官网首页: 证据状态 must match the frozen audit row');
 
     const reusedPageRows = competitorAuditRows();
     reusedPageRows[2][1] = reusedPageRows[0][1];
     expect(competitorAuditContractViolations(competitorAuditFixture({ rows: reusedPageRows })))
-      .toContain('卜易居/姓名测试入口: expected exactly one frozen verified page record, found 0');
+      .toContain('卜易居/姓名测试入口: 直接 URL must match the frozen audit row');
   });
 
   it('rejects competitor audit principles that exist only in an appendix or wrong section', () => {
@@ -2686,6 +2798,23 @@ describe('professional rebuild research artifacts', () => {
 
     expect(competitorAuditContractViolations(competitorAuditFixture({ sectionTitle: '附录' })))
       .toContain('missing exact ## 公开页面记录 section');
+  });
+
+  it('rejects text after the competitor table and extra audit-boundary claims', () => {
+    const textAfterTable = competitorAuditFixture().replace(
+      '## 审计边界',
+      '补充判定：科学验证。\n\n## 审计边界',
+    );
+    expect(competitorAuditContractViolations(textAfterTable))
+      .toContain('公开页面记录: unexpected content outside the exact table');
+
+    for (const extraLine of ['科学验证', '商业结论作真值']) {
+      const audit = competitorAuditFixture({
+        auditBoundaries: [...COMPETITOR_AUDIT_BOUNDARIES, extraLine],
+      });
+      expect(competitorAuditContractViolations(audit), extraLine)
+        .toContain(`审计边界: unexpected line: ${extraLine}`);
+    }
   });
 
   it('locks Q-05 and Q-06 to exact headings, fields, and blocked status', async () => {
@@ -2775,6 +2904,37 @@ describe('professional rebuild research artifacts', () => {
     );
     expect(openQuestionsContractViolations(negatedVersions))
       .toContain('Q-05：传统文本与规则取证: 版本或日期 semantic contract failed');
+  });
+
+  it('rejects every invalid ISO date embedded in the Q-06 version field', () => {
+    const questions = openQuestionsFixture();
+    const invalidDate = replaceExactQuestionFieldValue(
+      questions,
+      'Q-06',
+      '同类产品公开声明与隐私证据限制',
+      '版本或日期',
+      (value) => `${value}；2026-02-30`,
+    );
+
+    expect(openQuestionsContractViolations(invalidDate)).toContain(
+      'Q-06：同类产品公开声明与隐私证据限制: 版本或日期 contains invalid ISO date 2026-02-30',
+    );
+  });
+
+  it('requires Q-06 dates to match competitor visits and the document last-verified date', () => {
+    const staleMetadata = openQuestionsFixture().replace(
+      '最后核验：2026-07-25',
+      '最后核验：2026-07-24',
+    );
+
+    expect(openQuestionsContractViolations(staleMetadata)).toContain(
+      'Q-06：同类产品公开声明与隐私证据限制: 版本或日期 set must match competitor visits and document last verification',
+    );
+
+    const missingMetadata = openQuestionsFixture().replace('最后核验：2026-07-25\n\n', '');
+    expect(openQuestionsContractViolations(missingMetadata)).toContain(
+      'Q-06：同类产品公开声明与隐私证据限制: 版本或日期 set must match competitor visits and document last verification',
+    );
   });
 
   it('rejects a rule-proof claim appended to the frozen Q-05 direct evidence', async () => {
