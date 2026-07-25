@@ -140,7 +140,7 @@ function blockquoteFenceContext(line) {
 
     const spacesStart = position;
     let nestedSpacing = 0;
-    while (nestedSpacing < 3 && line[position] === ' ') {
+    while (nestedSpacing < 4 && line[position] === ' ') {
       position += 1;
       nestedSpacing += 1;
     }
@@ -642,6 +642,8 @@ describe('research evidence closure gate', () => {
     for (const fencedIndex of [
       `>  > \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex, '>  > ')}\n>  > \`\`\``,
       `>  > \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex, '>  > ')}`,
+      `>    > \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex, '>    > ')}\n>    > \`\`\``,
+      `>    > \`\`\`markdown\n${quoteMarkdownLines(hiddenIndex, '>    > ')}`,
     ]) {
       expect(() => expectIndexContract(fencedIndex)).toThrow();
     }
@@ -660,6 +662,11 @@ describe('research evidence closure gate', () => {
         '# 退出报告\n\n状态：阻塞\n\n>  > ~~~markdown\n>  > 不允许进入计算核心 Alpha\n>  > ~~~',
       ),
     ).toThrow();
+    expect(() =>
+      expectBaselineExitContract(
+        '# 退出报告\n\n状态：阻塞\n\n>    > ~~~markdown\n>    > 不允许进入计算核心 Alpha\n>    > ~~~',
+      ),
+    ).toThrow();
   });
 
   it('ignores an Alpha declaration hidden by a blockquote fence', () => {
@@ -671,7 +678,18 @@ describe('research evidence closure gate', () => {
   });
 
   it('keeps ordinary non-fenced blockquote content visible', () => {
-    const visibleIndex = `${quoteMarkdownLines(substantiveIndexMarkdown(), '>  > ')}\n\n>  > ${INDEX_BLOCKING_DECLARATION}`;
+    for (const prefix of ['>  > ', '>    > ']) {
+      const visibleIndex = `${quoteMarkdownLines(substantiveIndexMarkdown(), prefix)}\n\n${prefix}${INDEX_BLOCKING_DECLARATION}`;
+
+      expect(() => expectIndexContract(visibleIndex)).not.toThrow();
+    }
+  });
+
+  it('does not treat an over-indented quote marker as a nested container', () => {
+    const visibleIndex = `>     > \`\`\`markdown\n${quoteMarkdownLines(
+      `${substantiveIndexMarkdown()}\n\n${INDEX_BLOCKING_DECLARATION}`,
+      '>     > ',
+    )}\n>     > \`\`\``;
 
     expect(() => expectIndexContract(visibleIndex)).not.toThrow();
   });
