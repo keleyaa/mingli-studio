@@ -699,6 +699,53 @@ function openQuestionsFixture({ q01Title = '当前字库、笔画、字义、五
 
 const MARKDOWN_INVISIBLE_BLOCK_BOUNDARY = '⟦不可见 Markdown 区块边界⟧';
 
+function markdownOpeningFence(line) {
+  return line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+}
+
+function startsMarkdownHtmlCommentBlock(line) {
+  return /^ {0,3}<!--/.test(line);
+}
+
+function isMarkdownParagraphBoundary(line) {
+  return /^[ \t]*$/.test(line)
+    || markdownOpeningFence(line) !== null
+    || startsMarkdownHtmlCommentBlock(line);
+}
+
+function backtickRunLengthAt(line, index) {
+  let runLength = 1;
+  while (line[index + runLength] === '`') runLength += 1;
+  return runLength;
+}
+
+function hasMatchingInlineCodeDelimiterWithinParagraph(
+  lines,
+  openingLineIndex,
+  openingIndex,
+  delimiterLength,
+) {
+  for (let lineIndex = openingLineIndex; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex];
+    if (lineIndex > openingLineIndex && isMarkdownParagraphBoundary(line)) return false;
+
+    let cursor = lineIndex === openingLineIndex
+      ? openingIndex + delimiterLength
+      : 0;
+    while (cursor < line.length) {
+      if (line[cursor] !== '`') {
+        cursor += 1;
+        continue;
+      }
+
+      const runLength = backtickRunLengthAt(line, cursor);
+      if (runLength === delimiterLength) return true;
+      cursor += runLength;
+    }
+  }
+  return false;
+}
+
 function preprocessMarkdown(markdown) {
   const lines = typeof markdown === 'string' ? markdown.split(/\r?\n/) : [];
   const visibleLines = [];
@@ -718,7 +765,11 @@ function preprocessMarkdown(markdown) {
     }
 
     if (!openHtmlComment) {
-      const openingFence = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (/^[ \t]*$/.test(line) || startsMarkdownHtmlCommentBlock(line)) {
+        inlineCodeDelimiterLength = null;
+      }
+
+      const openingFence = markdownOpeningFence(line);
       if (openingFence) {
         openFence = {
           character: openingFence[1][0],
@@ -743,11 +794,16 @@ function preprocessMarkdown(markdown) {
       }
 
       if (line[cursor] === '`') {
-        let runLength = 1;
-        while (line[cursor + runLength] === '`') runLength += 1;
+        const runLength = backtickRunLengthAt(line, cursor);
         visibleLine += '`'.repeat(runLength);
         if (inlineCodeDelimiterLength === null
-          && !isEscapedCharacterAt(line, cursor)) {
+          && !isEscapedCharacterAt(line, cursor)
+          && hasMatchingInlineCodeDelimiterWithinParagraph(
+            lines,
+            index,
+            cursor,
+            runLength,
+          )) {
           inlineCodeDelimiterLength = runLength;
         } else if (inlineCodeDelimiterLength !== null
           && runLength === inlineCodeDelimiterLength) {
@@ -2515,6 +2571,49 @@ describe('professional rebuild research artifacts', () => {
       .toContain('missing exact ### Q-05：传统文本与规则取证 section');
   });
 
+  it('keeps HTML-comment blocks hidden after unmatched code delimiters', () => {
+    const cases = [
+      {
+        markdown: `\`未匹配行内代码\n\n<!--\n${traditionalRuleFixture()}\n# -->`,
+        validate: traditionalRuleContractViolations,
+        expected: 'missing exact ## 模块记录 section',
+      },
+      {
+        markdown: `\`\`未匹配行内代码\n<!--\n${competitorAuditFixture()}\n# -->`,
+        validate: competitorAuditContractViolations,
+        expected: 'missing exact ## 公开页面记录 section',
+      },
+      {
+        markdown: `\`未匹配行内代码\n   <!--\n${openQuestionsFixture()}\n# -->`,
+        validate: openQuestionsContractViolations,
+        expected: 'missing exact ### Q-05：传统文本与规则取证 section',
+      },
+    ];
+
+    expect(cases.map(({ markdown, validate }) => validate(markdown))).toEqual(
+      cases.map(({ expected }) => expect.arrayContaining([expected])),
+    );
+  });
+
+  it('preflights inline code delimiters within the modeled Markdown paragraph', () => {
+    const hasMatch = (markdown, delimiterLength = 1) => {
+      const lines = markdown.split('\n');
+      return hasMatchingInlineCodeDelimiterWithinParagraph(
+        lines,
+        0,
+        0,
+        delimiterLength,
+      );
+    };
+
+    expect(hasMatch('`首行\n续行`')).toBe(true);
+    expect(hasMatch('``首行\n续行``', 2)).toBe(true);
+    expect(hasMatch('`首行\n续行\\`')).toBe(true);
+    expect(hasMatch('`首行\n\n续行`')).toBe(false);
+    expect(hasMatch('`首行\n```text\n续行`')).toBe(false);
+    expect(hasMatch('`首行\n   <!-- 隐藏 -->\n续行`')).toBe(false);
+  });
+
   it('preserves same-line and cross-line HTML comments as visible block boundaries', () => {
     expect(preprocessMarkdown('前文 <!-- 隐藏 --> 后文')).toEqual({
       lines: ['前文 ⟦不可见 Markdown 区块边界⟧ 后文'],
@@ -2528,7 +2627,7 @@ describe('professional rebuild research artifacts', () => {
     for (const markdown of [
       '前 `<!-- -->` 后',
       '前 `<!--` 后',
-      '前 ``跨行\n<!-- -->`` 后',
+      '前 ``跨行\n续 <!-- -->`` 后',
     ]) {
       expect(preprocessMarkdown(markdown), markdown).toEqual({
         lines: markdown.split('\n'),
