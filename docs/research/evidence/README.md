@@ -19,7 +19,9 @@
 - [Q-02 行政区与经纬度数据源审计](./2026-07-26-geodata-source-audit.md)
 - [Q-03/Q-04 农历、闰月与节气交界独立来源审计](./2026-07-26-calendar-lunar-independent-audit.md)
 - [Q-03/Q-04 历法时间边界支持性审计](./2026-07-26-calendar-time-boundary-audit.md)
+- [Q-04 中国历史 DST 一手来源侦察](./2026-07-26-dst-primary-source-reconnaissance.md)
 - [Q-05 传统文本与规则来源审计](./2026-07-26-traditional-rule-source-audit.md)
+- [Q-03/Q-05 子初换日规则来源侦察](./2026-07-26-zi-hour-rule-source-reconnaissance.md)
 
 长篇说明可以记录来源背景、访问观察、许可缺口和下一步，但不能以自然语言、表格、链接存在或索引存在自动解除阻塞。若 gate 与说明存在表述差异，以 gate 为准；说明不得覆盖 gate 的 denied 或 blocked 值。
 

@@ -19,6 +19,18 @@ const SUPPORTING_AUDITS = [
     gate: 'computational-alpha: denied',
   },
   {
+    filename: '2026-07-26-dst-primary-source-reconnaissance.md',
+    status: '状态：阻塞（Q-04 不变）',
+    boundary: '本文件是支持性取证记录，不是 Evidence Gate',
+    gate: 'computational-alpha: denied',
+  },
+  {
+    filename: '2026-07-26-zi-hour-rule-source-reconnaissance.md',
+    status: '状态：阻塞（Q-03、Q-05 不变）',
+    boundary: '本文是支持性侦察记录，不是 Evidence Gate',
+    gate: 'computational-alpha: denied',
+  },
+  {
     filename: '2026-07-26-traditional-rule-source-audit.md',
     status: '状态：阻塞（Q-05 不变）',
     boundary: '本文件是支持性取证记录',

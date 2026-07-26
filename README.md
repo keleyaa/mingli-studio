@@ -31,7 +31,7 @@ npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
 ```
 
-当前未提供字库、笔画或地点数据的重建命令。`scripts/` 中的相关 legacy 脚本保留为审计证据，输入、许可证、坐标参考系和输出路径均未闭合；不得将其作为数据维护或发布流程。字段级结论见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)、[Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)、[Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md)、[Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md) 和 [Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md)。
+当前未提供字库、笔画或地点数据的重建命令。`scripts/` 中的相关 legacy 脚本保留为审计证据，输入、许可证、坐标参考系和输出路径均未闭合；不得将其作为数据维护或发布流程。字段级结论见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)、[Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)、[Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md)、[Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md)、[Q-04 中国 DST 一手来源侦察](docs/research/evidence/2026-07-26-dst-primary-source-reconnaissance.md)、[Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md) 和 [Q-03/Q-05 子初换日来源侦察](docs/research/evidence/2026-07-26-zi-hour-rule-source-reconnaissance.md)。
 
 ## 核心功能
 
@@ -84,8 +84,8 @@ npm run test:e2e     # E2E 测试 (playwright)
 
 - 当前字库、笔画、拼音、字义、五行、性别与适名性字段的血缘未闭合；不得进入新计算核心或候选生成。详见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)。
 - 当前省市树和经度表没有可审计的上游工件、坐标参考系、精度或再分发许可；不得作为真太阳时的默认输入。详见 [Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)。
-- 农历、节气、子初、历史 DST、真太阳时和未知时刻的外部交叉验证尚未闭合；底层 legacy 在 `23:00` 的日柱/时柱仍混合日界约定。运行时已阻断该子时输入及真太阳时校正后落入该时段的完整分析，但这不选择或验证任何传统口径，不能作为新计算核心依据。详见 [Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md) 与 [Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md)。
-- 传统文本目前只有馆藏候选，未取得规则级公式、页码、前提、许可、黄金样例或独立测试；不得进入新评分、候选或结论。详见 [Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md)。
+- 农历、节气、子初、历史 DST、真太阳时和未知时刻的外部交叉验证尚未闭合；底层 legacy 在 `23:00` 的日柱/时柱仍混合日界约定。运行时已阻断该子时输入及真太阳时校正后落入该时段的完整分析，但这不选择或验证任何传统口径，不能作为新计算核心依据。详见 [Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md)、[Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md) 和 [Q-04 中国 DST 一手来源侦察](docs/research/evidence/2026-07-26-dst-primary-source-reconnaissance.md)。
+- 传统文本目前只有馆藏候选，未取得规则级公式、页码、前提、许可、黄金样例或独立测试；不得进入新评分、候选或结论。详见 [Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md) 与 [Q-03/Q-05 子初换日来源侦察](docs/research/evidence/2026-07-26-zi-hour-rule-source-reconnaissance.md)。
 - Unicode Unihan 与 GeoNames 仅是受限研究候选。引入任何字段前仍须固定工件、许可证、转换链、独立核验和新的版本化审批。
 - 未知或来源不足的数据必须保持未知或被拒绝，不能用模板、默认值、城市中心点、北京经度或码位估算补齐。
 
