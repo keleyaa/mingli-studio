@@ -29,10 +29,96 @@ const ENGINE_EXPORTS = [
   'compareName'
 ];
 
+const SYNC_PROBE_PROFILE = Object.freeze({
+  surname: '李',
+  gender: 'neutral',
+  birthDate: '2024-05-20',
+  birthHour: 9,
+  useTrueSolarTime: false,
+  birthLongitude: null,
+  style: 'balanced',
+  generationChar: '',
+  count: 10,
+  originalName: '李若曦',
+  ancestorNames: ''
+});
+
+const ENGINE_SYNC_PROBES = {
+  analyzeProfile: () => engine.analyzeProfile(SYNC_PROBE_PROFILE),
+  buildCompareVerdict: () => engine.buildCompareVerdict(
+    { fullName: '李若曦', score: 80 },
+    [{ fullName: '李清言', score: 82 }]
+  ),
+  buildVerdict: () => engine.buildVerdict(80),
+  calcBaziAnalysis: () => engine.calcBaziAnalysis(SYNC_PROBE_PROFILE),
+  calcPillars: () => engine.calcPillars(new Date(2024, 4, 20, 12), 9),
+  calcSancai: () => engine.calcSancai({ tiange: 8, renge: 15, dige: 17 }),
+  calcWuge: () => engine.calcWuge(7, [12, 7]),
+  checkZodiacChar: () => engine.checkZodiacChar('龙', { char: '清', radical: '氵' }),
+  countLuckyWuge: () => engine.countLuckyWuge({ tiange: 8, renge: 19, dige: 20, waige: 8, zongge: 26 }),
+  evaluateSancai: () => engine.evaluateSancai({ tiange: '金', renge: '水', dige: '水' }),
+  findOrCreateChar: () => engine.findOrCreateChar('清'),
+  generateNames: () => engine.generateNames(SYNC_PROBE_PROFILE),
+  getNumberMeaning: () => engine.getNumberMeaning(1),
+  getSancaiConfig: () => engine.getSancaiConfig('木', '火', '土'),
+  getSurname: () => engine.getSurname('李'),
+  getZodiacNamingAdvice: () => engine.getZodiacNamingAdvice('龙'),
+  hasBadWord: () => engine.hasBadWord('李清言'),
+  kangxiStrokes: () => engine.kangxiStrokes('李'),
+  normalizeProfile: () => engine.normalizeProfile(SYNC_PROBE_PROFILE),
+  numberElement: () => engine.numberElement(8),
+  scoreName: () => engine.scoreName(
+    engine.getSurname('李'),
+    [engine.findOrCreateChar('清'), engine.findOrCreateChar('言')],
+    engine.analyzeProfile(SYNC_PROBE_PROFILE)
+  ),
+  estimateStrokesRaw: () => engine.estimateStrokesRaw('清'),
+  compareName: () => engine.compareName({
+    ...SYNC_PROBE_PROFILE,
+    compareTargetNames: ['李清言']
+  })
+};
+
+function isThenable(value) {
+  return value !== null
+    && (typeof value === 'object' || typeof value === 'function')
+    && typeof value.then === 'function';
+}
+
+function callSynchronously(label, invoke) {
+  const result = invoke();
+  if (isThenable(result)) {
+    throw new TypeError(`${label} returned a Promise or thenable`);
+  }
+  return result;
+}
+
 describe('engine', () => {
-  it('keeps the exact synchronous public API', () => {
-    expect(Object.keys(engine).sort()).toEqual(ENGINE_EXPORTS.sort());
-    expect(Object.values(engine).every((value) => value.constructor.name !== 'AsyncFunction')).toBe(true);
+  it('keeps the exact public API', () => {
+    const exportNames = Object.keys(engine).sort();
+
+    expect(exportNames).toEqual([...ENGINE_EXPORTS].sort());
+    expect(Object.keys(ENGINE_SYNC_PROBES).sort()).toEqual(exportNames);
+  });
+
+  it('keeps every public API synchronous', () => {
+    for (const exportName of ENGINE_EXPORTS) {
+      const exported = engine[exportName];
+
+      expect(isThenable(exported), `${exportName} export must not be a Promise or thenable`).toBe(false);
+      expect(typeof exported, `${exportName} must remain a function`).toBe('function');
+      const result = callSynchronously(exportName, ENGINE_SYNC_PROBES[exportName]);
+      expect(isThenable(result), `${exportName} result must not be a Promise or thenable`).toBe(false);
+    }
+  });
+
+  it('rejects an ordinary function that returns a Promise', () => {
+    const promiseReturningFunction = () => Promise.resolve('later');
+
+    expect(promiseReturningFunction.constructor.name).toBe('Function');
+    expect(isThenable(promiseReturningFunction)).toBe(false);
+    expect(() => callSynchronously('negative control', promiseReturningFunction))
+      .toThrow('negative control returned a Promise or thenable');
   });
 
   it('normalizes profile with 20 names as default count', () => {
