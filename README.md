@@ -22,6 +22,8 @@
 
 ## 开发命令
 
+开发环境需要 Node.js `>=22.12.0`；CI 固定使用 Node.js 24。
+
 ```bash
 npm install
 npm run dev          # 开发服务器 (localhost:5173)

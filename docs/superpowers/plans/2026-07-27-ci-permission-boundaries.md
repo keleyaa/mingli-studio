@@ -155,7 +155,7 @@ git diff --check
 git status --short
 ```
 
-实际核验中，`npm audit` 因当前锁文件中的 `postcss` 与 Vite 漏洞返回非零，记录为已知残余风险和现有 CI Gate 阻塞；本任务不升级依赖。`git diff --check` 无输出，工作树只包含本计划范围内的文件。
+本计划核验时，`npm audit` 因当时锁文件中的 `postcss` 与 Vite 漏洞返回非零，因此按原范围记录为独立阻塞项，没有在权限任务中夹带依赖升级。后续依赖修复已将 `@vitejs/plugin-vue` 升级到 `6.0.5`、Vite 升级到 `8.0.16`，并重新解析到 `postcss@8.5.23`；同时将已经停止维护的 Node 20 CI 运行时迁移到 Node 24，并在 `package.json` 声明 Node `>=22.12.0`。全新 `npm ci` 与 `npm audit --audit-level=moderate` 均通过，该阻塞不再是当前残余风险。
 
 - [x] **步骤 4：请求规格合规与代码质量审查**
 

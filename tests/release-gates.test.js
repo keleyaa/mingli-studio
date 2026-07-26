@@ -35,6 +35,15 @@ describe('release gates', () => {
     expect(pkg.scripts['test:e2e']).toBe('npm run build && playwright test');
   });
 
+  it('runs CI on a supported Node LTS', async () => {
+    const pkg = JSON.parse(await readRootFile('package.json'));
+    const ci = await readRootFile('.github/workflows/ci.yml');
+
+    expect(pkg.engines).toEqual({ node: '>=22.12.0' });
+    expect(ci).toContain("          node-version: '24'");
+    expect(ci).not.toContain("          node-version: '20'");
+  });
+
   it('never reuses an unknown preview server', () => {
     expect(playwrightConfig.webServer.reuseExistingServer).toBe(false);
     expect(playwrightConfig.webServer.command).toContain('--strictPort');
