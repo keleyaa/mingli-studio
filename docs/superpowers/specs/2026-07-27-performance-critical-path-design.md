@@ -1,6 +1,6 @@
 # 首屏关键路径与异步命名运行时设计
 
-> 状态：已批准方案 A，等待书面规格审查。
+> 状态：书面规格已批准，进入实施。
 >
 > 本文取代未合并分支 `codex/performance-and-surname-boundaries` 中的性能部分。姓氏边界与 GitHub Pages 权限已经在当前 `main` 独立完成，不属于本次实现范围。
 
