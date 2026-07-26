@@ -32,6 +32,12 @@ describe('release gates', () => {
     const ci = await readRootFile('.github/workflows/ci.yml');
     const testJob = readJobBlock(ci, 'test-and-build');
     const deployJob = readJobBlock(ci, 'deploy');
+    const staticGate = testJob.indexOf('      - name: Gate ① Static check');
+    const unitGate = testJob.indexOf('      - name: Gate ② Unit tests');
+    const buildGate = testJob.indexOf('      - name: Gate ③ Build');
+    const e2eGate = testJob.indexOf('      - name: Gate ④ E2E tests');
+    const uploadArtifact = testJob.indexOf('      - name: Upload Pages artifact');
+    const deployStepsStart = deployJob.indexOf('    steps:');
 
     expect(ci).not.toContain('continue-on-error: true');
     expect(ci).toMatch(/\n  deploy:\n/);
@@ -40,6 +46,15 @@ describe('release gates', () => {
     expect(testJob).toContain('    permissions:\n      contents: read\n\n    steps:');
     expect(testJob).not.toContain('pages: write');
     expect(testJob).not.toContain('id-token: write');
+    expect(staticGate).toBeGreaterThan(-1);
+    expect(unitGate).toBeGreaterThan(-1);
+    expect(buildGate).toBeGreaterThan(-1);
+    expect(e2eGate).toBeGreaterThan(-1);
+    expect(uploadArtifact).toBeGreaterThan(-1);
+    expect(unitGate).toBeGreaterThan(staticGate);
+    expect(buildGate).toBeGreaterThan(unitGate);
+    expect(e2eGate).toBeGreaterThan(buildGate);
+    expect(uploadArtifact).toBeGreaterThan(e2eGate);
     expect(testJob).toContain('          npm audit --audit-level=moderate');
     expect(testJob).toContain('        run: npx vitest run');
     expect(testJob).toContain('        run: npx vite build');
@@ -53,11 +68,11 @@ describe('release gates', () => {
     expect(deployJob).toContain('    needs: test-and-build');
     expect(deployJob).toContain('    permissions:\n      pages: write\n      id-token: write');
     expect(deployJob).toContain('    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}');
-    expect(deployJob).toContain('actions/deploy-pages@v4');
-    expect(deployJob).not.toMatch(/\b(?:npm|npx)\b/);
-    expect(deployJob).not.toContain('actions/checkout@');
-    expect(deployJob).not.toContain('actions/setup-node@');
-    expect(deployJob).not.toMatch(/^\s+run:/m);
+    expect(deployStepsStart).toBeGreaterThan(-1);
+    expect(deployJob.slice(deployStepsStart).trimEnd()).toBe(`    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4`);
     await expect(access(rootFile('.github/workflows/deploy.yml'))).rejects.toThrow();
   });
 });
