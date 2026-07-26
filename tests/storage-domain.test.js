@@ -49,4 +49,12 @@ describe('storage domain rules', () => {
     expect(state.favorites).toEqual([validFavorite]);
     expect(state.recent).toEqual([validRecent]);
   });
+
+  it('does not fill a missing surname inside an existing persisted profile', () => {
+    const state = sanitizeState({
+      profile: { birthDate: '2024-05-20', birthHour: 9 }
+    });
+
+    expect(state.profile.surname).toBe('');
+  });
 });

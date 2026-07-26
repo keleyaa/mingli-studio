@@ -29,10 +29,15 @@ export function createDefaultState() {
 export function sanitizeState(value) {
   const base = createDefaultState();
   const record = isRecord(value) ? value : {};
-  const profile = isRecord(record.profile) ? record.profile : {};
+  const hasPersistedProfile = isRecord(record.profile);
+  const profile = hasPersistedProfile ? record.profile : {};
+  const sanitizedProfile = { ...base.profile, ...profile };
+  if (hasPersistedProfile && !Object.hasOwn(profile, 'surname')) {
+    sanitizedProfile.surname = '';
+  }
 
   return {
-    profile: { ...base.profile, ...profile },
+    profile: sanitizedProfile,
     favorites: Array.isArray(record.favorites) ? record.favorites.filter(isValidFavorite) : [],
     recent: Array.isArray(record.recent) ? record.recent.filter(isValidRecentEntry) : []
   };

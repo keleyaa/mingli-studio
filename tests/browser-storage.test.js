@@ -26,6 +26,15 @@ function memoryStorage(initial) {
 }
 
 describe('browser storage adapter', () => {
+  it.each([
+    { label: 'has no value', initial: undefined },
+    { label: 'contains bad JSON', initial: '{bad' },
+    { label: 'contains no profile', initial: JSON.stringify({}) },
+    { label: 'contains a malformed profile', initial: JSON.stringify({ profile: null }) }
+  ])('uses the fresh surname default when storage $label', ({ initial }) => {
+    expect(loadState(memoryStorage(initial)).profile.surname).toBe('李');
+  });
+
   it('round trips sanitized state under the existing key', () => {
     const storage = memoryStorage();
 
@@ -34,6 +43,15 @@ describe('browser storage adapter', () => {
     expect(storage.keys()).toEqual([KEY]);
     expect(JSON.parse(storage.read()).favorites).toEqual([]);
     expect(loadState(storage).profile).toMatchObject({ surname: '王', count: 20 });
+  });
+
+  it('keeps a missing surname empty across persisted save and load', () => {
+    const storage = memoryStorage();
+
+    saveState({ profile: { birthDate: '2024-05-20', birthHour: 9 } }, storage);
+
+    expect(JSON.parse(storage.read()).profile.surname).toBe('');
+    expect(loadState(storage).profile.surname).toBe('');
   });
 
   it('falls back for bad JSON and storage method errors', () => {

@@ -45,6 +45,39 @@ describe('input safety boundaries', () => {
     expect(generated.names).toEqual([]);
   });
 
+  it.each([
+    { label: 'missing', omit: true },
+    { label: 'undefined', value: undefined },
+    { label: 'array', value: ['李'] },
+    { label: 'number', value: 1 },
+    { label: 'object', value: { toString: () => { throw new Error('must not coerce surname'); } } }
+  ])('rejects $label surnames without coercion or defaulting', ({ omit = false, value }) => {
+    const input = { ...COMPLETE_INPUT };
+    if (omit) delete input.surname;
+    else input.surname = value;
+
+    const profile = normalizeProfile(input);
+    const generated = generateNames(input);
+
+    expect(profile.surname).toBe('');
+    expect(generated.analysis.status).toBe('blocked');
+    expect(generated.analysis.input.surname).toBe('');
+    expect(generated.names).toEqual([]);
+  });
+
+  it('does not read a surname from the prototype chain', () => {
+    const input = Object.assign(Object.create({ surname: '李' }), COMPLETE_INPUT);
+    delete input.surname;
+
+    const profile = normalizeProfile(input);
+    const generated = generateNames(input);
+
+    expect(profile.surname).toBe('');
+    expect(generated.analysis.status).toBe('blocked');
+    expect(generated.analysis.input.surname).toBe('');
+    expect(generated.names).toEqual([]);
+  });
+
   it('uses an explicit unknown-time state and returns only a three-pillar partial result', () => {
     const context = createNamingContext({
       ...COMPLETE_INPUT,

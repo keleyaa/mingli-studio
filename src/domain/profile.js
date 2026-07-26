@@ -28,9 +28,10 @@ function getTodayLunar() {
 export function normalizeProfile(rawInput = {}) {
   const input = rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput) ? rawInput : {};
   const today = getTodayLunar();
-  const surname = input.surname === undefined
-    ? '李'
-    : String(input.surname ?? '').trim();
+  const rawSurname = Object.hasOwn(input, 'surname') ? input.surname : undefined;
+  const surname = typeof rawSurname === 'string'
+    ? rawSurname.trim()
+    : '';
   const rawOriginalName = String(input.originalName || '').trim();
   const birthProvince = String(input.birthProvince || '').trim();
   const birthCity = String(input.birthCity || '').trim();
