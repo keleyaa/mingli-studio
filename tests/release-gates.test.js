@@ -36,15 +36,28 @@ describe('release gates', () => {
     expect(ci).not.toContain('continue-on-error: true');
     expect(ci).toMatch(/\n  deploy:\n/);
     expect(ci).not.toMatch(/^permissions:/m);
-    expect(testJob).toContain('    permissions:\n      contents: read');
+    expect(ci).not.toContain('actions/configure-pages@');
+    expect(testJob).toContain('    permissions:\n      contents: read\n\n    steps:');
     expect(testJob).not.toContain('pages: write');
     expect(testJob).not.toContain('id-token: write');
-    expect(testJob).not.toContain('actions/configure-pages@v4');
-    expect(testJob).toContain('actions/upload-pages-artifact@v3');
-    expect(deployJob).toContain('needs: test-and-build');
-    expect(deployJob).toContain('      pages: write');
-    expect(deployJob).toContain('      id-token: write');
+    expect(testJob).toContain('          npm audit --audit-level=moderate');
+    expect(testJob).toContain('        run: npx vitest run');
+    expect(testJob).toContain('        run: npx vite build');
+    expect(testJob).toContain('          npm run test:e2e');
+    expect(testJob).toContain(`      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist`);
+    expect(deployJob).toContain("    if: github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    expect(deployJob).toContain('    needs: test-and-build');
+    expect(deployJob).toContain('    permissions:\n      pages: write\n      id-token: write');
+    expect(deployJob).toContain('    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}');
     expect(deployJob).toContain('actions/deploy-pages@v4');
+    expect(deployJob).not.toMatch(/\b(?:npm|npx)\b/);
+    expect(deployJob).not.toContain('actions/checkout@');
+    expect(deployJob).not.toContain('actions/setup-node@');
+    expect(deployJob).not.toMatch(/^\s+run:/m);
     await expect(access(rootFile('.github/workflows/deploy.yml'))).rejects.toThrow();
   });
 });
