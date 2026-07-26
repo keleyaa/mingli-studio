@@ -163,6 +163,8 @@ git status --short
 
 实际结果：规格审查与代码质量审查均通过；研究门禁 `84/84`、全量 Vitest `432/432`、Vite 构建和 Playwright `15/15` 通过。构建仍保留约 `2.2 MB` 的 legacy 数据块警告，GitHub Pages 尚未在线运行验证。
 
-- [ ] **步骤 5：合并并清理**
+- [x] **步骤 5：合并并清理**
 
 在本分支验证与审查通过后，将其快进合并到本地 `main`，再次运行聚焦测试，并移除已完成的 worktree 与分支。不得删除仍未合并的 `codex/performance-and-surname-boundaries` worktree。
+
+实际结果：`codex/ci-permission-boundaries` 已快进合并到本地 `main`；合并后的全量 Vitest `432/432` 通过。已移除并 prune 该 worktree，随后删除已合并分支；`codex/performance-and-surname-boundaries` worktree 保持不变。
