@@ -32,10 +32,6 @@ export function createAsyncCalculationService({
   importAnalysisRuntime = () => import('./preview-runtime.js'),
   importNamingRuntime = () => import('./naming-runtime.js')
 } = {}) {
-  const importers = {
-    analysis: createCachedImporter(importAnalysisRuntime),
-    naming: createCachedImporter(importNamingRuntime)
-  };
   const failures = {
     analysis: null,
     naming: null
@@ -51,27 +47,52 @@ export function createAsyncCalculationService({
 
   function notifyFailureListeners() {
     const snapshot = getFailureSnapshot();
-    listeners.forEach((listener) => listener(snapshot));
+    const subscribedListeners = [...listeners];
+
+    subscribedListeners.forEach((listener) => {
+      try {
+        listener(snapshot);
+      } catch {
+        // A subscriber must not replace the runtime failure seen by callers.
+      }
+    });
   }
+
+  function latchRuntimeLoadFailure(runtime, cause) {
+    const isFirstFailure = failures[runtime] === null;
+    const failure = (failures[runtime] ??=
+      cause instanceof RuntimeLoadError ? cause : new RuntimeLoadError(runtime, cause));
+
+    if (isFirstFailure) {
+      notifyFailureListeners();
+    }
+
+    return failure;
+  }
+
+  function createLatchingImporter(runtime, importer) {
+    return () => {
+      try {
+        return Promise.resolve(importer()).catch((cause) => {
+          throw latchRuntimeLoadFailure(runtime, cause);
+        });
+      } catch (cause) {
+        throw latchRuntimeLoadFailure(runtime, cause);
+      }
+    };
+  }
+
+  const importers = {
+    analysis: createCachedImporter(createLatchingImporter('analysis', importAnalysisRuntime)),
+    naming: createCachedImporter(createLatchingImporter('naming', importNamingRuntime))
+  };
 
   async function loadRuntime(runtime) {
     if (failures[runtime] !== null) {
       throw failures[runtime];
     }
 
-    try {
-      return await importers[runtime]();
-    } catch (cause) {
-      const isFirstFailure = failures[runtime] === null;
-      const failure = (failures[runtime] ??=
-        cause instanceof RuntimeLoadError ? cause : new RuntimeLoadError(runtime, cause));
-
-      if (isFirstFailure) {
-        notifyFailureListeners();
-      }
-
-      throw failure;
-    }
+    return importers[runtime]();
   }
 
   async function analyzeProfileAsync(rawInput) {
@@ -95,7 +116,13 @@ export function createAsyncCalculationService({
 
   function subscribeRuntimeLoadFailures(listener) {
     listeners.add(listener);
-    listener(getFailureSnapshot());
+
+    try {
+      listener(getFailureSnapshot());
+    } catch (error) {
+      listeners.delete(listener);
+      throw error;
+    }
 
     return () => {
       listeners.delete(listener);

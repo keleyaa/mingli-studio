@@ -195,6 +195,37 @@ describe('createAsyncCalculationService', () => {
     expect(importAnalysisRuntime).toHaveBeenCalledTimes(1);
   });
 
+  it('latches an importer failure before the rejected cache can be retried', async () => {
+    const deferred = createDeferred();
+    const cause = new Error('analysis chunk unavailable');
+    const importAnalysisRuntime = vi.fn(() => deferred.promise);
+    const service = createAsyncCalculationService({
+      importAnalysisRuntime,
+      importNamingRuntime: vi.fn()
+    });
+
+    const firstCall = service.analyzeProfileAsync({ id: 1 }).catch((error) => error);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(importAnalysisRuntime).toHaveBeenCalledTimes(1);
+
+    let windowCall;
+    deferred.promise.catch(() => {
+      queueMicrotask(() => {
+        windowCall = service.analyzeProfileAsync({ id: 2 }).catch((error) => error);
+      });
+    });
+    deferred.reject(cause);
+
+    const firstFailure = await firstCall;
+    const windowFailure = await windowCall;
+
+    expect(importAnalysisRuntime).toHaveBeenCalledTimes(1);
+    expect(firstFailure).toBeInstanceOf(RuntimeLoadError);
+    expect(windowFailure).toBe(firstFailure);
+    expect(service.getRuntimeLoadFailure('analysis')).toBe(firstFailure);
+  });
+
   it('latches an importer RuntimeLoadError without wrapping it again', async () => {
     const failure = new RuntimeLoadError('analysis', new Error('already wrapped'));
     const importAnalysisRuntime = vi.fn().mockRejectedValue(failure);
@@ -306,6 +337,70 @@ describe('createAsyncCalculationService', () => {
     unsubscribe();
     await expect(service.generateNamesAsync({})).rejects.toBeInstanceOf(RuntimeLoadError);
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('isolates listener errors and continues notifying later listeners', async () => {
+    const listenerError = new Error('listener failed');
+    const throwingListener = vi.fn((snapshot) => {
+      if (snapshot.analysis !== null) {
+        throw listenerError;
+      }
+    });
+    const laterListener = vi.fn();
+    const service = createAsyncCalculationService({
+      importAnalysisRuntime: vi.fn().mockRejectedValue(new Error('analysis failed')),
+      importNamingRuntime: vi.fn()
+    });
+    service.subscribeRuntimeLoadFailures(throwingListener);
+    service.subscribeRuntimeLoadFailures(laterListener);
+
+    const receivedError = await service.analyzeProfileAsync({}).catch((error) => error);
+    const failure = service.getRuntimeLoadFailure('analysis');
+
+    expect(receivedError).toBe(failure);
+    expect(receivedError).not.toBe(listenerError);
+    expect(throwingListener).toHaveBeenCalledTimes(2);
+    expect(laterListener).toHaveBeenCalledTimes(2);
+    expect(laterListener.mock.calls[1][0].analysis).toBe(failure);
+  });
+
+  it('does not notify a listener twice when it subscribes during failure notification', async () => {
+    const lateListener = vi.fn();
+    const service = createAsyncCalculationService({
+      importAnalysisRuntime: vi.fn().mockRejectedValue(new Error('analysis failed')),
+      importNamingRuntime: vi.fn()
+    });
+    service.subscribeRuntimeLoadFailures((snapshot) => {
+      if (snapshot.analysis !== null) {
+        service.subscribeRuntimeLoadFailures(lateListener);
+      }
+    });
+
+    await expect(service.analyzeProfileAsync({})).rejects.toBeInstanceOf(RuntimeLoadError);
+
+    expect(lateListener).toHaveBeenCalledTimes(1);
+    expect(lateListener.mock.calls[0][0].analysis).toBe(
+      service.getRuntimeLoadFailure('analysis')
+    );
+  });
+
+  it('removes a listener whose initial snapshot callback throws', async () => {
+    const listenerError = new Error('initial listener failed');
+    const listener = vi.fn(() => {
+      throw listenerError;
+    });
+    const service = createAsyncCalculationService({
+      importAnalysisRuntime: vi.fn().mockRejectedValue(new Error('analysis failed')),
+      importNamingRuntime: vi.fn()
+    });
+
+    expect(() => service.subscribeRuntimeLoadFailures(listener)).toThrow(listenerError);
+
+    const receivedError = await service.analyzeProfileAsync({}).catch((error) => error);
+
+    expect(receivedError).toBeInstanceOf(RuntimeLoadError);
+    expect(receivedError).toBe(service.getRuntimeLoadFailure('analysis'));
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('passes through a domain RangeError without latching an analysis failure', async () => {
