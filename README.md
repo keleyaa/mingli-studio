@@ -28,9 +28,9 @@ npm test             # 运行 Vitest 单元测试
 npm run test:evidence # 校验证据门禁
 npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
-npm run build-data   # 从康熙CSV重建字库和笔画数据
-npm run build:full   # 重建数据 + 生产构建
 ```
+
+当前未提供字库、笔画或地点数据的重建命令。`scripts/` 中的相关 legacy 脚本保留为审计证据，输入、许可证、坐标参考系和输出路径均未闭合；不得将其作为数据维护或发布流程。字段级结论见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md) 与 [Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)。
 
 ## 核心功能
 
@@ -77,15 +77,14 @@ npm run build:full   # 重建数据 + 生产构建
 - 键盘导航 + 跳过导航链接 + 表单无障碍标注（id/for、role=group、aria-label）
 - WCAG AA 色彩对比度
 
-## 数据源
+## Legacy 数据与构建边界
 
-- **康熙笔画**：breezyreeds/kangxi-strokecount (MIT License) — 63,696字
-- **五行分类**：康熙字典214部首五行正统分类 + 通用规范汉字表国标五行
-- **释义**：mapull 汉语大辞典（21,041字专业释义，含《说文》《楚辞》《左传》《史记》等典籍原文引用）
-- **部首/结构**：cnchar-radical + Unicode Unihan kRSUnicode 双重覆盖
-- **字库规模**：8,847字（manual 172 精选 + enriched 6,378 专业释义 + radical 1,031 + kangxi 1,266）
-- **笔画校正**：简体→传统转换 + 手动修正（含15个NO_TRAD白名单 + 王=5等手动覆盖）
-- **地理数据**：中国省市经度表，用于真太阳时校正
+下列已提交数据仅服务于 legacy 参考应用，不构成新研究测试版的来源、许可证、准确性或传统规则背书：
+
+- 当前字库、笔画、拼音、字义、五行、性别与适名性字段的血缘未闭合；不得进入新计算核心或候选生成。详见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)。
+- 当前省市树和经度表没有可审计的上游工件、坐标参考系、精度或再分发许可；不得作为真太阳时的默认输入。详见 [Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)。
+- Unicode Unihan 与 GeoNames 仅是受限研究候选。引入任何字段前仍须固定工件、许可证、转换链、独立核验和新的版本化审批。
+- 未知或来源不足的数据必须保持未知或被拒绝，不能用模板、默认值、城市中心点、北京经度或码位估算补齐。
 
 ## 目录结构
 
@@ -155,12 +154,12 @@ src/
     hexagram.js          # 六十四卦卦象
     zodiac.js             # 生肖喜忌
     glyph.js               # 字形分析
-    strokes.js              # 康熙笔画映射
+    strokes.js              # legacy 笔画映射（Q-01 阻塞）
     profile.js               # 用户输入规范化
-    places.js                  # 中国省市区划 + 经度数据
+    places.js                  # legacy 省市区划与经度表（Q-02 阻塞）
     storage.js                  # 默认状态、清洗及收藏/最近记录规则
     constants.js                 # 共享常量和查找表
-    data.js                       # 字库(8,847字)、姓氏、五行基础数据
+    data.js                       # legacy 字库与姓氏数据（Q-01 阻塞）
 
   application/     # 应用层编排
     naming-workflow.js  # 一次性创建画像分析并编排生成/对比
@@ -170,10 +169,10 @@ src/
                     # 旧测试兼容转发壳
 
 scripts/
-  rebuild-data.cjs      # 从康熙CSV重建 domain/data.js
-  rebuild-strokes.cjs   # 从康熙CSV重建 domain/strokes.js
-  build-places.cjs      # 生成省市经度表（真太阳时用）
-  curated-meanings.json # 手工精选字义字典（数据构建输入）
+  rebuild-data.cjs      # legacy 审计证据；输入和输出链不可重放
+  rebuild-strokes.cjs   # legacy 审计证据；不可作为数据构建流程
+  build-places.cjs      # legacy 审计证据；未锁定行政区或 WGS84 输入
+  curated-meanings.json # 未被当前脚本引用的 legacy 手工字义工件；来源和许可证未闭合
 
 tests/  # 研究门禁与 legacy 应用回归；完整列表以 npm test 为准
   research-artifacts.test.js    # 研究产物、来源与退出门槛契约
@@ -211,5 +210,5 @@ tests/  # 研究门禁与 legacy 应用回归；完整列表以 npm test 为准
 - Vitest 4（单元测试）
 - Playwright 1.60（E2E测试）
 - lunar-javascript 1.7.7（农历计算）
-- cnchar 系列（构建时数据生成）
+- cnchar 系列（仅由保留的 legacy 审计脚本引用，非受支持的数据构建流程）
 - 原生 Web Speech API（TTS朗读）

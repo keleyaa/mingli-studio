@@ -10,9 +10,7 @@
     "test": "vitest run",
     "test:evidence": "vitest run tests/research-evidence.test.js --maxWorkers=1",
     "test:watch": "vitest",
-    "test:e2e": "npm run build && playwright test",
-    "build-data": "node scripts/rebuild-data.cjs && node scripts/rebuild-strokes.cjs",
-    "build:full": "npm run build-data && vite build"
+    "test:e2e": "npm run build && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

@@ -15,6 +15,8 @@
 - [一手数据来源核验说明](./2026-07-25-primary-data-source-verification.md)
 - [历法来源核验说明](./2026-07-25-calendar-source-verification.md)
 - [证据闭合索引说明](./2026-07-25-evidence-closure-index.md)
+- [Q-01 字库字段来源与可重放审计](./2026-07-26-character-data-source-audit.md)
+- [Q-02 行政区与经纬度数据源审计](./2026-07-26-geodata-source-audit.md)
 
 长篇说明可以记录来源背景、访问观察、许可缺口和下一步，但不能以自然语言、表格、链接存在或索引存在自动解除阻塞。若 gate 与说明存在表述差异，以 gate 为准；说明不得覆盖 gate 的 denied 或 blocked 值。
 

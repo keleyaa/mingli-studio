@@ -14,7 +14,7 @@
 
 ## 当前结论
 
-`lunar-javascript` 与 `cnchar` 的包级 MIT 声明已核验，但它们都是第四级实现候选，不能证明历法、汉字、拼音、笔画、字义或传统规则的事实来源。IANA 的固定发行入口与许可证摘要已经记录，但 [一手数据来源门禁](./evidence/2026-07-25-primary-data-source-verification.gate.md) 仍将其限制为 `research-only`，不授权生产输入。当前字库和当前经纬度数据的许可证及血缘均不完整，保持阻塞。
+`lunar-javascript` 与 `cnchar` 的包级 MIT 声明已核验，但它们都是第四级实现候选，不能证明历法、汉字、拼音、笔画、字义或传统规则的事实来源。IANA 的固定发行入口与许可证摘要已经记录，但 [一手数据来源门禁](./evidence/2026-07-25-primary-data-source-verification.gate.md) 仍将其限制为 `research-only`，不授权生产输入。当前字库和当前经纬度数据的许可证及血缘均不完整，保持阻塞；字段级证据见 [2026-07-26 字库字段来源与可重放审计](./evidence/2026-07-26-character-data-source-audit.md) 和 [2026-07-26 行政区与经纬度数据源审计](./evidence/2026-07-26-geodata-source-audit.md)。
 
 许可证边界：包级 MIT、Unicode License v3 或 IANA 的 Public Domain 声明，只覆盖其明确指向的包或数据发行物；它们不自动覆盖 legacy 的混合输入、生成产物、商业站内容、传统文本或规则结论。
 
