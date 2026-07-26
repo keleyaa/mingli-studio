@@ -14,7 +14,8 @@ function strictNumber(value, pattern) {
 }
 
 export function isSingleHanCharacter(value) {
-  return [...value].length === 1 && /^\p{Script=Han}$/u.test(value);
+  const normalized = normalizeText(value);
+  return [...normalized].length === 1 && /^\p{Script=Han}$/u.test(normalized);
 }
 
 export function normalizeBirthHour(value) {

@@ -47,8 +47,12 @@ describe('profile input boundaries', () => {
     expect(normalizeText(12)).toBe('12');
   });
 
-  it('identifies exactly one Han character', () => {
+  it('normalizes input before identifying exactly one Han character', () => {
     expect(isSingleHanCharacter('李')).toBe(true);
+    expect(isSingleHanCharacter(' 李 ')).toBe(true);
+    expect(isSingleHanCharacter(null)).toBe(false);
+    expect(isSingleHanCharacter(undefined)).toBe(false);
+    expect(isSingleHanCharacter('   ')).toBe(false);
     expect(isSingleHanCharacter('欧阳')).toBe(false);
     expect(isSingleHanCharacter('A')).toBe(false);
   });
