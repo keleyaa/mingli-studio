@@ -23,7 +23,7 @@
 - 修改：`tests/release-gates.test.js`
 - 测试：`tests/release-gates.test.js`
 
-- [ ] **步骤 1：新增 YAML job 块提取辅助函数**
+- [x] **步骤 1：新增 YAML job 块提取辅助函数**
 
 在测试文件中增加以下函数，只识别当前工作流的两空格 job 缩进：
 
@@ -41,7 +41,7 @@ function readJobBlock(ci, jobName) {
 }
 ```
 
-- [ ] **步骤 2：编写失败的权限边界测试**
+- [x] **步骤 2：编写失败的权限边界测试**
 
 在现有 `blocks Pages deployment on the test-and-build job` 测试中读取两个 job 块，并增加以下断言：
 
@@ -61,7 +61,7 @@ expect(deployJob).toContain('      id-token: write');
 expect(deployJob).toContain('actions/deploy-pages@v4');
 ```
 
-- [ ] **步骤 3：运行测试验证 RED**
+- [x] **步骤 3：运行测试验证 RED**
 
 运行：
 
@@ -78,7 +78,7 @@ npx vitest run tests/release-gates.test.js --maxWorkers=1 --reporter=dot
 - 修改：`.github/workflows/ci.yml`
 - 测试：`tests/release-gates.test.js`
 
-- [ ] **步骤 1：删除顶层发布权限并限制测试 job**
+- [x] **步骤 1：删除顶层发布权限并限制测试 job**
 
 删除工作流顶层 `permissions`，在 `test-and-build` 下加入：
 
@@ -87,7 +87,7 @@ npx vitest run tests/release-gates.test.js --maxWorkers=1 --reporter=dot
       contents: read
 ```
 
-- [ ] **步骤 2：删除未使用的 Pages 配置步骤**
+- [x] **步骤 2：删除未使用的 Pages 配置步骤**
 
 删除以下步骤，保留紧随其后的制品上传步骤及其 `main` push 条件：
 
@@ -99,7 +99,7 @@ npx vitest run tests/release-gates.test.js --maxWorkers=1 --reporter=dot
 
 `deploy` job 的 `needs: test-and-build`、`pages: write`、`id-token: write`、environment 与 `actions/deploy-pages@v4` 保持不变。
 
-- [ ] **步骤 3：运行聚焦测试验证 GREEN**
+- [x] **步骤 3：运行聚焦测试验证 GREEN**
 
 运行：
 
@@ -109,7 +109,7 @@ npx vitest run tests/release-gates.test.js --maxWorkers=1 --reporter=dot
 
 预期：`tests/release-gates.test.js` 全部通过。
 
-- [ ] **步骤 4：提交实现**
+- [x] **步骤 4：提交实现**
 
 ```bash
 git add .github/workflows/ci.yml tests/release-gates.test.js
@@ -123,7 +123,7 @@ git commit -m "ci: 收紧 Pages 发布权限"
 - 验证：`.github/workflows/ci.yml`
 - 验证：`tests/release-gates.test.js`
 
-- [ ] **步骤 1：运行研究门禁与全量单元测试**
+- [x] **步骤 1：运行研究门禁与全量单元测试**
 
 运行：
 
@@ -134,7 +134,7 @@ npx vitest run --maxWorkers=1 --reporter=dot
 
 预期：研究门禁和全部 Vitest 测试通过，现有 Gate 状态不变。
 
-- [ ] **步骤 2：运行构建与浏览器回归**
+- [x] **步骤 2：运行构建与浏览器回归**
 
 运行：
 
@@ -145,7 +145,7 @@ npx playwright test --reporter=line
 
 预期：Vite 构建退出码为 `0`，Playwright 全部通过；既有大数据块警告可以保留，但不得误报为已解决。
 
-- [ ] **步骤 3：检查 CI 审计现状与差异**
+- [x] **步骤 3：检查 CI 审计现状与差异**
 
 运行：
 
@@ -155,11 +155,13 @@ git diff --check
 git status --short
 ```
 
-`npm audit` 若因当前锁文件中的既有漏洞返回非零，记录为独立阻塞项，不在本任务中升级依赖。`git diff --check` 必须无输出，工作树只能包含本计划范围内的文件。
+实际核验中，`npm audit` 因当前锁文件中的 `postcss` 与 Vite 漏洞返回非零，记录为已知残余风险和现有 CI Gate 阻塞；本任务不升级依赖。`git diff --check` 无输出，工作树只包含本计划范围内的文件。
 
-- [ ] **步骤 4：请求规格合规与代码质量审查**
+- [x] **步骤 4：请求规格合规与代码质量审查**
 
 审查必须确认 job 权限隔离、同一制品链、无历史计划或研究 Gate 变更，且不存在未解决的高严重性问题。
+
+实际结果：规格审查与代码质量审查均通过；研究门禁 `84/84`、全量 Vitest `432/432`、Vite 构建和 Playwright `15/15` 通过。构建仍保留约 `2.2 MB` 的 legacy 数据块警告，GitHub Pages 尚未在线运行验证。
 
 - [ ] **步骤 5：合并并清理**
 
