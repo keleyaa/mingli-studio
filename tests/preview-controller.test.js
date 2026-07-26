@@ -56,10 +56,14 @@ function createHarness({
   analyzeProfileAsync = vi.fn(),
   getRuntimeLoadFailure = vi.fn(() => null),
   debounceMs,
+  observeState = vi.fn(),
   timers = createTimerHarness()
 } = {}) {
   const snapshots = [];
-  const onState = vi.fn((state) => snapshots.push(state));
+  const onState = vi.fn((state) => {
+    snapshots.push(state);
+    observeState(state);
+  });
   const options = {
     analyzeProfileAsync,
     getRuntimeLoadFailure,
@@ -266,6 +270,54 @@ describe('createPreviewController scheduling', () => {
     expect(harness.timers.setTimer).not.toHaveBeenCalled();
     expect(harness.analyzeProfileAsync).not.toHaveBeenCalled();
   });
+
+  it('continues scheduling when the idle state observer throws', async () => {
+    const observerError = new Error('idle observer failed');
+    const analysis = completeAnalysis();
+    const observeState = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw observerError;
+      });
+    const harness = createHarness({
+      analyzeProfileAsync: vi.fn().mockResolvedValue(analysis),
+      observeState
+    });
+
+    expect(() => harness.controller.schedule(BASE_PROFILE)).not.toThrow();
+    expect(harness.timers.pending.size).toBe(1);
+    expect(harness.controller.schedule({ ...BASE_PROFILE, style: 'classic' })).toBe(false);
+
+    harness.timers.runNext();
+    await flushMicrotasks();
+
+    expect(harness.analyzeProfileAsync).toHaveBeenCalledTimes(1);
+    expect(harness.controller.getState()).toMatchObject({
+      phase: 'ready',
+      analysis
+    });
+  });
+
+  it('starts and completes analysis when the loading state observer throws', async () => {
+    const observerError = new Error('loading observer failed');
+    const analysis = completeAnalysis();
+    const harness = createHarness({
+      analyzeProfileAsync: vi.fn().mockResolvedValue(analysis),
+      observeState: vi.fn((state) => {
+        if (state.phase === 'loading') throw observerError;
+      })
+    });
+    harness.controller.schedule(BASE_PROFILE);
+
+    expect(() => harness.timers.runNext()).not.toThrow();
+    await flushMicrotasks();
+
+    expect(harness.analyzeProfileAsync).toHaveBeenCalledTimes(1);
+    expect(harness.controller.getState()).toMatchObject({
+      phase: 'ready',
+      analysis
+    });
+  });
 });
 
 describe('createPreviewController results and failures', () => {
@@ -416,6 +468,83 @@ describe('createPreviewController cancellation', () => {
 
     expect(harness.controller.getState()).toEqual(disposedState);
     expect(harness.onState).toHaveBeenCalledTimes(publishCount);
+  });
+
+  it('finishes disposal and ignores a late result when the state observer throws', async () => {
+    const deferred = createDeferred();
+    let throwOnState = false;
+    const harness = createHarness({
+      analyzeProfileAsync: vi.fn(() => deferred.promise),
+      observeState: vi.fn(() => {
+        if (throwOnState) throw new Error('dispose observer failed');
+      })
+    });
+    harness.controller.schedule(BASE_PROFILE);
+    harness.timers.runNext();
+    throwOnState = true;
+
+    expect(() => harness.controller.dispose()).not.toThrow();
+    const disposedState = harness.controller.getState();
+    expect(disposedState.phase).toBe('idle');
+    expect(harness.controller.schedule({ ...BASE_PROFILE, surname: '王' })).toBe(false);
+
+    deferred.resolve(completeAnalysis());
+    await flushMicrotasks();
+
+    expect(harness.controller.getState()).toEqual(disposedState);
+  });
+
+  it('invalidates a pending callback before a throwing clearTimer can interrupt cancellation', () => {
+    const timers = createTimerHarness();
+    const harness = createHarness({ timers });
+    harness.controller.schedule(BASE_PROFILE);
+    const staleCallback = [...timers.pending.values()][0].callback;
+    timers.clearTimer.mockImplementation(() => {
+      staleCallback();
+      throw new Error('clear timer failed');
+    });
+    const scheduledRequestId = harness.controller.getState().requestId;
+
+    expect(() => harness.controller.cancelPending()).not.toThrow();
+    const cancelledState = harness.controller.getState();
+    expect(cancelledState).toMatchObject({
+      phase: 'idle',
+      requestId: scheduledRequestId + 1
+    });
+
+    timers.runNext();
+
+    expect(harness.analyzeProfileAsync).not.toHaveBeenCalled();
+    expect(harness.controller.getState()).toEqual(cancelledState);
+  });
+
+  it('finishes disposal when clearTimer throws and rejects old callbacks and promises', async () => {
+    const first = createDeferred();
+    const timers = createTimerHarness();
+    let staleCallback;
+    timers.clearTimer.mockImplementation(() => {
+      staleCallback();
+      throw new Error('clear timer failed');
+    });
+    const harness = createHarness({
+      analyzeProfileAsync: vi.fn(() => first.promise),
+      timers
+    });
+    harness.controller.schedule(BASE_PROFILE);
+    timers.runNext();
+    harness.controller.schedule({ ...BASE_PROFILE, surname: '王' });
+    staleCallback = [...timers.pending.values()][0].callback;
+
+    expect(() => harness.controller.dispose()).not.toThrow();
+    const disposedState = harness.controller.getState();
+    expect(harness.controller.schedule({ ...BASE_PROFILE, surname: '张' })).toBe(false);
+
+    timers.runNext();
+    first.resolve(completeAnalysis(BASE_PROFILE, 'late'));
+    await flushMicrotasks();
+
+    expect(harness.analyzeProfileAsync).toHaveBeenCalledTimes(1);
+    expect(harness.controller.getState()).toEqual(disposedState);
   });
 
   it('lets initialize invalidate an older request before publishing a load latch', async () => {

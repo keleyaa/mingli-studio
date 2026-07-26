@@ -48,22 +48,30 @@ export function createPreviewController({
       requestId
     };
     const snapshot = getState();
-    onState(snapshot);
+    try {
+      onState(snapshot);
+    } catch {
+      // Observers must not interrupt controller state transitions.
+    }
     return snapshot;
   }
 
-  function clearScheduledTimer() {
-    if (!hasPendingTimer) return false;
-    clearTimer(timerId);
+  function invalidatePending() {
+    const hadPendingTimer = hasPendingTimer;
+    const scheduledTimerId = timerId;
+    requestId += 1;
     hasPendingTimer = false;
     timerId = undefined;
-    return true;
-  }
 
-  function invalidatePending() {
-    const clearedTimer = clearScheduledTimer();
-    requestId += 1;
-    return clearedTimer;
+    if (hadPendingTimer) {
+      try {
+        clearTimer(scheduledTimerId);
+      } catch {
+        // The request token still makes a callback from a failed clear stale.
+      }
+    }
+
+    return hadPendingTimer;
   }
 
   function isCurrent(expectedRequestId, expectedKey) {
