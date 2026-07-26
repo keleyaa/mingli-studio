@@ -1,4 +1,3 @@
-import { CHARACTERS } from './data.js';
 import {
   UNKNOWN_BIRTH_HOUR,
   isKnownBirthHour,
@@ -8,6 +7,7 @@ import {
   normalizeBirthLongitude,
   normalizeText
 } from './profile-boundaries.js';
+import { isSupportedCharacter } from './supported-character-index.js';
 import { isSupportedSurname } from './surnames.js';
 
 export {
@@ -17,8 +17,6 @@ export {
   normalizeBirthHour,
   normalizeBirthLongitude
 } from './profile-boundaries.js';
-
-const knownCharacters = new Set(CHARACTERS.map((item) => item.char));
 
 export function validateProfileForAnalysis(profile = {}) {
   const surname = normalizeText(profile.surname);
@@ -39,7 +37,7 @@ export function validateProfileForAnalysis(profile = {}) {
   }
 
   const generationChar = normalizeText(profile.generationChar);
-  if (generationChar && (!isSingleHanCharacter(generationChar) || !knownCharacters.has(generationChar))) {
+  if (generationChar && (!isSingleHanCharacter(generationChar) || !isSupportedCharacter(generationChar))) {
     return {
       status: 'blocked',
       code: 'unknown-generation-character',
