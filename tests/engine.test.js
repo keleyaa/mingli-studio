@@ -1,8 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeProfile, calcPillars, calcWuge, compareName, generateNames, normalizeProfile } from '../src/engine.js';
+import * as engine from '../src/engine.js';
 import { CHARACTERS, SURNAMES } from '../src/data.js';
 
+const { analyzeProfile, calcPillars, calcWuge, compareName, generateNames, normalizeProfile } = engine;
+const ENGINE_EXPORTS = [
+  'analyzeProfile',
+  'buildCompareVerdict',
+  'buildVerdict',
+  'calcBaziAnalysis',
+  'calcPillars',
+  'calcSancai',
+  'calcWuge',
+  'checkZodiacChar',
+  'countLuckyWuge',
+  'evaluateSancai',
+  'findOrCreateChar',
+  'generateNames',
+  'getNumberMeaning',
+  'getSancaiConfig',
+  'getSurname',
+  'getZodiacNamingAdvice',
+  'hasBadWord',
+  'kangxiStrokes',
+  'normalizeProfile',
+  'numberElement',
+  'scoreName',
+  'estimateStrokesRaw',
+  'compareName'
+];
+
 describe('engine', () => {
+  it('keeps the exact synchronous public API', () => {
+    expect(Object.keys(engine).sort()).toEqual(ENGINE_EXPORTS.sort());
+    expect(Object.values(engine).every((value) => value.constructor.name !== 'AsyncFunction')).toBe(true);
+  });
+
   it('normalizes profile with 20 names as default count', () => {
     const profile = normalizeProfile({ surname: '李', count: undefined });
 

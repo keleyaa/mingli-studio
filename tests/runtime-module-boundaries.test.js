@@ -11,6 +11,15 @@ const LIGHTWEIGHT_RUNTIME_MODULE_PATHS = [
 
 const DATA_MODULE_REFERENCE = /(?:['"]data\.js|\/data\.js)(?:[?#]|['"])/;
 const INPUT_BOUNDARIES_REFERENCE = /(?:['"]input-boundaries\.js|\/input-boundaries\.js)(?:[?#]|['"])/;
+const PREVIEW_BAZI_REFERENCE = /from\s+['"]\.\.\/domain\/bazi\/index\.js['"]/;
+const NAMING_WORKFLOW_REFERENCE = /from\s+['"]\.\/naming-workflow\.js['"]/;
+const HEAVY_NAMING_REFERENCES = [
+  /naming-workflow/,
+  /generation/,
+  /scoring/,
+  /domain\/data/,
+  /strokes/
+];
 
 async function readSource(relativePath) {
   return readFile(new URL(relativePath, import.meta.url), 'utf8');
@@ -27,5 +36,20 @@ describe('runtime module boundaries', () => {
     const source = await readSource('../src/domain/profile.js');
 
     expect(source).not.toMatch(INPUT_BOUNDARIES_REFERENCE);
+  });
+
+  it('keeps the preview runtime on the bazi analysis boundary', async () => {
+    const source = await readSource('../src/application/preview-runtime.js');
+
+    expect(source).toMatch(PREVIEW_BAZI_REFERENCE);
+    for (const heavyReference of HEAVY_NAMING_REFERENCES) {
+      expect(source).not.toMatch(heavyReference);
+    }
+  });
+
+  it('routes the naming runtime through the naming workflow', async () => {
+    const source = await readSource('../src/application/naming-runtime.js');
+
+    expect(source).toMatch(NAMING_WORKFLOW_REFERENCE);
   });
 });
