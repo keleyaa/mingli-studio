@@ -106,7 +106,7 @@
       </form>
       <section class="panel compare-output" data-testid="compare-output">
         <CompareResult v-if="compareResult" :result="enrichedResult" @print="doPrint" @export="doExport" @export-final="doExportFinal" />
-        <div v-else class="empty">填写原名后开始对比。</div>
+        <div v-else class="empty">{{ compareError || '填写原名后开始对比。' }}</div>
       </section>
     </div>
     <section v-if="compareResult?.alternatives?.length" class="panel compare-alternatives" data-testid="compare-alternatives">
@@ -144,6 +144,7 @@ const props = defineProps({
   selectedNames: { type: Array, default: () => [] },
   manualCompareNames: { type: String, default: '' },
   compareResult: { type: Object, default: null },
+  compareError: { type: String, default: '' },
   comparePreference: { type: String, default: 'balanced' },
   compareSecondaryPreference: { type: String, default: 'none' },
   comparePreferenceMix: { type: Number, default: 70 }

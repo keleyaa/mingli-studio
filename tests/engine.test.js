@@ -124,7 +124,7 @@ describe('engine', () => {
     const analysis = analyzeProfile({
       surname: '王',
       birthDate: '2026-01-08',
-      birthHour: 23
+      birthHour: 21
     });
 
     expect(analysis.summary).toMatch(/年.*月/);

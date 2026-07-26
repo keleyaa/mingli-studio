@@ -46,7 +46,7 @@ describe('化气格 当令检验', () => {
     // We test the outcome: if pattern is 化气格, its detail mentions 当令
     const profiles = [
       // Try multiple dates to find one where 丁壬 合 is present
-      { birthDate: '1960-01-15', birthHour: 23 }, // 子时, 壬水旺 → 化气木 not in season (winter)
+      { birthDate: '1960-01-15', birthHour: 21 }, // 亥时, 壬水旺 → 化气木 not in season (winter)
       { birthDate: '1985-04-10', birthHour: 7 },
     ];
     for (const extra of profiles) {

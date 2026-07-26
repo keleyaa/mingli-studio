@@ -80,7 +80,7 @@ describe('deriveYongJi', () => {
     // Try multiple profiles to find one with a special pattern
     const profiles = [
       { birthDate: '1960-08-08', birthHour: 8 }, // lots of 金
-      { birthDate: '1977-11-15', birthHour: 23 }, // lots of 水
+      { birthDate: '1977-11-15', birthHour: 21 }, // lots of 水
     ];
     for (const extra of profiles) {
       const result = analyzeProfile({

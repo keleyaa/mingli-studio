@@ -60,6 +60,7 @@
         :favorites="state.favorites" :selected-names="state.selectedNames"
         :manual-compare-names="state.manualCompareNames"
         :compare-result="state.compareResult"
+        :compare-error="compareError"
         :compare-preference="state.comparePreference"
         :compare-secondary-preference="state.compareSecondaryPreference"
         :compare-preference-mix="state.comparePreferenceMix"
@@ -84,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from './router.js';
 import { useAppStore } from './store/useAppStore.js';
 import { generateNames, compareName } from './engine.js';
@@ -101,6 +102,7 @@ import FavoritesView from './views/FavoritesView.vue';
 
 const { route, navigate } = useRouter();
 const { state, patch } = useAppStore();
+const compareError = ref('');
 
 // The "跳到主要内容" skip link only changes the URL hash, which does not by
 // itself move keyboard focus (hash-linking to a non-anchor element is not
@@ -132,6 +134,10 @@ const navItems = computed(() => [
 
 function styleLabel(style) { return STYLE_LABELS[style] || style || ''; }
 
+watch(route, (target) => {
+  if (target !== 'compare') compareError.value = '';
+});
+
 // ── Event handlers ──────────────────────────────────────────
 
 function assertSuccessfulAnalysis(analysis) {
@@ -152,20 +158,24 @@ function onHomeSubmit(profile) {
     const result = validateAndGenerate(profile);
     const normalizedProfile = result.analysis.input;
     const next = upsertRecent(state, normalizedProfile);
-    patch({ profile: normalizedProfile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已生成 ${result.names.length} 个候选名` });
+    compareError.value = '';
+    patch({ profile: normalizedProfile, analysis: result.analysis, names: result.names, compareResult: null, recent: next.recent, search: '', toast: `已生成 ${result.names.length} 个候选名` });
     navigate('workshop');
   } catch (e) {
-    patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
+    compareError.value = '';
+    patch({ compareResult: null, toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
   }
 }
 
 function onQuickCompare(profile) {
   try {
     const analysis = assertSuccessfulAnalysis(analyzeProfile(profile));
+    compareError.value = '';
     patch({ profile: analysis.input, compareResult: null });
     navigate('compare');
   } catch (e) {
-    patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
+    compareError.value = '';
+    patch({ compareResult: null, toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
   }
 }
 
@@ -196,6 +206,7 @@ function onCompareSubmit({ profile, manualCompareNames, comparePreference, compa
     const selectedNames = state.selectedNames.length ? state.selectedNames : state.selectedName ? [state.selectedName] : [];
     const result = compareName({ ...profile, compareTargetNames: [...selectedNames.map(n => n.fullName), manualCompareNames] });
     assertSuccessfulAnalysis(result.analysis);
+    compareError.value = '';
     patch({
       profile: result.analysis.input,
       comparePreference,
@@ -209,12 +220,15 @@ function onCompareSubmit({ profile, manualCompareNames, comparePreference, compa
       toast: '对比完成'
     });
   } catch (e) {
-    patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
+    const message = e instanceof Error ? e.message : '出生日期无效，请重新选择。';
+    compareError.value = message;
+    patch({ compareResult: null, toast: message });
   }
 }
 
 function onCompareSelected() {
   if (!state.selectedNames.length) return;
+  compareError.value = '';
   patch({ selectedName: state.selectedNames[0], compareResult: null, toast: `已带入 ${state.selectedNames.length} 个名字` });
   navigate('compare');
 }
@@ -241,6 +255,7 @@ function onToggleSelect(name) {
 }
 
 function onUseCompare(name) {
+  compareError.value = '';
   patch({ selectedName: name, selectedNames: [name], compareResult: null, toast: `已选择 ${name.fullName} 作为推荐名` });
   navigate('compare');
 }
@@ -256,10 +271,12 @@ function loadRecent(item) {
   try {
     const profile = normalizeProfile(item.profile);
     const result = validateAndGenerate(profile);
-    patch({ profile: result.analysis.input, analysis: result.analysis, names: result.names, search: '', toast: '已载入最近推演' });
+    compareError.value = '';
+    patch({ profile: result.analysis.input, analysis: result.analysis, names: result.names, compareResult: null, search: '', toast: '已载入最近推演' });
     navigate('workshop');
   } catch (e) {
-    patch({ toast: e instanceof Error ? e.message : '最近记录中的日期无效。' });
+    compareError.value = '';
+    patch({ compareResult: null, toast: e instanceof Error ? e.message : '最近记录中的日期无效。' });
   }
 }
 </script>

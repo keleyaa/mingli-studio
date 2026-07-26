@@ -15,6 +15,17 @@ import { validateProfileForAnalysis } from '../input-boundaries.js';
 
 export { calcPillars, calcThreePillars };
 
+const UNRESOLVED_ZI_HOUR_ERROR = '当前输入为子时 23:00-00:59，或真太阳时校正后落入该时段；日界规则尚未取证，已停止排盘、评分和候选生成。';
+
+function hasUnresolvedZiHourBoundary(input, effectiveHour) {
+  return input.birthHour === 23 || (
+    input.useTrueSolarTime &&
+    Number.isFinite(effectiveHour) &&
+    effectiveHour >= 23 &&
+    effectiveHour < 24
+  );
+}
+
 export function calcBaziAnalysis(rawInput = {}) {
   const input = normalizeProfile(rawInput);
   const validation = validateProfileForAnalysis(input);
@@ -39,6 +50,9 @@ export function calcBaziAnalysis(rawInput = {}) {
     // in standard-time mode the day-offset is irrelevant to the chart.
     const dayOffset = input.useTrueSolarTime ? trueSolar.dayOffset : null;
     const effectiveHour = input.useTrueSolarTime ? trueSolarHour : input.birthHour;
+    if (hasUnresolvedZiHourBoundary(input, effectiveHour)) {
+      return blockedAnalysis(input, UNRESOLVED_ZI_HOUR_ERROR);
+    }
     const effectiveDate = shiftLocalDate(date, dayOffset ?? 0);
     const pillars = calcPillars(effectiveDate, effectiveHour);
     const solarTerms = calcSolarTermContext(effectiveDate, effectiveHour);

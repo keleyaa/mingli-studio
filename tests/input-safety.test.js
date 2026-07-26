@@ -98,6 +98,75 @@ describe('input safety boundaries', () => {
     expect(result.names).toEqual([]);
   });
 
+  it('keeps a standard-time hour immediately before the unresolved zi-hour boundary available', () => {
+    const result = generateNames({ ...COMPLETE_INPUT, birthHour: 22 });
+
+    expect(result.analysis.status).toBe('complete');
+    expect(result.analysis.candidateGenerationAllowed).toBe(true);
+    expect(result.names).toHaveLength(20);
+  });
+
+  it('blocks the unresolved standard-time zi-hour boundary before scoring or generation', () => {
+    const input = { ...COMPLETE_INPUT, birthHour: 23, originalName: '李若曦', compareTargetNames: ['李清言'] };
+    const analysis = analyzeProfile(input);
+    const generated = generateNames(input);
+    const comparison = compareName(input);
+    const context = createNamingContext(input);
+
+    expect(analysis.status).toBe('blocked');
+    expect(analysis.error).toContain('子时 23:00-00:59');
+    expect(analysis.bazi).toBeNull();
+    expect(analysis.candidateGenerationAllowed).toBe(false);
+    expect(generated.analysis.status).toBe('blocked');
+    expect(generated.names).toEqual([]);
+    expect(comparison.original).toBeNull();
+    expect(comparison.targets).toEqual([]);
+    expect(comparison.alternatives).toEqual([]);
+    expect(context.analysis.namingStrategy).toBeUndefined();
+  });
+
+  it('blocks true-solar analysis when its effective time enters the unresolved zi-hour boundary', () => {
+    const result = generateNames({
+      ...COMPLETE_INPUT,
+      birthDate: '2024-04-01',
+      birthHour: 22,
+      useTrueSolarTime: true,
+      birthLongitude: 135
+    });
+
+    expect(result.analysis.status).toBe('blocked');
+    expect(result.analysis.error).toContain('真太阳时');
+    expect(result.analysis.bazi).toBeNull();
+    expect(result.names).toEqual([]);
+  });
+
+  it('keeps true-solar analysis available when its effective time stays before the boundary', () => {
+    const result = generateNames({
+      ...COMPLETE_INPUT,
+      birthDate: '2024-04-01',
+      birthHour: 22,
+      useTrueSolarTime: true,
+      birthLongitude: 120
+    });
+
+    expect(result.analysis.status).toBe('complete');
+    expect(result.analysis.bazi.effectiveHour).toBeLessThan(23);
+    expect(result.names).toHaveLength(20);
+  });
+
+  it('keeps an original zi-hour input blocked even when true-solar correction moves it earlier', () => {
+    const result = analyzeProfile({
+      ...COMPLETE_INPUT,
+      birthHour: 23,
+      useTrueSolarTime: true,
+      birthLongitude: 87.6
+    });
+
+    expect(result.status).toBe('blocked');
+    expect(result.error).toContain('子时 23:00-00:59');
+    expect(result.bazi).toBeNull();
+  });
+
   it('does not coerce booleans or arrays into a birth time or longitude', () => {
     const normalized = normalizeProfile({
       ...COMPLETE_INPUT,
