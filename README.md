@@ -6,7 +6,7 @@
 
 面向成人正式中文姓名与改名辅助的研究测试版正在依据 [设计规格](docs/superpowers/specs/2026-07-24-professional-adult-naming-rebuild-design.md) 重建；请参阅 [研究目录](docs/research/README.md)、[研究基线退出报告](docs/research/baseline-exit-report.md) 与 [证据闭合索引门禁](docs/research/evidence/2026-07-25-evidence-closure-index.gate.md)。
 
-当前机器权威状态以闭合索引门禁为准：Q-01 至 Q-04 仍为 `blocked`，生产输入、候选生成和计算核心 Alpha 均为 `denied`。研究说明和退出报告只能帮助人工审查，不能解除这些限制。
+当前机器权威状态以闭合索引门禁为准：Q-01 至 Q-04 仍为 `blocked`，生产输入、候选生成和计算核心 Alpha 均为 `denied`。Q-05 的传统规则文本也继续阻塞，且不由任何 gate 或研究说明自动放行。研究说明和退出报告只能帮助人工审查，不能解除这些限制。
 
 下方功能和数据说明仅描述 legacy 参考应用，不是新研究测试版，未按新证据门槛确认。它不宣称专家认证、准确预测或科学预测，也不把 legacy 算法或数据作为新研究基线背书。
 
@@ -30,14 +30,14 @@ npm run build        # 生产构建
 npm run test:e2e     # E2E 测试 (playwright)
 ```
 
-当前未提供字库、笔画或地点数据的重建命令。`scripts/` 中的相关 legacy 脚本保留为审计证据，输入、许可证、坐标参考系和输出路径均未闭合；不得将其作为数据维护或发布流程。字段级结论见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md) 与 [Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)。
+当前未提供字库、笔画或地点数据的重建命令。`scripts/` 中的相关 legacy 脚本保留为审计证据，输入、许可证、坐标参考系和输出路径均未闭合；不得将其作为数据维护或发布流程。字段级结论见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)、[Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)、[Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md)、[Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md) 和 [Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md)。
 
 ## 核心功能
 
 ### 八字排盘
 
 - 四柱命盘（年/月/日/时），含天干地支、十神、纳音、空亡、藏干（主气/中气/余气加权）
-- 真太阳时校正（均时差公式，按经度调整，分钟级精度）
+- 真太阳时近似校正（legacy 公式，须显式经度；未完成外部交叉验证）
 - 节气换年换月，节令边界展示
 - 日主旺衰判断（得令/得地/得生）+ 通根校验
 - 格局判定：8种正格 + 建禄/月刃 + 5种专旺格 + 5种从格 + 化气格（子平真诠体系）
@@ -83,6 +83,8 @@ npm run test:e2e     # E2E 测试 (playwright)
 
 - 当前字库、笔画、拼音、字义、五行、性别与适名性字段的血缘未闭合；不得进入新计算核心或候选生成。详见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)。
 - 当前省市树和经度表没有可审计的上游工件、坐标参考系、精度或再分发许可；不得作为真太阳时的默认输入。详见 [Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)。
+- 农历、节气、子初、历史 DST、真太阳时和未知时刻的外部交叉验证尚未闭合；已知 `23:00` 的 legacy 日柱/时柱还存在混合日界约定，不能作为新计算核心依据。详见 [Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md) 与 [Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md)。
+- 传统文本目前只有馆藏候选，未取得规则级公式、页码、前提、许可、黄金样例或独立测试；不得进入新评分、候选或结论。详见 [Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md)。
 - Unicode Unihan 与 GeoNames 仅是受限研究候选。引入任何字段前仍须固定工件、许可证、转换链、独立核验和新的版本化审批。
 - 未知或来源不足的数据必须保持未知或被拒绝，不能用模板、默认值、城市中心点、北京经度或码位估算补齐。
 

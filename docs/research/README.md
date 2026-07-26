@@ -38,6 +38,9 @@
 - `data-license-ledger.md`：登记数据与依赖的许可证、再分发限制和替换决定。
 - `evidence/2026-07-26-character-data-source-audit.md`：记录 Q-01 的字段血缘、许可证与可重放性审计；仅作支持材料，不是 gate。
 - `evidence/2026-07-26-geodata-source-audit.md`：记录 Q-02 的行政区、坐标参考系与导入链审计；仅作支持材料，不是 gate。
+- `evidence/2026-07-26-calendar-lunar-independent-audit.md`：记录 Q-03/Q-04 的农历、闰月与节气交界来源观察；仅作支持材料，不是 gate。
+- `evidence/2026-07-26-calendar-time-boundary-audit.md`：记录 Q-03/Q-04 的子初、DST、真太阳时与未知时刻边界；仅作支持材料，不是 gate。
+- `evidence/2026-07-26-traditional-rule-source-audit.md`：记录 Q-05 的馆藏候选、访问与复用边界；仅作支持材料，不是 gate。
 - `calendar-cross-validation.md`：定义历法、时区和真太阳时的独立交叉验证方法。
 - `traditional-rule-matrix.md`：分离记录传统规则、流派、冲突与生产状态。
 - `competitor-audit.md`：审计可借鉴流程与不可复制的内容、数据和文案。
