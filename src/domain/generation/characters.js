@@ -1,4 +1,5 @@
-import { SURNAMES, CHARACTERS } from '../data.js';
+import { CHARACTERS } from '../data.js';
+import { SURNAMES } from '../surnames.js';
 import { STROKES, estimateStrokesRaw } from '../strokes.js';
 
 export { estimateStrokesRaw };

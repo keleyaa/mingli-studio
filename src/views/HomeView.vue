@@ -91,7 +91,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { STYLE_LABELS } from '../domain/data.js';
+import { STYLE_LABELS } from '../domain/naming-metadata.js';
 import { PROVINCE_CITY_DATA } from '../domain/places.js';
 import { analyzeProfile } from '../engine.js';
 import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth, renderDayOptions } from '../lib/format.js';

@@ -16,7 +16,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { ELEMENTS, ELEMENT_COLORS } from '../domain/data.js';
+import { ELEMENTS, ELEMENT_COLORS } from '../domain/naming-metadata.js';
 
 const props = defineProps({ energy: { type: Object, required: true } });
 const max = computed(() => Math.max(...Object.values(props.energy)));

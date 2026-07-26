@@ -129,7 +129,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue';
-import { STYLE_LABELS } from '../domain/data.js';
+import { STYLE_LABELS } from '../domain/naming-metadata.js';
 import { PROVINCE_CITY_DATA } from '../domain/places.js';
 import { normalizePreferenceMix } from '../domain/compare-engine.js';
 import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth, renderDayOptions } from '../lib/format.js';

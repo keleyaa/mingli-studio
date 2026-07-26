@@ -93,7 +93,7 @@ import { analyzeProfile } from './engine.js';
 import { normalizeProfile } from './domain/profile.js';
 import { createFavorite, upsertRecent } from './domain/storage.js';
 import { normalizePreferenceMix } from './domain/compare-engine.js';
-import { STYLE_LABELS } from './domain/data.js';
+import { STYLE_LABELS } from './domain/naming-metadata.js';
 import { formatLunarInputDisplay } from './lib/format.js';
 import HomeView from './views/HomeView.vue';
 import WorkshopView from './views/WorkshopView.vue';

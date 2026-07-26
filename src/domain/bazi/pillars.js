@@ -3,7 +3,7 @@ import {
   BRANCHES, BRANCH_ELEMENTS, ELEMENT_CYCLE, ELEMENT_RESTRAINT, HIDDEN_STEMS,
   STEMS, STEM_ELEMENTS, STEM_YINYANG, ZODIACS, positiveMod
 } from '../constants.js';
-import { ELEMENTS } from '../data.js';
+import { ELEMENTS } from '../naming-metadata.js';
 
 export function getLunar(date, hour) {
   // hour may be a float (true solar hour, e.g. 8.73) — split into hours + minutes

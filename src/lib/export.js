@@ -1,4 +1,4 @@
-import { STYLE_LABELS } from '../domain/data.js';
+import { STYLE_LABELS } from '../domain/naming-metadata.js';
 import { buildCompareSummary } from '../domain/compare-engine.js';
 import { escapeHtml } from './html.js';
 import { formatLunarInputDisplay, timeModeLabel } from './format.js';

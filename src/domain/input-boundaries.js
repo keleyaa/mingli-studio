@@ -1,52 +1,27 @@
-import { CHARACTERS, SURNAMES } from './data.js';
+import { CHARACTERS } from './data.js';
+import {
+  UNKNOWN_BIRTH_HOUR,
+  isKnownBirthHour,
+  isSingleHanCharacter,
+  isValidLongitude,
+  normalizeBirthHour,
+  normalizeBirthLongitude,
+  normalizeText
+} from './profile-boundaries.js';
+import { isSupportedSurname } from './surnames.js';
 
-export const UNKNOWN_BIRTH_HOUR = 'unknown';
+export {
+  UNKNOWN_BIRTH_HOUR,
+  isKnownBirthHour,
+  isValidLongitude,
+  normalizeBirthHour,
+  normalizeBirthLongitude
+} from './profile-boundaries.js';
 
-const knownSurnames = new Set(SURNAMES.map((item) => item.text));
 const knownCharacters = new Set(CHARACTERS.map((item) => item.char));
 
-function text(value) {
-  return String(value ?? '').trim();
-}
-
-function strictNumber(value, pattern) {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value !== 'string') return null;
-  const normalized = value.trim();
-  if (!pattern.test(normalized)) return null;
-  const numeric = Number(normalized);
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function isSingleHanCharacter(value) {
-  return [...value].length === 1 && /^\p{Script=Han}$/u.test(value);
-}
-
-export function normalizeBirthHour(value) {
-  if (value === UNKNOWN_BIRTH_HOUR || value === null || value === undefined || text(value) === '') {
-    return UNKNOWN_BIRTH_HOUR;
-  }
-
-  const hour = strictNumber(value, /^\d{1,2}$/);
-  return Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : UNKNOWN_BIRTH_HOUR;
-}
-
-export function normalizeBirthLongitude(value) {
-  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return null;
-  const longitude = strictNumber(value, /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/);
-  return Number.isFinite(longitude) && longitude >= -180 && longitude <= 180 ? longitude : null;
-}
-
-export function isKnownBirthHour(value) {
-  return Number.isInteger(value) && value >= 0 && value < 24;
-}
-
-export function isValidLongitude(value) {
-  return Number.isFinite(value) && value >= -180 && value <= 180;
-}
-
 export function validateProfileForAnalysis(profile = {}) {
-  const surname = text(profile.surname);
+  const surname = normalizeText(profile.surname);
   if (!isSingleHanCharacter(surname)) {
     return {
       status: 'blocked',
@@ -55,7 +30,7 @@ export function validateProfileForAnalysis(profile = {}) {
     };
   }
 
-  if (!knownSurnames.has(surname)) {
+  if (!isSupportedSurname(surname)) {
     return {
       status: 'blocked',
       code: 'unknown-surname',
@@ -63,7 +38,7 @@ export function validateProfileForAnalysis(profile = {}) {
     };
   }
 
-  const generationChar = text(profile.generationChar);
+  const generationChar = normalizeText(profile.generationChar);
   if (generationChar && (!isSingleHanCharacter(generationChar) || !knownCharacters.has(generationChar))) {
     return {
       status: 'blocked',

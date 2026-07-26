@@ -1,4 +1,4 @@
-import { ELEMENT_COLORS } from '../domain/data.js';
+import { ELEMENT_COLORS } from '../domain/naming-metadata.js';
 
 function buildRadarGeometry(cx, cy, r, count) {
   const angles = Array.from({ length: count }, (_, i) => (Math.PI * 2 * i) / count - Math.PI / 2);

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { getLocalCalendarKey, normalizeProfile } from '../src/domain/profile.js';
+import {
+  UNKNOWN_BIRTH_HOUR,
+  isKnownBirthHour,
+  isSingleHanCharacter,
+  isValidLongitude,
+  normalizeBirthHour,
+  normalizeBirthLongitude,
+  normalizeText
+} from '../src/domain/profile-boundaries.js';
 
 describe('profile input boundaries', () => {
   it('formats a local calendar key from local date parts', () => {
@@ -30,5 +39,44 @@ describe('profile input boundaries', () => {
     });
 
     expect(profile.birthLongitude).toBe(87.6);
+  });
+
+  it('normalizes nullable text with string coercion and trimming', () => {
+    expect(normalizeText(null)).toBe('');
+    expect(normalizeText('  李  ')).toBe('李');
+    expect(normalizeText(12)).toBe('12');
+  });
+
+  it('identifies exactly one Han character', () => {
+    expect(isSingleHanCharacter('李')).toBe(true);
+    expect(isSingleHanCharacter('欧阳')).toBe(false);
+    expect(isSingleHanCharacter('A')).toBe(false);
+  });
+
+  it('normalizes birth hours into known hours or the explicit unknown state', () => {
+    expect(normalizeBirthHour(0)).toBe(0);
+    expect(normalizeBirthHour(' 23 ')).toBe(23);
+    expect(normalizeBirthHour('')).toBe(UNKNOWN_BIRTH_HOUR);
+    expect(normalizeBirthHour(24)).toBe(UNKNOWN_BIRTH_HOUR);
+    expect(normalizeBirthHour('9.5')).toBe(UNKNOWN_BIRTH_HOUR);
+  });
+
+  it('normalizes valid birth longitudes and discards invalid values', () => {
+    expect(normalizeBirthLongitude(' 87.6 ')).toBe(87.6);
+    expect(normalizeBirthLongitude(-180)).toBe(-180);
+    expect(normalizeBirthLongitude(180)).toBe(180);
+    expect(normalizeBirthLongitude('')).toBeNull();
+    expect(normalizeBirthLongitude('181')).toBeNull();
+    expect(normalizeBirthLongitude('1e2')).toBeNull();
+  });
+
+  it('distinguishes known hours and valid longitude values', () => {
+    expect(isKnownBirthHour(23)).toBe(true);
+    expect(isKnownBirthHour(23.5)).toBe(false);
+    expect(isKnownBirthHour(UNKNOWN_BIRTH_HOUR)).toBe(false);
+    expect(isValidLongitude(-180)).toBe(true);
+    expect(isValidLongitude(180)).toBe(true);
+    expect(isValidLongitude(180.1)).toBe(false);
+    expect(isValidLongitude('120')).toBe(false);
   });
 });

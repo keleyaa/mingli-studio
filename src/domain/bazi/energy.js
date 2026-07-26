@@ -1,5 +1,5 @@
 import { ELEMENT_CYCLE, ELEMENT_RESTRAINT, STEM_COMBINE, STEM_COMBINE_ELEMENT, STEM_ELEMENTS, BRANCH_ELEMENTS } from '../constants.js';
-import { ELEMENTS } from '../data.js';
+import { ELEMENTS } from '../naming-metadata.js';
 
 // 十二地支藏干权重表（主气/中气/余气，依据子平真诠）
 // 每支 [主气权重, 中气权重, 余气权重]，顺序与 HIDDEN_STEMS 中藏干顺序对应

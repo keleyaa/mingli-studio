@@ -1,7 +1,7 @@
 import { Solar } from 'lunar-javascript';
 import { clampInt, formatLunarInput } from './constants.js';
-import { STYLE_LABELS } from './data.js';
-import { normalizeBirthHour, normalizeBirthLongitude } from './input-boundaries.js';
+import { STYLE_LABELS } from './naming-metadata.js';
+import { normalizeBirthHour, normalizeBirthLongitude } from './profile-boundaries.js';
 
 // Module-level cache: today's lunar date string, recomputed once per calendar day
 let _cachedToday = '';
