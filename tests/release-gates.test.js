@@ -17,6 +17,18 @@ function readJobBlock(ci, jobName) {
   return lines.slice(start, end).join('\n');
 }
 
+function readNamedStep(jobBlock, stepName) {
+  const lines = jobBlock.split('\n');
+  const start = lines.indexOf(`      - name: ${stepName}`);
+  if (start === -1) return '';
+
+  const nextStepOffset = lines
+    .slice(start + 1)
+    .findIndex((line) => line.startsWith('      - '));
+  const end = nextStepOffset === -1 ? lines.length : start + 1 + nextStepOffset;
+  return lines.slice(start, end).join('\n');
+}
+
 describe('release gates', () => {
   it('builds the current source before every E2E run', async () => {
     const pkg = JSON.parse(await readRootFile('package.json'));
@@ -32,11 +44,16 @@ describe('release gates', () => {
     const ci = await readRootFile('.github/workflows/ci.yml');
     const testJob = readJobBlock(ci, 'test-and-build');
     const deployJob = readJobBlock(ci, 'deploy');
-    const staticGate = testJob.indexOf('      - name: Gate ① Static check');
-    const unitGate = testJob.indexOf('      - name: Gate ② Unit tests');
-    const buildGate = testJob.indexOf('      - name: Gate ③ Build');
-    const e2eGate = testJob.indexOf('      - name: Gate ④ E2E tests');
-    const uploadArtifact = testJob.indexOf('      - name: Upload Pages artifact');
+    const staticStep = readNamedStep(testJob, 'Gate ① Static check');
+    const unitStep = readNamedStep(testJob, 'Gate ② Unit tests');
+    const buildStep = readNamedStep(testJob, 'Gate ③ Build');
+    const e2eStep = readNamedStep(testJob, 'Gate ④ E2E tests');
+    const uploadStep = readNamedStep(testJob, 'Upload Pages artifact');
+    const staticGate = staticStep ? testJob.indexOf(staticStep) : -1;
+    const unitGate = unitStep ? testJob.indexOf(unitStep) : -1;
+    const buildGate = buildStep ? testJob.indexOf(buildStep) : -1;
+    const e2eGate = e2eStep ? testJob.indexOf(e2eStep) : -1;
+    const uploadArtifact = uploadStep ? testJob.indexOf(uploadStep) : -1;
     const deployStepsStart = deployJob.indexOf('    steps:');
 
     expect(ci).not.toContain('continue-on-error: true');
@@ -46,6 +63,23 @@ describe('release gates', () => {
     expect(testJob).toContain('    permissions:\n      contents: read\n\n    steps:');
     expect(testJob).not.toContain('pages: write');
     expect(testJob).not.toContain('id-token: write');
+    expect(staticStep.trimEnd()).toBe(`      - name: Gate ① Static check
+        run: |
+          git status --porcelain
+          npm audit --audit-level=moderate`);
+    expect(unitStep.trimEnd()).toBe(`      - name: Gate ② Unit tests
+        run: npx vitest run`);
+    expect(buildStep.trimEnd()).toBe(`      - name: Gate ③ Build
+        run: npx vite build`);
+    expect(e2eStep.trimEnd()).toBe(`      - name: Gate ④ E2E tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e`);
+    expect(uploadStep.trimEnd()).toBe(`      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist`);
     expect(staticGate).toBeGreaterThan(-1);
     expect(unitGate).toBeGreaterThan(-1);
     expect(buildGate).toBeGreaterThan(-1);
@@ -55,18 +89,9 @@ describe('release gates', () => {
     expect(buildGate).toBeGreaterThan(unitGate);
     expect(e2eGate).toBeGreaterThan(buildGate);
     expect(uploadArtifact).toBeGreaterThan(e2eGate);
-    expect(testJob).toContain('          npm audit --audit-level=moderate');
-    expect(testJob).toContain('        run: npx vitest run');
-    expect(testJob).toContain('        run: npx vite build');
-    expect(testJob).toContain('          npm run test:e2e');
-    expect(testJob).toContain(`      - name: Upload Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist`);
     expect(deployJob).toContain("    if: github.event_name == 'push' && github.ref == 'refs/heads/main'");
-    expect(deployJob).toContain('    needs: test-and-build');
-    expect(deployJob).toContain('    permissions:\n      pages: write\n      id-token: write');
+    expect(deployJob).toContain('    needs: test-and-build\n');
+    expect(deployJob).toContain('    permissions:\n      pages: write\n      id-token: write\n    environment:');
     expect(deployJob).toContain('    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}');
     expect(deployStepsStart).toBeGreaterThan(-1);
     expect(deployJob.slice(deployStepsStart).trimEnd()).toBe(`    steps:
