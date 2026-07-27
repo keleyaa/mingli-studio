@@ -1,6 +1,6 @@
 # CI 权限边界设计
 
-状态：已确认
+状态：已实施并完成在线验证
 
 确认日期：2026-07-27
 
@@ -40,6 +40,8 @@
 2026-07-27 首次推送后的 `test-and-build` 与 Pages 制品上传成功，但 `github-pages` 环境只允许旧 `gh-pages` 分支，拒绝由 `main` 触发的 deploy。仓库环境策略已切换为只允许 `main`，同一次 Actions 运行的失败 job 重跑后成功部署。
 
 部署后的真实入口进一步暴露了项目站点路径问题：`base: '/'` 使 `/mingli-studio/index.html` 请求 `https://keleyaa.github.io/assets/`，而制品实际位于 `/mingli-studio/assets/`。最终改用可移植的 `base: './'`，由 `tests/vite-config.test.js` 锁定；本地预览、CI 和 Pages 继续使用同一份 `dist`，没有在 deploy job 中重新构建。
+
+最终发布修复提交 `6ecdc83` 对应的 [Actions 运行 30236230461](https://github.com/keleyaa/mingli-studio/actions/runs/30236230461) 中，`test-and-build` 与 `deploy` 均成功。在线入口、预览和生成阶段分别验证了轻量首屏、analysis runtime 与 naming runtime/data 的按需加载，全部资源返回 200，浏览器没有错误或警告。
 
 ## 非目标与残余问题
 

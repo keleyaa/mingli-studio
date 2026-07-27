@@ -1233,15 +1233,18 @@ git commit -m "docs(性能): 记录关键路径验证结果"
 ### 验证与本地集成结果
 
 - 研究证据门禁：`84/84` 通过。
-- 全量 Vitest：43 个测试文件、`589/589` 通过。
-- 生产构建与 bundle gate：通过；入口静态闭包 gzip 为 `173,774` 字节，低于 `225,280` 字节预算。
+- 全量 Vitest：43 个测试文件、最终 `590/590` 通过。
+- 生产构建与 bundle gate：通过；Pages 相对基址修复后的入口静态闭包 gzip 为 `173,785` 字节，低于 `225,280` 字节预算。
 - 全量 Playwright：`31/31` 通过，包含 12 个真实制品加载时序与失败恢复场景。
 - 依赖与差异检查：`npm audit --audit-level=moderate` 为 0 个漏洞，`git diff --check` 通过。
 - 两阶段审查：质量审查未发现 Critical/Important；规格审查发现省市清空经度后旧预览未失效，已由 `56806ac` 修复并增加省份、城市两条 E2E，增量规格与质量复审均为 PASS。
 - 非目标保持不变：本次验证不证明历法或传统规则正确，不解除 `baseline-exit-report`，也不实现 legacy-independent Alpha 核心、字库压缩/分片、Worker 或路由拆包。
 - 本地 `main` 已从 `f453646` 快进到 `37f062a`；合并后 3 个发布/分块测试文件 `23/23` 通过，生产构建与 bundle gate 再次通过，入口静态闭包 gzip 仍为 `173,774` 字节。
 - 已移除合并完成的 `codex/performance-critical-path` worktree/分支，以及被当前规格取代的 `codex/performance-and-surname-boundaries` worktree/分支；`git worktree list --porcelain` 仅保留主工作树。
-- 尚未完成：步骤 9 的推送与 GitHub Actions、GitHub Pages 在线制品验证。
+- 首次远端运行 `30235529404` 的 `test-and-build` 成功，但 deploy 被仅允许旧 `gh-pages` 的环境策略拒绝；策略切换为只允许 `main` 后，attempt 2 的 deploy 成功。
+- 首次上线入口暴露 `base: '/'` 会从错误的 `https://keleyaa.github.io/assets/` 加载资源；`6ecdc83` 改用 `base: './'` 并增加发布门禁，完整 Vitest、bundle、Playwright 与 audit 重新通过。
+- 最终 [Actions 运行 30236230461](https://github.com/keleyaa/mingli-studio/actions/runs/30236230461) 的 `test-and-build` 与 `deploy` 均成功。在线首屏只加载入口、CSS、`lunar`；有效编辑后只新增 preview runtime 与 `bazi`；生成后才新增 naming runtime 与 naming-data，工作台显示 20 个结果，全部请求为 200，浏览器错误和警告均为 0。
+- 任务 12 的九个步骤全部完成；保留的发布地址为 `https://keleyaa.github.io/mingli-studio/`。
 
 - [x] **步骤 7：合并到本地 main 并复验**
 
@@ -1264,7 +1267,7 @@ codex/performance-and-surname-boundaries
 
 保留主仓库的 `.claude/`、`node_modules/` 和其他未合并 worktree。随后运行 `git worktree prune` 和 `git worktree list --porcelain` 验证。
 
-- [ ] **步骤 9：推送并验证 Pages 在线制品**
+- [x] **步骤 9：推送并验证 Pages 在线制品**
 
 推送 `main` 后检查 GitHub Actions 的 test-and-build 与 deploy job 均成功，再以线上页面验证初始、预览和生成三个网络阶段。在线验证不能替代本地 bundle gate；任何远端失败都记录实际 job、步骤和日志证据。
 

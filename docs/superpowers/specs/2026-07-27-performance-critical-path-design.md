@@ -1,6 +1,6 @@
 # 首屏关键路径与异步命名运行时设计
 
-> 状态：书面规格已批准，进入实施。
+> 状态：已实施，并通过本地门禁、GitHub Actions 与 GitHub Pages 在线制品验证。
 >
 > 本文取代未合并分支 `codex/performance-and-surname-boundaries` 中的性能部分。姓氏边界与 GitHub Pages 权限已经在当前 `main` 独立完成，不属于本次实现范围。
 
