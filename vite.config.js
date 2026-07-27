@@ -70,7 +70,7 @@ export function createBundleAuditPlugin({ projectRoot = PROJECT_ROOT } = {}) {
 
 export default defineConfig({
   plugins: [vue(), createBundleAuditPlugin()],
-  base: '/',
+  base: './',
   server: {
     host: '127.0.0.1',
     port: 5173

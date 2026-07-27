@@ -7,6 +7,10 @@ import viteConfig, {
 } from '../vite.config.js';
 
 describe('Vite chunk classification', () => {
+  it('uses portable relative asset URLs for Pages project sites', () => {
+    expect(viteConfig.base).toBe('./');
+  });
+
   it('normalizes separators and strips query parameters', () => {
     expect(normalizeModuleId('C:\\repo\\src\\domain\\data.js?commonjs-proxy'))
       .toBe('C:/repo/src/domain/data.js');

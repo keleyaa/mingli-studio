@@ -37,6 +37,8 @@ npm run test:e2e      # 生产构建 → bundle gate → preview-only Playwright
 
 `npm run verify:bundle` 只校验当前已有的 `dist`，本身不会重新构建。`npm run test:e2e` 会先执行生产构建和 bundle gate，再启动 Playwright；Playwright 只预览并测试这份现有 `dist`，确保本地测试、CI 门禁和 Pages 上传使用同一制品。
 
+生产构建使用相对资源基址 `./`，同一份 `dist` 可同时从本地预览根路径和 GitHub Pages 项目子路径 `/mingli-studio/` 加载。改回根绝对路径 `/` 会使项目站点从 `https://keleyaa.github.io/assets/` 请求不存在的资源，因此必须由 `tests/vite-config.test.js` 和上线网络验证共同阻断。
+
 当前未提供字库、笔画或地点数据的重建命令。`scripts/` 中的相关 legacy 脚本保留为审计证据，输入、许可证、坐标参考系和输出路径均未闭合；不得将其作为数据维护或发布流程。字段级结论见 [Q-01 字库审计](docs/research/evidence/2026-07-26-character-data-source-audit.md)、[Q-02 地理数据审计](docs/research/evidence/2026-07-26-geodata-source-audit.md)、[Q-03/Q-04 农历与节气审计](docs/research/evidence/2026-07-26-calendar-lunar-independent-audit.md)、[Q-03/Q-04 时间边界审计](docs/research/evidence/2026-07-26-calendar-time-boundary-audit.md)、[Q-04 中国 DST 一手来源侦察](docs/research/evidence/2026-07-26-dst-primary-source-reconnaissance.md)、[Q-05 传统文本审计](docs/research/evidence/2026-07-26-traditional-rule-source-audit.md) 和 [Q-03/Q-05 子初换日来源侦察](docs/research/evidence/2026-07-26-zi-hour-rule-source-reconnaissance.md)。
 
 ## 核心功能

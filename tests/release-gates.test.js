@@ -46,6 +46,7 @@ describe('release gates', () => {
     expect(readme).toContain('npm run verify:bundle # 校验生产分块边界');
     expect(readme).toContain('`npm run test:e2e` 会先执行生产构建和 bundle gate');
     expect(readme).toContain('Playwright 只预览并测试这份现有 `dist`');
+    expect(readme).toContain('生产构建使用相对资源基址 `./`');
   });
 
   it('runs CI on a supported Node LTS', async () => {
