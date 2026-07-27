@@ -231,9 +231,15 @@ test('requires an explicit longitude for true solar time and clears it when loca
   await page.locator('input[name="birthLongitude"]').fill('116.4');
   await page.locator('select[name="birthProvince"]').selectOption('新疆维吾尔自治区');
   await expect(page.locator('input[name="birthLongitude"]')).toHaveValue('');
+  await expect(page.locator('.insight-panel')).toContainText('真太阳时需要');
+  await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'domain-error');
   await page.locator('select[name="birthCity"]').selectOption('乌鲁木齐市');
   await page.locator('input[name="birthLongitude"]').fill('87.6');
   await expect(page.getByTestId('bazi-chart')).toContainText('四柱命盘');
+  await page.locator('select[name="birthCity"]').selectOption('克拉玛依市');
+  await expect(page.locator('input[name="birthLongitude"]')).toHaveValue('');
+  await expect(page.locator('.insight-panel')).toContainText('真太阳时需要');
+  await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'domain-error');
 
   expect(errors).toEqual([]);
 });

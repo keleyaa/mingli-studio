@@ -36,11 +36,11 @@
         <div role="group" aria-labelledby="hv-birthplace-label">
           <span id="hv-birthplace-label">出生地</span>
           <div class="place-selects">
-            <select name="birthProvince" aria-label="省份" v-model="selectedProvince" @change="onProvinceChange">
+            <select name="birthProvince" aria-label="省份" v-model="selectedProvince" @change.stop="onProvinceChange">
               <option value="">选择省份</option>
               <option v-for="p in PROVINCE_CITY_DATA" :key="p.name" :value="p.name">{{ p.name }}</option>
             </select>
-            <select name="birthCity" aria-label="城市" v-model="selectedCity" @change="onCityChange">
+            <select name="birthCity" aria-label="城市" v-model="selectedCity" @change.stop="onCityChange">
               <option value="">选择城市</option>
               <option v-for="c in cities" :key="c.name" :value="c.name">{{ c.name }}</option>
             </select>
@@ -146,10 +146,12 @@ const cities = computed(() => {
 function onProvinceChange() {
   selectedCity.value = '';
   birthLongitude.value = '';
+  nextTick(schedulePreview);
 }
 
 function onCityChange() {
   birthLongitude.value = '';
+  nextTick(schedulePreview);
 }
 
 // Live analysis preview is isolated behind the async preview controller.
