@@ -33,17 +33,19 @@ function createCallbacks(overrides = {}) {
 }
 
 describe('waitForPaint', () => {
-  it('waits for nextTick before scheduling and completing an animation frame', async () => {
+  it('waits for nextTick and two animation frames before resolving', async () => {
     const events = [];
     const nextTickDeferred = createDeferred();
-    let frameCallback;
+    const frameCallbacks = [];
+    let frameNumber = 0;
     const nextTickFn = vi.fn(() => {
       events.push('nextTick');
       return nextTickDeferred.promise;
     });
     const requestAnimationFrameFn = vi.fn((callback) => {
-      events.push('raf:scheduled');
-      frameCallback = callback;
+      frameNumber += 1;
+      events.push(`raf${frameNumber}:scheduled`);
+      frameCallbacks.push(callback);
     });
 
     const painted = waitForPaint({ nextTickFn, requestAnimationFrameFn }).then(() => {
@@ -56,16 +58,29 @@ describe('waitForPaint', () => {
     nextTickDeferred.resolve();
     await flushMicrotasks();
 
-    expect(events).toEqual(['nextTick', 'raf:scheduled']);
+    expect(events).toEqual(['nextTick', 'raf1:scheduled']);
 
-    events.push('raf:callback');
-    frameCallback();
+    events.push('raf1:callback');
+    frameCallbacks.shift()();
+    await flushMicrotasks();
+
+    expect(events).toEqual([
+      'nextTick',
+      'raf1:scheduled',
+      'raf1:callback',
+      'raf2:scheduled'
+    ]);
+
+    events.push('raf2:callback');
+    frameCallbacks.shift()();
     await painted;
 
     expect(events).toEqual([
       'nextTick',
-      'raf:scheduled',
-      'raf:callback',
+      'raf1:scheduled',
+      'raf1:callback',
+      'raf2:scheduled',
+      'raf2:callback',
       'painted'
     ]);
   });
@@ -76,8 +91,10 @@ describe('createOperationController sequencing', () => {
     const events = [];
     const setBusy = vi.fn((kind) => events.push(`busy:${kind}`));
     const nextTickFn = vi.fn(() => events.push('nextTick'));
+    let frameNumber = 0;
     const requestAnimationFrameFn = vi.fn((callback) => {
-      events.push('raf');
+      frameNumber += 1;
+      events.push(`raf:${frameNumber}`);
       callback();
     });
     const controller = createOperationController({
@@ -99,23 +116,26 @@ describe('createOperationController sequencing', () => {
       'busy:generate',
       'before',
       'nextTick',
-      'raf',
+      'raf:1',
+      'raf:2',
       'calculate',
       'commit',
       'busy:null'
     ]);
   });
 
-  it('does not run a synchronous hot-cache calculation until the RAF callback', async () => {
+  it('does not run a synchronous hot-cache calculation until the second RAF callback', async () => {
     const events = [];
-    let frameCallback;
+    const frameCallbacks = [];
+    let frameNumber = 0;
     const controller = createOperationController({
       setBusy: (kind) => events.push(`busy:${kind}`),
       waitForPaintFn: () => waitForPaint({
         nextTickFn: () => events.push('nextTick'),
         requestAnimationFrameFn: (callback) => {
-          events.push('raf:scheduled');
-          frameCallback = callback;
+          frameNumber += 1;
+          events.push(`raf${frameNumber}:scheduled`);
+          frameCallbacks.push(callback);
         }
       })
     });
@@ -135,19 +155,34 @@ describe('createOperationController sequencing', () => {
       'busy:generate',
       'before',
       'nextTick',
-      'raf:scheduled'
+      'raf1:scheduled'
     ]);
 
-    events.push('raf:callback');
-    frameCallback();
+    events.push('raf1:callback');
+    frameCallbacks.shift()();
+    await flushMicrotasks();
+
+    expect(events).toEqual([
+      'busy:generate',
+      'before',
+      'nextTick',
+      'raf1:scheduled',
+      'raf1:callback',
+      'raf2:scheduled'
+    ]);
+
+    events.push('raf2:callback');
+    frameCallbacks.shift()();
     await expect(running).resolves.toBe(true);
 
     expect(events).toEqual([
       'busy:generate',
       'before',
       'nextTick',
-      'raf:scheduled',
-      'raf:callback',
+      'raf1:scheduled',
+      'raf1:callback',
+      'raf2:scheduled',
+      'raf2:callback',
       'calculate:sync',
       'commit:cached',
       'busy:null'
@@ -408,6 +443,188 @@ describe('createOperationController guards and cancellation', () => {
       ['compare'],
       [null]
     ]);
+  });
+});
+
+describe('createOperationController synchronous callback contract', () => {
+  it('rejects a promise-returning runtime failure getter without occupying the controller', async () => {
+    let returnPromise = true;
+    const getRuntimeLoadFailure = vi.fn(() => (
+      returnPromise ? Promise.resolve(null) : null
+    ));
+    const setBusy = vi.fn();
+    const controller = createOperationController({
+      setBusy,
+      getRuntimeLoadFailure,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+
+    await expect(controller.run(createCallbacks())).rejects.toThrow(
+      'getRuntimeLoadFailure must be synchronous'
+    );
+    expect(setBusy).not.toHaveBeenCalled();
+
+    returnPromise = false;
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+    expect(setBusy.mock.calls).toEqual([['compare'], [null]]);
+  });
+
+  it('rejects a promise-returning initial setBusy and releases active', async () => {
+    let returnPromise = true;
+    const setBusy = vi.fn((kind) => {
+      if (returnPromise && kind === 'generate') return Promise.resolve();
+      return undefined;
+    });
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+    const failedCallbacks = createCallbacks();
+
+    await expect(controller.run(failedCallbacks)).rejects.toThrow(
+      'setBusy must be synchronous'
+    );
+    expect(failedCallbacks.before).not.toHaveBeenCalled();
+    expect(setBusy.mock.calls).toEqual([['generate'], [null]]);
+
+    returnPromise = false;
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+  });
+
+  it('routes a promise-returning before callback to fail and releases active', async () => {
+    const setBusy = vi.fn();
+    const callbacks = createCallbacks({
+      before: vi.fn(() => Promise.resolve())
+    });
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+
+    await expect(controller.run(callbacks)).resolves.toBe(true);
+
+    expect(callbacks.fail).toHaveBeenCalledOnce();
+    expect(callbacks.fail.mock.calls[0][0]).toBeInstanceOf(TypeError);
+    expect(callbacks.fail.mock.calls[0][0].message).toBe('before must be synchronous');
+    expect(callbacks.calculate).not.toHaveBeenCalled();
+    expect(callbacks.commit).not.toHaveBeenCalled();
+    expect(setBusy.mock.calls).toEqual([['generate'], [null]]);
+
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+  });
+
+  it('rejects a promise-returning commit and releases active', async () => {
+    const setBusy = vi.fn();
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+
+    await expect(controller.run(createCallbacks({
+      commit: vi.fn(() => Promise.resolve())
+    }))).rejects.toThrow('commit must be synchronous');
+
+    expect(setBusy.mock.calls).toEqual([['generate'], [null]]);
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+  });
+
+  it('attaches a rejection handler to an async commit result', async () => {
+    const deferredCommit = createDeferred();
+    let rejectCommit;
+    const commitResult = {
+      then: vi.fn((onFulfilled, onRejected) => {
+        expect(onFulfilled).toBeUndefined();
+        rejectCommit = onRejected;
+        return deferredCommit.promise.then(onFulfilled, onRejected);
+      })
+    };
+    const setBusy = vi.fn();
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+
+    await expect(controller.run(createCallbacks({
+      commit: vi.fn(() => commitResult)
+    }))).rejects.toThrow('commit must be synchronous');
+
+    expect(commitResult.then).toHaveBeenCalledOnce();
+    expect(rejectCommit).toEqual(expect.any(Function));
+    deferredCommit.reject(new Error('late commit rejection'));
+    await flushMicrotasks();
+    expect(setBusy.mock.calls).toEqual([['generate'], [null]]);
+  });
+
+  it('rejects a promise-returning fail callback and releases active', async () => {
+    const calculationFailure = new Error('calculation failed');
+    const setBusy = vi.fn();
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+
+    await expect(controller.run(createCallbacks({
+      calculate: () => {
+        throw calculationFailure;
+      },
+      fail: vi.fn(() => Promise.resolve())
+    }))).rejects.toThrow('fail must be synchronous');
+
+    expect(setBusy.mock.calls).toEqual([['generate'], [null]]);
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+  });
+
+  it('rejects a promise-returning cleanup setBusy after releasing active', async () => {
+    let returnPromiseForClear = true;
+    const setBusy = vi.fn((kind) => {
+      if (returnPromiseForClear && kind === null) return Promise.resolve();
+      return undefined;
+    });
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+
+    await expect(controller.run(createCallbacks())).rejects.toThrow(
+      'setBusy must be synchronous'
+    );
+
+    returnPromiseForClear = false;
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+    expect(setBusy.mock.calls).toEqual([
+      ['generate'],
+      [null],
+      ['compare'],
+      [null]
+    ]);
+  });
+
+  it('rejects a promise-returning cancel clear without leaving active', async () => {
+    const calculation = createDeferred();
+    let returnPromiseForClear = false;
+    const setBusy = vi.fn((kind) => {
+      if (returnPromiseForClear && kind === null) return Promise.resolve();
+      return undefined;
+    });
+    const controller = createOperationController({
+      setBusy,
+      waitForPaintFn: vi.fn().mockResolvedValue()
+    });
+    const staleCallbacks = createCallbacks({
+      calculate: vi.fn(() => calculation.promise)
+    });
+
+    const stale = controller.run(staleCallbacks);
+    await flushMicrotasks();
+    returnPromiseForClear = true;
+
+    expect(() => controller.cancel()).toThrow('setBusy must be synchronous');
+
+    returnPromiseForClear = false;
+    await expect(controller.run(createCallbacks({ kind: 'compare' }))).resolves.toBe(true);
+    calculation.resolve('stale');
+    await expect(stale).resolves.toBe(true);
+    expect(staleCallbacks.commit).not.toHaveBeenCalled();
   });
 });
 

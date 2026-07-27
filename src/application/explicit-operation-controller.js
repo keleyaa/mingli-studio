@@ -1,10 +1,28 @@
 import { nextTick } from 'vue';
 
+function callSynchronous(label, callback, ...args) {
+  const result = callback(...args);
+  if (result === null || (typeof result !== 'object' && typeof result !== 'function')) {
+    return result;
+  }
+
+  const then = result.then;
+  if (typeof then !== 'function') return result;
+
+  try {
+    then.call(result, undefined, () => {});
+  } catch {
+    // The synchronous contract error remains the public failure for thenables.
+  }
+  throw new TypeError(`${label} must be synchronous`);
+}
+
 export async function waitForPaint({
   nextTickFn = nextTick,
   requestAnimationFrameFn = globalThis.requestAnimationFrame
 } = {}) {
   await nextTickFn();
+  await new Promise((resolve) => requestAnimationFrameFn(resolve));
   await new Promise((resolve) => requestAnimationFrameFn(resolve));
 }
 
@@ -21,9 +39,13 @@ export function createOperationController({
   }
 
   async function run({ kind, runtime, before, calculate, commit, fail }) {
-    const runtimeLoadFailure = getRuntimeLoadFailure(runtime);
+    const runtimeLoadFailure = callSynchronous(
+      'getRuntimeLoadFailure',
+      getRuntimeLoadFailure,
+      runtime
+    );
     if (runtimeLoadFailure) {
-      fail(runtimeLoadFailure);
+      callSynchronous('fail', fail, runtimeLoadFailure);
       return false;
     }
 
@@ -33,24 +55,24 @@ export function createOperationController({
     active = true;
 
     try {
-      setBusy(kind);
+      callSynchronous('setBusy', setBusy, kind);
       let result;
       try {
-        before();
+        callSynchronous('before', before);
         await waitForPaintFn();
         if (!isCurrent(operationToken)) return true;
         result = await calculate();
       } catch (error) {
-        if (isCurrent(operationToken)) fail(error);
+        if (isCurrent(operationToken)) callSynchronous('fail', fail, error);
         return true;
       }
 
-      if (isCurrent(operationToken)) commit(result);
+      if (isCurrent(operationToken)) callSynchronous('commit', commit, result);
       return true;
     } finally {
       if (isCurrent(operationToken)) {
         active = false;
-        setBusy(null);
+        callSynchronous('setBusy', setBusy, null);
       }
     }
   }
@@ -58,7 +80,7 @@ export function createOperationController({
   function cancel() {
     token += 1;
     active = false;
-    setBusy(null);
+    callSynchronous('setBusy', setBusy, null);
   }
 
   return { run, cancel };
