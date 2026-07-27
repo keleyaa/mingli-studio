@@ -1230,7 +1230,7 @@ git add docs/superpowers/plans/2026-07-27-performance-critical-path.md
 git commit -m "docs(性能): 记录关键路径验证结果"
 ```
 
-### 合并前验证结果
+### 验证与本地集成结果
 
 - 研究证据门禁：`84/84` 通过。
 - 全量 Vitest：43 个测试文件、`589/589` 通过。
@@ -1239,9 +1239,11 @@ git commit -m "docs(性能): 记录关键路径验证结果"
 - 依赖与差异检查：`npm audit --audit-level=moderate` 为 0 个漏洞，`git diff --check` 通过。
 - 两阶段审查：质量审查未发现 Critical/Important；规格审查发现省市清空经度后旧预览未失效，已由 `56806ac` 修复并增加省份、城市两条 E2E，增量规格与质量复审均为 PASS。
 - 非目标保持不变：本次验证不证明历法或传统规则正确，不解除 `baseline-exit-report`，也不实现 legacy-independent Alpha 核心、字库压缩/分片、Worker 或路由拆包。
-- 合并前尚未完成：步骤 7 的本地 `main` 合并复验、步骤 8 的旧 worktree/分支清理、步骤 9 的推送与 GitHub Pages 在线制品验证。
+- 本地 `main` 已从 `f453646` 快进到 `37f062a`；合并后 3 个发布/分块测试文件 `23/23` 通过，生产构建与 bundle gate 再次通过，入口静态闭包 gzip 仍为 `173,774` 字节。
+- 已移除合并完成的 `codex/performance-critical-path` worktree/分支，以及被当前规格取代的 `codex/performance-and-surname-boundaries` worktree/分支；`git worktree list --porcelain` 仅保留主工作树。
+- 尚未完成：步骤 9 的推送与 GitHub Actions、GitHub Pages 在线制品验证。
 
-- [ ] **步骤 7：合并到本地 main 并复验**
+- [x] **步骤 7：合并到本地 main 并复验**
 
 确认 `main` 没有意外工作树改动后执行快进合并；在 main 至少重新运行：
 
@@ -1251,7 +1253,7 @@ npm run build
 npm run verify:bundle
 ```
 
-- [ ] **步骤 8：清理已取代的旧性能工作树**
+- [x] **步骤 8：清理已取代的旧性能工作树**
 
 仅在新实现已合并且旧分支没有独立需要保留的提交后，移除：
 
