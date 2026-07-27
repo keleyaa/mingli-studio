@@ -1,196 +1,258 @@
-import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { DEFAULT_PROFILE, fillProfile } from './helpers/app.js';
+import {
+  createDeferred,
+  fillProfile,
+  observeBusyForAnimationFrame,
+  openFreshPage,
+  seedState
+} from './helpers/app.js';
+import {
+  bundleAssets,
+  resourceWasRequested,
+  routeFirstFailure,
+  trackAssetRequests
+} from './helpers/bundle.js';
 
-const APP_URL = 'http://127.0.0.1:4173';
-const viteConfigSource = await readFile(new URL('../../vite.config.js', import.meta.url), 'utf8');
-const hasLegacyDataClassifier = viteConfigSource.includes("id.includes('data.js')");
-const ASSET_PATTERNS = {
-  data: /^\/assets\/(?:data|naming-data)-[^/]+\.js$/,
-  preview: /^\/assets\/preview-runtime-[^/]+\.js$/,
-  naming: /^\/assets\/naming-runtime-[^/]+\.js$/
-};
+const HEAVY_ASSETS = [bundleAssets.namingData, bundleAssets.strokes].filter(Boolean);
 
-function classifyAsset(url) {
-  const pathname = new URL(url).pathname;
-  return Object.entries(ASSET_PATTERNS).find(([, pattern]) => pattern.test(pathname))?.[0] ?? null;
+function assetPath(fileName) {
+  return fileName ? new URL(fileName, 'http://bundle.invalid/').pathname : null;
 }
 
-function createDeferred() {
-  let resolve;
-  const promise = new Promise((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
+function requestWasTracked(requests, fileName) {
+  return Boolean(fileName) && requests.has(assetPath(fileName));
 }
 
-function persistedState(profileOverrides = {}) {
-  return {
-    profile: {
-      ...DEFAULT_PROFILE,
-      birthCity: '北京市',
-      useTrueSolarTime: false,
-      count: 20,
-      ...profileOverrides
-    },
-    favorites: [],
-    recent: []
-  };
+function expectNotTracked(requests, fileNames) {
+  for (const fileName of fileNames.filter(Boolean)) {
+    expect(requestWasTracked(requests, fileName), `${fileName} should not be requested`).toBe(false);
+  }
 }
 
-async function seedState(page, profileOverrides = {}) {
-  await page.addInitScript((state) => {
-    localStorage.setItem('mingli-studio-v1', JSON.stringify(state));
-  }, persistedState(profileOverrides));
+async function expectResourceRequested(page, fileName) {
+  await expect.poll(() => resourceWasRequested(page, fileName)).toBe(true);
 }
 
-async function openFreshPage(browser) {
-  const context = await browser.newContext({ baseURL: APP_URL });
-  const page = await context.newPage();
-  return { context, page };
+async function expectResourceNotRequested(page, fileName) {
+  expect(await resourceWasRequested(page, fileName)).toBe(false);
 }
 
-test('loads analysis and naming runtimes only when their behavior is requested', async ({ browser }) => {
+async function routeDeferredAsset(page, fileName, handler) {
+  const expectedPath = assetPath(fileName);
+  await page.route((url) => url.pathname === expectedPath, handler, { times: 1 });
+}
+
+async function reloadViaCommand(page, requests, testId) {
+  requests.clear();
+  const navigated = page.waitForEvent(
+    'framenavigated',
+    (frame) => frame === page.mainFrame()
+  );
+  await page.getByTestId(testId).click();
+  await navigated;
+  await page.waitForLoadState('networkidle');
+}
+
+async function readPersistedState(page) {
+  return page.evaluate(() => localStorage.getItem('mingli-studio-v1'));
+}
+
+test('resolves performance assets from the current production artifact', () => {
+  expect(bundleAssets.analysisRuntime).toMatch(/^assets\/.+\.js$/);
+  expect(bundleAssets.namingRuntime).toMatch(/^assets\/.+\.js$/);
+  expect(bundleAssets.namingData).toMatch(/^assets\/.+\.js$/);
+  expect(bundleAssets.strokes === null || /^assets\/.+\.js$/.test(bundleAssets.strokes)).toBe(true);
+});
+
+test('loads preview and naming assets only at their exact interaction stages', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
-  const requested = [];
-  page.on('request', (request) => {
-    const kind = classifyAsset(request.url());
-    if (kind) requested.push(kind);
-  });
+  const requests = await trackAssetRequests(page);
 
   try {
     await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('select[name="birthMonth"]')).toBeEnabled();
     await page.waitForTimeout(400);
 
-    await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'idle');
-    expect(requested).not.toContain('preview');
-    expect(requested).not.toContain('naming');
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'idle');
+    expectNotTracked(requests, [
+      bundleAssets.analysisRuntime,
+      bundleAssets.namingRuntime,
+      ...HEAVY_ASSETS
+    ]);
 
     await fillProfile(page);
     await expect(page.getByTestId('bazi-chart')).toBeVisible();
-    expect(requested).toContain('preview');
-    expect(requested).not.toContain('naming');
+    await expectResourceRequested(page, bundleAssets.analysisRuntime);
+    expectNotTracked(requests, [bundleAssets.namingRuntime, ...HEAVY_ASSETS]);
+    await expectResourceNotRequested(page, bundleAssets.namingData);
 
-    const previewRequestCount = requested.filter((kind) => kind === 'preview').length;
+    requests.clear();
     await page.locator('select[name="style"]').selectOption('classic');
     await page.getByTestId('count-select').selectOption('40');
     await page.waitForTimeout(400);
-    await expect(page.getByTestId('bazi-chart')).toBeVisible();
-    expect(requested.filter((kind) => kind === 'preview')).toHaveLength(previewRequestCount);
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'ready');
+    expectNotTracked(requests, [bundleAssets.analysisRuntime, bundleAssets.namingRuntime, ...HEAVY_ASSETS]);
 
     await page.getByTestId('submit-profile').click();
     await expect(page).toHaveURL(/#workshop/);
-    expect(requested).toContain('naming');
+    await expect(page.getByTestId('result-count')).toContainText('共 40 个结果');
+    await expectResourceRequested(page, bundleAssets.namingRuntime);
+    await expectResourceRequested(page, bundleAssets.namingData);
   } finally {
     await context.close();
   }
 });
 
-test('keeps heavy naming data behind the explicit generation action', async ({ browser }) => {
-  test.skip(hasLegacyDataClassifier, 'Task 9 must correct the legacy data.js substring chunk classifier.');
+test('keeps naming data out of the homepage quick-compare transition', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
-  const requested = [];
-  page.on('request', (request) => {
-    if (classifyAsset(request.url()) === 'data') requested.push(new URL(request.url()).pathname);
-  });
+  const requests = await trackAssetRequests(page);
+
+  try {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await fillProfile(page);
+    await expect(page.getByTestId('bazi-chart')).toBeVisible();
+    await expectResourceRequested(page, bundleAssets.analysisRuntime);
+    expectNotTracked(requests, HEAVY_ASSETS);
+
+    await page.getByTestId('quick-compare').click();
+    await expect(page).toHaveURL(/#compare/);
+    expectNotTracked(requests, [bundleAssets.namingRuntime, ...HEAVY_ASSETS]);
+    await expectResourceNotRequested(page, bundleAssets.namingData);
+
+    await page.getByTestId('manual-compare-names').fill('李清言');
+    await page.getByTestId('compare-button').click();
+    await expect(page.getByTestId('export-compare')).toBeVisible();
+    await expectResourceRequested(page, bundleAssets.namingRuntime);
+    await expectResourceRequested(page, bundleAssets.namingData);
+  } finally {
+    await context.close();
+  }
+});
+
+test('recovers an analysis runtime failure only through a new document', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  const requests = await trackAssetRequests(page);
+  await routeFirstFailure(page, bundleAssets.analysisRuntime);
 
   try {
     await page.goto('/', { waitUntil: 'networkidle' });
     await page.waitForTimeout(400);
-    expect(requested).toHaveLength(0);
+    expectNotTracked(requests, [bundleAssets.analysisRuntime, ...HEAVY_ASSETS]);
 
     await fillProfile(page);
-    await expect(page.getByTestId('bazi-chart')).toBeVisible();
-    expect(requested).toHaveLength(0);
-
-    await page.getByTestId('submit-profile').click();
-    await expect(page).toHaveURL(/#workshop/);
-    expect(requested.length).toBeGreaterThan(0);
-  } finally {
-    await context.close();
-  }
-});
-
-test('latches an analysis runtime load failure behind a reload command', async ({ browser }) => {
-  const { context, page } = await openFreshPage(browser);
-  await page.route(/\/assets\/preview-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
-    await route.fulfill({
-      status: 503,
-      contentType: 'application/javascript',
-      headers: { 'cache-control': 'no-store' },
-      body: ''
-    });
-  }, { times: 1 });
-
-  try {
-    await page.goto('/');
-    await fillProfile(page);
-
-    await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'load-error');
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'load-error');
     await expect(page.getByTestId('reload-runtime')).toBeVisible();
     await expect(page.getByTestId('quick-compare')).toBeDisabled();
+    await expect(page.getByTestId('submit-profile')).toBeEnabled();
+    expect(requestWasTracked(requests, bundleAssets.analysisRuntime)).toBe(true);
 
+    requests.clear();
     await page.locator('input[name="surname"]').fill('王');
     await page.waitForTimeout(400);
-    await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'load-error');
-    await expect(page.getByTestId('reload-runtime')).toBeVisible();
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'load-error');
+    expectNotTracked(requests, [bundleAssets.analysisRuntime, ...HEAVY_ASSETS]);
+
+    await reloadViaCommand(page, requests, 'reload-runtime');
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'idle');
+    await expect(page.locator('select[name="birthMonth"]')).toBeEnabled();
+    expectNotTracked(requests, [bundleAssets.analysisRuntime, ...HEAVY_ASSETS]);
+    await expectResourceNotRequested(page, bundleAssets.analysisRuntime);
+    await expectResourceNotRequested(page, bundleAssets.namingData);
+
+    await fillProfile(page, { surname: '王' });
+    await expect(page.getByTestId('bazi-chart')).toBeVisible();
+    await expectResourceRequested(page, bundleAssets.analysisRuntime);
+    await expectResourceNotRequested(page, bundleAssets.namingData);
   } finally {
     await context.close();
   }
 });
 
-test('latches a naming runtime load failure without mutating or navigating', async ({ browser }) => {
+test('recovers a naming runtime failure without blocking analysis', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
-  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
-    await route.fulfill({
-      status: 503,
-      contentType: 'application/javascript',
-      headers: { 'cache-control': 'no-store' },
-      body: ''
-    });
-  }, { times: 1 });
+  const requests = await trackAssetRequests(page);
+  await routeFirstFailure(page, bundleAssets.namingRuntime);
 
   try {
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'networkidle' });
     await fillProfile(page);
     await expect(page.getByTestId('bazi-chart')).toBeVisible();
-    const persistedBefore = await page.evaluate(() => localStorage.getItem('mingli-studio-v1'));
+    const persistedBefore = await readPersistedState(page);
+    const chartBefore = await page.getByTestId('bazi-chart').innerText();
 
     await page.getByTestId('submit-profile').click();
     await expect(page).not.toHaveURL(/#workshop/);
     await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
     await expect(page.getByTestId('submit-profile')).toBeDisabled();
+    await expect(page.getByTestId('quick-compare')).toBeEnabled();
     await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'false');
-    await expect(page.locator('input[name="surname"]')).toBeEnabled();
-    await page.locator('input[name="surname"]').fill('王');
-    await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'ready');
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('mingli-studio-v1'))).toBe(persistedBefore);
+    await expect.poll(() => readPersistedState(page)).toBe(persistedBefore);
+
+    requests.clear();
+    await page.locator('select[name="birthHour"]').selectOption('15');
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'ready');
+    await expect.poll(() => page.getByTestId('bazi-chart').innerText()).not.toBe(chartBefore);
+    expectNotTracked(requests, [bundleAssets.namingRuntime, bundleAssets.namingData]);
+
+    await page.getByRole('button', { name: '工作台', exact: true }).click();
+    await expect(page.getByTestId('result-count')).toContainText('共 0 个结果');
+    await expect(page.getByTestId('generate')).toBeDisabled();
+    await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
+
+    await page.getByRole('button', { name: '对比', exact: true }).click();
+    await expect(page.getByTestId('compare-button')).toBeDisabled();
+    await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
+
+    await page.getByRole('button', { name: '录入', exact: true }).click();
+    await expect(page.getByTestId('submit-profile')).toBeDisabled();
+    await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
+    expectNotTracked(requests, [bundleAssets.namingRuntime, bundleAssets.namingData]);
+
+    await reloadViaCommand(page, requests, 'reload-naming-runtime');
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'idle');
+    expectNotTracked(requests, [
+      bundleAssets.analysisRuntime,
+      bundleAssets.namingRuntime,
+      ...HEAVY_ASSETS
+    ]);
+
+    await fillProfile(page);
+    await expect(page.getByTestId('bazi-chart')).toBeVisible();
+    await page.getByTestId('submit-profile').click();
+    await expect(page).toHaveURL(/#workshop/);
+    await expect(page.getByTestId('result-count')).toContainText('共 20 个结果');
+    await expectResourceRequested(page, bundleAssets.namingRuntime);
+    await expectResourceRequested(page, bundleAssets.namingData);
   } finally {
     await context.close();
   }
 });
 
-test('keeps the sidebar usable and ignores a naming result that arrives after navigation', async ({ browser }) => {
+test('ignores a naming result that arrives after sidebar navigation', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
+  await trackAssetRequests(page);
   const requestStarted = createDeferred();
   const requestFinished = createDeferred();
   const releaseRequest = createDeferred();
 
   page.on('requestfinished', (request) => {
-    if (classifyAsset(request.url()) === 'naming') requestFinished.resolve();
+    if (new URL(request.url()).pathname === assetPath(bundleAssets.namingRuntime)) {
+      requestFinished.resolve();
+    }
   });
-
-  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+  await routeDeferredAsset(page, bundleAssets.namingRuntime, async (route) => {
     requestStarted.resolve();
     await releaseRequest.promise;
     await route.continue();
-  }, { times: 1 });
+  });
 
   try {
     await page.goto('/');
     await fillProfile(page);
     await expect(page.getByTestId('bazi-chart')).toBeVisible();
-    const persistedBefore = await page.evaluate(() => localStorage.getItem('mingli-studio-v1'));
+    const persistedBefore = await readPersistedState(page);
 
     await page.getByTestId('submit-profile').click();
     await requestStarted.promise;
@@ -203,12 +265,17 @@ test('keeps the sidebar usable and ignores a naming result that arrives after na
     releaseRequest.resolve();
 
     await requestFinished.promise;
+    await expectResourceRequested(page, bundleAssets.namingRuntime);
+    await expectResourceRequested(page, bundleAssets.namingData);
     await page.waitForLoadState('networkidle');
-    await page.evaluate(() => new Promise((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
-    }));
+    await page.evaluate(async (runtimePath) => {
+      await import(runtimePath);
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    }, assetPath(bundleAssets.namingRuntime));
     await expect(page).toHaveURL(/#compare/);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('mingli-studio-v1'))).toBe(persistedBefore);
+    await expect.poll(() => readPersistedState(page)).toBe(persistedBefore);
 
     await page.getByRole('button', { name: '工作台', exact: true }).click();
     await expect(page.getByTestId('result-count')).toContainText('共 0 个结果');
@@ -218,17 +285,70 @@ test('keeps the sidebar usable and ignores a naming result that arrives after na
   }
 });
 
-test('keeps a workshop count draft visible until a deferred generation succeeds', async ({ browser }) => {
+test('latches a naming failure that arrives after route cancellation', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  const requests = await trackAssetRequests(page);
+  const requestStarted = createDeferred();
+  const releaseFailure = createDeferred();
+  const failureDelivered = createDeferred();
+
+  await routeDeferredAsset(page, bundleAssets.namingRuntime, async (route) => {
+    requestStarted.resolve();
+    await releaseFailure.promise;
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/javascript',
+      headers: { 'cache-control': 'no-store' },
+      body: ''
+    });
+    failureDelivered.resolve();
+  });
+
+  try {
+    await page.goto('/');
+    await fillProfile(page);
+    await expect(page.getByTestId('bazi-chart')).toBeVisible();
+
+    await page.getByTestId('submit-profile').click();
+    await requestStarted.promise;
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('button', { name: /^收藏/ }).click();
+    await expect(page).toHaveURL(/#favorites/);
+
+    releaseFailure.resolve();
+    await failureDelivered.promise;
+    await page.getByRole('button', { name: '录入', exact: true }).click();
+    await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
+    await expect(page.getByTestId('submit-profile')).toBeDisabled();
+    await expect(page.getByTestId('quick-compare')).toBeEnabled();
+
+    requests.clear();
+    await fillProfile(page, { birthHour: '15' });
+    await expect(page.getByTestId('bazi-chart')).toBeVisible();
+    await expect(page.getByTestId('analysis-preview')).toHaveAttribute('data-preview-phase', 'ready');
+    expectNotTracked(requests, [bundleAssets.namingRuntime, bundleAssets.namingData]);
+
+    await page.getByRole('button', { name: '对比', exact: true }).click();
+    await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
+    await expect(page.getByTestId('compare-button')).toBeDisabled();
+    expectNotTracked(requests, [bundleAssets.namingRuntime, bundleAssets.namingData]);
+  } finally {
+    releaseFailure.resolve();
+    await context.close();
+  }
+});
+
+test('keeps a workshop count draft visible until deferred generation succeeds', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
   const requestStarted = createDeferred();
   const releaseRequest = createDeferred();
 
   await seedState(page);
-  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+  await routeDeferredAsset(page, bundleAssets.namingRuntime, async (route) => {
     requestStarted.resolve();
     await releaseRequest.promise;
     await route.continue();
-  }, { times: 1 });
+  });
 
   try {
     await page.goto('/#workshop');
@@ -256,11 +376,11 @@ test('rolls a workshop count draft back after a domain failure', async ({ browse
   const releaseRequest = createDeferred();
 
   await seedState(page, { birthHour: 23, useTrueSolarTime: false });
-  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+  await routeDeferredAsset(page, bundleAssets.namingRuntime, async (route) => {
     requestStarted.resolve();
     await releaseRequest.promise;
     await route.continue();
-  }, { times: 1 });
+  });
 
   try {
     await page.goto('/#workshop');
@@ -278,17 +398,10 @@ test('rolls a workshop count draft back after a domain failure', async ({ browse
   }
 });
 
-test('rolls a workshop count draft back and keeps existing filters usable after a naming load failure', async ({ browser }) => {
+test('rolls a workshop draft back and preserves filters after a naming load failure', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
   await seedState(page);
-  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
-    await route.fulfill({
-      status: 503,
-      contentType: 'application/javascript',
-      headers: { 'cache-control': 'no-store' },
-      body: ''
-    });
-  }, { times: 1 });
+  await routeFirstFailure(page, bundleAssets.namingRuntime);
 
   try {
     await page.goto('/#workshop');
@@ -306,31 +419,29 @@ test('rolls a workshop count draft back and keeps existing filters usable after 
   }
 });
 
-test('keeps compare preferences local until an explicit submit requests the naming runtime', async ({ browser }) => {
+test('keeps deep-link compare inputs local until an exact naming request', async ({ browser }) => {
   const { context, page } = await openFreshPage(browser);
-  const requested = [];
+  const requests = await trackAssetRequests(page);
   const requestStarted = createDeferred();
   const releaseRequest = createDeferred();
 
   await seedState(page);
-  page.on('request', (request) => {
-    const kind = classifyAsset(request.url());
-    if (kind) requested.push(kind);
-  });
-  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+  await routeDeferredAsset(page, bundleAssets.namingRuntime, async (route) => {
     requestStarted.resolve();
     await releaseRequest.promise;
     await route.continue();
-  }, { times: 1 });
+  });
 
   try {
     await page.goto('/#compare', { waitUntil: 'networkidle' });
+    expectNotTracked(requests, [bundleAssets.namingRuntime, ...HEAVY_ASSETS]);
+    await expectResourceNotRequested(page, bundleAssets.namingData);
+
     await page.getByTestId('compare-preference').selectOption('business');
     await page.getByTestId('compare-secondary-preference').selectOption('element');
     await page.getByTestId('compare-preference-mix').fill('80');
     await page.getByTestId('manual-compare-names').fill('李清言');
-    expect(requested.filter((kind) => kind === 'naming')).toHaveLength(0);
-    if (!hasLegacyDataClassifier) expect(requested.filter((kind) => kind === 'data')).toHaveLength(0);
+    expectNotTracked(requests, [bundleAssets.namingRuntime, ...HEAVY_ASSETS]);
 
     await page.getByTestId('compare-button').click();
     await requestStarted.promise;
@@ -340,10 +451,33 @@ test('keeps compare preferences local until an explicit submit requests the nami
     releaseRequest.resolve();
 
     await expect(page.getByTestId('export-compare')).toBeVisible();
-    expect(requested).toContain('naming');
-    if (!hasLegacyDataClassifier) expect(requested).toContain('data');
+    await expectResourceRequested(page, bundleAssets.namingRuntime);
+    await expectResourceRequested(page, bundleAssets.namingData);
   } finally {
     releaseRequest.resolve();
+    await context.close();
+  }
+});
+
+test('keeps a hot-cache generation busy for a paint frame without refetching runtime', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  const requests = await trackAssetRequests(page);
+  await seedState(page);
+
+  try {
+    await page.goto('/#workshop');
+    await page.getByTestId('generate').click();
+    await expect(page.getByTestId('result-count')).toContainText('共 20 个结果');
+    await expectResourceRequested(page, bundleAssets.namingRuntime);
+
+    requests.clear();
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByTestId('generate')).toBeEnabled();
+    expect(await observeBusyForAnimationFrame(page, 'generate')).toBe(true);
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByTestId('result-count')).toContainText('共 20 个结果');
+    expectNotTracked(requests, [bundleAssets.namingRuntime, bundleAssets.namingData]);
+  } finally {
     await context.close();
   }
 });

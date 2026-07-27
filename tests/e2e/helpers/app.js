@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 
+const APP_URL = 'http://127.0.0.1:4173';
+
 export const DEFAULT_PROFILE = {
   surname: '李',
   gender: 'neutral',
@@ -11,6 +13,68 @@ export const DEFAULT_PROFILE = {
   style: 'balanced',
   originalName: '李若曦'
 };
+
+export function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+export async function openFreshPage(browser) {
+  const context = await browser.newContext({ baseURL: APP_URL });
+  const page = await context.newPage();
+  return { context, page };
+}
+
+export async function seedState(page, profileOverrides = {}) {
+  const state = {
+    profile: {
+      ...DEFAULT_PROFILE,
+      birthCity: '北京市',
+      useTrueSolarTime: false,
+      count: 20,
+      ...profileOverrides
+    },
+    favorites: [],
+    recent: []
+  };
+  await page.addInitScript((value) => {
+    localStorage.setItem('mingli-studio-v1', JSON.stringify(value));
+  }, state);
+}
+
+export async function observeBusyForAnimationFrame(page, testId) {
+  return page.evaluate(async (targetTestId) => {
+    const main = document.querySelector('main#main-content');
+    const target = document.querySelector(`[data-testid="${targetTestId}"]`);
+    if (!main || !target) throw new Error(`Missing busy target: ${targetTestId}`);
+    if (main.getAttribute('aria-busy') !== 'false') {
+      throw new Error(`Busy target ${targetTestId} did not start idle`);
+    }
+    if ('disabled' in target && target.disabled) {
+      throw new Error(`Busy target ${targetTestId} started disabled`);
+    }
+
+    let observer;
+    const busy = new Promise((resolve) => {
+      observer = new MutationObserver(() => {
+        if (main.getAttribute('aria-busy') === 'true') resolve();
+      });
+      observer.observe(main, { attributes: true, attributeFilter: ['aria-busy'] });
+    });
+
+    target.click();
+    await busy;
+    observer?.disconnect();
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => resolve(main.getAttribute('aria-busy') === 'true'));
+    });
+  }, testId);
+}
 
 export function trackBrowserErrors(page) {
   const errors = [];
