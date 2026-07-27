@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:evidence": "vitest run tests/research-evidence.test.js --maxWorkers=1",
     "test:watch": "vitest",
-    "test:e2e": "npm run build && playwright test"
+    "verify:bundle": "node scripts/verify-bundle-boundaries.mjs",
+    "test:e2e": "npm run build && npm run verify:bundle && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

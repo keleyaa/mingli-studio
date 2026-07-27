@@ -30,9 +30,22 @@ function readNamedStep(jobBlock, stepName) {
 }
 
 describe('release gates', () => {
-  it('builds the current source before every E2E run', async () => {
+  it('builds and verifies one production artifact before every E2E run', async () => {
     const pkg = JSON.parse(await readRootFile('package.json'));
-    expect(pkg.scripts['test:e2e']).toBe('npm run build && playwright test');
+    expect(pkg.scripts['verify:bundle']).toBe('node scripts/verify-bundle-boundaries.mjs');
+    expect(pkg.scripts['test:e2e'])
+      .toBe('npm run build && npm run verify:bundle && playwright test');
+    expect(playwrightConfig.webServer.command)
+      .toBe('npm run preview -- --host 127.0.0.1 --port 4173 --strictPort');
+    expect(playwrightConfig.webServer.command).not.toMatch(/\bbuild\b|test:e2e|verify:bundle/);
+  });
+
+  it('documents the bundle gate and preview-only E2E contract', async () => {
+    const readme = await readRootFile('README.md');
+
+    expect(readme).toContain('npm run verify:bundle # 校验生产分块边界');
+    expect(readme).toContain('`npm run test:e2e` 会先执行生产构建和 bundle gate');
+    expect(readme).toContain('Playwright 只预览并测试这份现有 `dist`');
   });
 
   it('runs CI on a supported Node LTS', async () => {
@@ -56,11 +69,13 @@ describe('release gates', () => {
     const staticStep = readNamedStep(testJob, 'Gate ① Static check');
     const unitStep = readNamedStep(testJob, 'Gate ② Unit tests');
     const buildStep = readNamedStep(testJob, 'Gate ③ Build');
-    const e2eStep = readNamedStep(testJob, 'Gate ④ E2E tests');
+    const bundleStep = readNamedStep(testJob, 'Gate ④ Bundle boundaries');
+    const e2eStep = readNamedStep(testJob, 'Gate ⑤ E2E tests');
     const uploadStep = readNamedStep(testJob, 'Upload Pages artifact');
     const staticGate = staticStep ? testJob.indexOf(staticStep) : -1;
     const unitGate = unitStep ? testJob.indexOf(unitStep) : -1;
     const buildGate = buildStep ? testJob.indexOf(buildStep) : -1;
+    const bundleGate = bundleStep ? testJob.indexOf(bundleStep) : -1;
     const e2eGate = e2eStep ? testJob.indexOf(e2eStep) : -1;
     const uploadArtifact = uploadStep ? testJob.indexOf(uploadStep) : -1;
     const deployStepsStart = deployJob.indexOf('    steps:');
@@ -79,11 +94,14 @@ describe('release gates', () => {
     expect(unitStep.trimEnd()).toBe(`      - name: Gate ② Unit tests
         run: npx vitest run`);
     expect(buildStep.trimEnd()).toBe(`      - name: Gate ③ Build
-        run: npx vite build`);
-    expect(e2eStep.trimEnd()).toBe(`      - name: Gate ④ E2E tests
+        run: npm run build`);
+    expect(bundleStep.trimEnd()).toBe(`      - name: Gate ④ Bundle boundaries
+        run: npm run verify:bundle`);
+    expect(e2eStep.trimEnd()).toBe(`      - name: Gate ⑤ E2E tests
         run: |
           npx playwright install --with-deps chromium
-          npm run test:e2e`);
+          npx playwright test`);
+    expect(e2eStep).not.toMatch(/\bbuild\b|verify:bundle|npm run test:e2e/);
     expect(uploadStep.trimEnd()).toBe(`      - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
@@ -92,11 +110,13 @@ describe('release gates', () => {
     expect(staticGate).toBeGreaterThan(-1);
     expect(unitGate).toBeGreaterThan(-1);
     expect(buildGate).toBeGreaterThan(-1);
+    expect(bundleGate).toBeGreaterThan(-1);
     expect(e2eGate).toBeGreaterThan(-1);
     expect(uploadArtifact).toBeGreaterThan(-1);
     expect(unitGate).toBeGreaterThan(staticGate);
     expect(buildGate).toBeGreaterThan(unitGate);
-    expect(e2eGate).toBeGreaterThan(buildGate);
+    expect(bundleGate).toBeGreaterThan(buildGate);
+    expect(e2eGate).toBeGreaterThan(bundleGate);
     expect(uploadArtifact).toBeGreaterThan(e2eGate);
     expect(deployJob).toContain("    if: github.event_name == 'push' && github.ref == 'refs/heads/main'");
     expect(deployJob).toContain('    needs: test-and-build\n');
