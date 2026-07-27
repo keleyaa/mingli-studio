@@ -1,6 +1,6 @@
 # 首屏关键路径与异步命名运行时实现计划
 
-> **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
+> **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]` / `- [x]`）语法来跟踪进度。
 
 **目标：** 将完整候选字库与命名计算移出首屏静态闭包，同时保留农历输入、300 ms 实时命局预览、同步引擎 API 和现有业务结果。
 
@@ -78,7 +78,7 @@
 - 测试：`tests/naming-data-boundaries.test.js`
 - 测试：`tests/profile-boundaries.test.js`
 
-- [ ] **步骤 1：编写失败的轻量导出测试**
+- [x] **步骤 1：编写失败的轻量导出测试**
 
 新增 `tests/naming-data-boundaries.test.js`，先锁定新模块、兼容导出和值引用：
 
@@ -108,7 +108,7 @@ describe('lightweight naming data boundaries', () => {
 });
 ```
 
-- [ ] **步骤 2：扩充画像结构边界测试**
+- [x] **步骤 2：扩充画像结构边界测试**
 
 在 `tests/profile-boundaries.test.js` 直接测试将要迁移的公开函数：
 
@@ -135,7 +135,7 @@ expect(normalizeBirthLongitude('116x')).toBeNull();
 expect(isValidLongitude(-180)).toBe(true);
 ```
 
-- [ ] **步骤 3：运行聚焦测试验证 RED**
+- [x] **步骤 3：运行聚焦测试验证 RED**
 
 运行：
 
@@ -145,7 +145,7 @@ npx vitest run tests/naming-data-boundaries.test.js tests/profile-boundaries.tes
 
 预期：FAIL，原因是三个轻量模块尚不存在。
 
-- [ ] **步骤 4：实现结构边界模块**
+- [x] **步骤 4：实现结构边界模块**
 
 创建 `src/domain/profile-boundaries.js`：
 
@@ -193,7 +193,7 @@ export function isValidLongitude(value) {
 }
 ```
 
-- [ ] **步骤 5：迁移元数据和姓氏原值**
+- [x] **步骤 5：迁移元数据和姓氏原值**
 
 把 `src/domain/data.js` 当前第 1-17 行原样移动到 `naming-metadata.js`。把当前第 19-120 行的 99 项 `SURNAMES` 原样移动到 `surnames.js`，并增加：
 
@@ -212,7 +212,7 @@ export { ELEMENTS, ELEMENT_COLORS, STYLE_LABELS } from './naming-metadata.js';
 export { SURNAMES } from './surnames.js';
 ```
 
-- [ ] **步骤 6：切换所有轻量调用方导入**
+- [x] **步骤 6：切换所有轻量调用方导入**
 
 执行以下精确替换：
 
@@ -222,7 +222,7 @@ export { SURNAMES } from './surnames.js';
 - `App.vue`、`HomeView.vue`、`CompareView.vue`、`export.js` 从 `naming-metadata.js` 导入风格标签。
 - `generation/characters.js` 分别从 `surnames.js` 与 `data.js` 导入姓氏和字符资料。
 
-- [ ] **步骤 7：运行聚焦回归验证 GREEN**
+- [x] **步骤 7：运行聚焦回归验证 GREEN**
 
 运行：
 
@@ -232,7 +232,7 @@ npx vitest run tests/naming-data-boundaries.test.js tests/profile-boundaries.tes
 
 预期：全部通过，领域错误文案和规范化结果不变。
 
-- [ ] **步骤 8：提交轻量元数据边界**
+- [x] **步骤 8：提交轻量元数据边界**
 
 ```bash
 git add src/domain/naming-metadata.js src/domain/surnames.js src/domain/profile-boundaries.js src/domain/data.js src/domain/profile.js src/domain/input-boundaries.js src/domain/bazi/pillars.js src/domain/bazi/energy.js src/domain/generation/characters.js src/App.vue src/views/HomeView.vue src/views/CompareView.vue src/components/ElementBars.vue src/lib/export.js src/lib/radar-svg.js tests/naming-data-boundaries.test.js tests/profile-boundaries.test.js
@@ -248,7 +248,7 @@ git commit -m "refactor(边界): 拆分轻量命名元数据"
 - 创建：`tests/runtime-module-boundaries.test.js`
 - 修改：`tests/naming-data-boundaries.test.js`
 
-- [ ] **步骤 1：先写字符集合一致性测试**
+- [x] **步骤 1：先写字符集合一致性测试**
 
 在 `tests/naming-data-boundaries.test.js` 增加：
 
@@ -270,7 +270,7 @@ it('keeps the lightweight character index identical to the full data set', () =>
 });
 ```
 
-- [ ] **步骤 2：先写静态源码边界测试**
+- [x] **步骤 2：先写静态源码边界测试**
 
 新增 `tests/runtime-module-boundaries.test.js`，读取轻量路径源码并断言：
 
@@ -296,7 +296,7 @@ describe('runtime module boundaries', () => {
 });
 ```
 
-- [ ] **步骤 3：运行测试验证 RED**
+- [x] **步骤 3：运行测试验证 RED**
 
 ```bash
 npx vitest run tests/naming-data-boundaries.test.js tests/runtime-module-boundaries.test.js --maxWorkers=1 --reporter=dot
@@ -304,7 +304,7 @@ npx vitest run tests/naming-data-boundaries.test.js tests/runtime-module-boundar
 
 预期：FAIL，原因是字符索引尚不存在，`input-boundaries.js` 仍依赖完整 `CHARACTERS`。
 
-- [ ] **步骤 4：生成并写入精确的 8,847 字符索引**
+- [x] **步骤 4：生成并写入精确的 8,847 字符索引**
 
 先运行只读命令取得 canonical 顺序和分行文本：
 
@@ -323,7 +323,7 @@ export function isSupportedCharacter(value) {
 }
 ```
 
-- [ ] **步骤 5：让输入边界使用两个轻量谓词**
+- [x] **步骤 5：让输入边界使用两个轻量谓词**
 
 `input-boundaries.js` 改为：
 
@@ -351,7 +351,7 @@ export {
 
 校验分支分别调用 `isSupportedSurname(surname)` 与 `isSupportedCharacter(generationChar)`，原状态、错误 code 和中文文案保持不变。
 
-- [ ] **步骤 6：运行集合、输入与命局回归**
+- [x] **步骤 6：运行集合、输入与命局回归**
 
 ```bash
 npx vitest run tests/naming-data-boundaries.test.js tests/runtime-module-boundaries.test.js tests/input-safety.test.js tests/bazi-internals.test.js tests/true-solar-time.test.js --maxWorkers=1 --reporter=dot
@@ -359,7 +359,7 @@ npx vitest run tests/naming-data-boundaries.test.js tests/runtime-module-boundar
 
 预期：全部通过。
 
-- [ ] **步骤 7：提交字符索引边界**
+- [x] **步骤 7：提交字符索引边界**
 
 ```bash
 git add src/domain/supported-character-index.js src/domain/input-boundaries.js tests/naming-data-boundaries.test.js tests/runtime-module-boundaries.test.js
@@ -377,7 +377,7 @@ git commit -m "refactor(边界): 隔离命局预览数据依赖"
 - 修改：`tests/runtime-module-boundaries.test.js`
 - 修改：`tests/engine.test.js`
 
-- [ ] **步骤 1：写 preview runtime 一致性测试**
+- [x] **步骤 1：写 preview runtime 一致性测试**
 
 用一个完整输入和六个变体比较 `preview-runtime.analyzeProfile` 与现有同步 `naming-workflow.analyzeProfile`：未知时刻、23 点子时、真太阳时缺经度、复姓、未知姓氏和未知字辈。断言模块精确只导出 `analyzeProfile`，每个结果深度相等且不含 `namingStrategy`。
 
@@ -397,11 +397,11 @@ const BASE_PROFILE = {
 };
 ```
 
-- [ ] **步骤 2：写 naming runtime 一致性测试**
+- [x] **步骤 2：写 naming runtime 一致性测试**
 
 断言模块只导出 `compareName` 与 `generateNames`；代表性生成和带 `compareTargetNames: ['李清言']` 的比较结果分别与 `engine.js` 同步 API 深度相等。
 
-- [ ] **步骤 3：写源码依赖边界测试**
+- [x] **步骤 3：写源码依赖边界测试**
 
 在 `runtime-module-boundaries.test.js` 增加：
 
@@ -411,7 +411,7 @@ expect(previewSource).toContain('../domain/bazi/index.js');
 expect(previewSource).not.toMatch(/naming-workflow|generation|scoring|domain\/data|strokes/);
 ```
 
-- [ ] **步骤 4：运行测试验证 RED**
+- [x] **步骤 4：运行测试验证 RED**
 
 ```bash
 npx vitest run tests/preview-runtime.test.js tests/naming-runtime.test.js tests/runtime-module-boundaries.test.js --maxWorkers=1 --reporter=dot
@@ -419,7 +419,7 @@ npx vitest run tests/preview-runtime.test.js tests/naming-runtime.test.js tests/
 
 预期：FAIL，原因是两个 runtime 尚不存在。
 
-- [ ] **步骤 5：实现两个薄运行时**
+- [x] **步骤 5：实现两个薄运行时**
 
 `preview-runtime.js`：
 
@@ -433,11 +433,11 @@ export { calcBaziAnalysis as analyzeProfile } from '../domain/bazi/index.js';
 export { compareName, generateNames } from './naming-workflow.js';
 ```
 
-- [ ] **步骤 6：锁定同步引擎公开面**
+- [x] **步骤 6：锁定同步引擎公开面**
 
 在 `tests/engine.test.js` 增加 `Object.keys(engine).sort()` 精确列表，保持当前 23 个同步导出；不得把 Promise API 加入 `engine.js`。
 
-- [ ] **步骤 7：运行 runtime 与同步回归**
+- [x] **步骤 7：运行 runtime 与同步回归**
 
 ```bash
 npx vitest run tests/preview-runtime.test.js tests/naming-runtime.test.js tests/runtime-module-boundaries.test.js tests/engine.test.js tests/naming-workflow.test.js tests/generation-pipeline.test.js --maxWorkers=1 --reporter=dot
@@ -445,7 +445,7 @@ npx vitest run tests/preview-runtime.test.js tests/naming-runtime.test.js tests/
 
 预期：全部通过。
 
-- [ ] **步骤 8：提交运行时边界**
+- [x] **步骤 8：提交运行时边界**
 
 ```bash
 git add src/application/preview-runtime.js src/application/naming-runtime.js tests/preview-runtime.test.js tests/naming-runtime.test.js tests/runtime-module-boundaries.test.js tests/engine.test.js
@@ -459,7 +459,7 @@ git commit -m "refactor(运行时): 拆分分析与命名入口"
 - 创建：`src/application/async-calculation-service.js`
 - 创建：`tests/async-calculation-service.test.js`
 
-- [ ] **步骤 1：先写 loader 和错误契约测试**
+- [x] **步骤 1：先写 loader 和错误契约测试**
 
 测试至少覆盖：同 runtime 并发导入一次、成功后复用、底层 cached importer 拒绝后清空 Promise 并允许下一次注入成功、并发 importer 拒绝时两个调用与 getter 得到同一个错误实例、analysis importer 拒绝后同 document 不再调用且 naming 仍可加载、naming importer 拒绝后 analysis 仍可加载、新 factory 代表新 document 可重试、失败订阅收到锁存快照、领域函数抛出的 `RangeError` 原样透传。
 
@@ -473,7 +473,7 @@ const service = createAsyncCalculationService({
 });
 ```
 
-- [ ] **步骤 2：运行测试验证 RED**
+- [x] **步骤 2：运行测试验证 RED**
 
 ```bash
 npx vitest run tests/async-calculation-service.test.js --maxWorkers=1 --reporter=dot
@@ -481,7 +481,7 @@ npx vitest run tests/async-calculation-service.test.js --maxWorkers=1 --reporter
 
 预期：FAIL，服务模块尚不存在。
 
-- [ ] **步骤 3：实现 RuntimeLoadError 与 cached importer**
+- [x] **步骤 3：实现 RuntimeLoadError 与 cached importer**
 
 ```js
 export class RuntimeLoadError extends Error {
@@ -507,7 +507,7 @@ export function createCachedImporter(importer) {
 }
 ```
 
-- [ ] **步骤 4：实现独立 document 生命周期锁存**
+- [x] **步骤 4：实现独立 document 生命周期锁存**
 
 `createAsyncCalculationService()` 内部保存 `{ analysis: null, naming: null }`。每个公开异步方法先检查对应锁存；只有 importer 拒绝才包装并锁存 `RuntimeLoadError`，模块导出函数抛出的领域错误直接透传。
 
@@ -567,7 +567,7 @@ export function createAsyncCalculationService({
 
 文件末尾创建默认 service，并转发三个异步方法、`getRuntimeLoadFailure()` 与 `subscribeRuntimeLoadFailures()`。订阅只通知首次锁存，不提供同页清除 API；route 变化不得清空镜像。
 
-- [ ] **步骤 5：运行服务测试验证 GREEN**
+- [x] **步骤 5：运行服务测试验证 GREEN**
 
 ```bash
 npx vitest run tests/async-calculation-service.test.js tests/preview-runtime.test.js tests/naming-runtime.test.js --maxWorkers=1 --reporter=dot
@@ -575,7 +575,7 @@ npx vitest run tests/async-calculation-service.test.js tests/preview-runtime.tes
 
 预期：全部通过。
 
-- [ ] **步骤 6：提交异步服务**
+- [x] **步骤 6：提交异步服务**
 
 ```bash
 git add src/application/async-calculation-service.js tests/async-calculation-service.test.js
@@ -591,11 +591,11 @@ git commit -m "feat(运行时): 添加异步计算服务"
 - 创建：`tests/analysis-key.test.js`
 - 创建：`tests/preview-controller.test.js`
 
-- [ ] **步骤 1：先写 analysis key 测试**
+- [x] **步骤 1：先写 analysis key 测试**
 
 断言 key 只受 `surname`、`gender`、`birthDate`、`birthHour`、`useTrueSolarTime`、`birthLongitude`、`generationChar` 影响；`style`、`count`、`originalName`、`ancestorNames`、省市变化不改变 key；规范化前后等价输入产生同一 key；缓存 analysis 只有 key 相同时可复用。
 
-- [ ] **步骤 2：运行 key 测试验证 RED**
+- [x] **步骤 2：运行 key 测试验证 RED**
 
 ```bash
 npx vitest run tests/analysis-key.test.js --maxWorkers=1 --reporter=dot
@@ -603,7 +603,7 @@ npx vitest run tests/analysis-key.test.js --maxWorkers=1 --reporter=dot
 
 预期：FAIL，原因是 `analysis-key.js` 尚不存在。
 
-- [ ] **步骤 3：实现 analysis key**
+- [x] **步骤 3：实现 analysis key**
 
 ```js
 import { normalizeProfile } from './profile.js';
@@ -629,7 +629,7 @@ export function analysisMatchesProfile(analysis, profile) {
 }
 ```
 
-- [ ] **步骤 4：先写预览控制器测试**
+- [x] **步骤 4：先写预览控制器测试**
 
 使用可注入 timer、`analyzeProfileAsync` 和 `getRuntimeLoadFailure` 覆盖：
 
@@ -641,7 +641,7 @@ export function analysisMatchesProfile(analysis, profile) {
 - `cancelPending()` 清 timer 并使 in-flight 失效；只把尚未完成的 debounce/loading 转回 idle，保留稳定的 `ready`、`domain-error` 与 `load-error`。
 - `analyzeProfileAsync` 以普通 `Error` 或 `RangeError` 拒绝时发布 `domain-error` 和原始文案，不写 runtime 锁存，也不会停留在 `loading`。
 
-- [ ] **步骤 5：运行控制器测试验证 RED**
+- [x] **步骤 5：运行控制器测试验证 RED**
 
 ```bash
 npx vitest run tests/preview-controller.test.js --maxWorkers=1 --reporter=dot
@@ -649,7 +649,7 @@ npx vitest run tests/preview-controller.test.js --maxWorkers=1 --reporter=dot
 
 预期：FAIL，原因是 `preview-controller.js` 尚不存在。
 
-- [ ] **步骤 6：实现预览控制器固定接口**
+- [x] **步骤 6：实现预览控制器固定接口**
 
 ```js
 createPreviewController({
@@ -678,7 +678,7 @@ createPreviewController({
 
 `cancelPending()` 清 timer、递增 request id 并使 in-flight Promise 失效。当前 phase 为 debounce 对应的 idle 或 `loading` 时回到干净 idle；已经稳定的 `ready`、`domain-error`、`load-error` 原样保留。`dispose()` 在此基础上设置 disposed。
 
-- [ ] **步骤 7：运行 key 与控制器测试**
+- [x] **步骤 7：运行 key 与控制器测试**
 
 ```bash
 npx vitest run tests/analysis-key.test.js tests/preview-controller.test.js tests/async-calculation-service.test.js --maxWorkers=1 --reporter=dot
@@ -686,7 +686,7 @@ npx vitest run tests/analysis-key.test.js tests/preview-controller.test.js tests
 
 预期：全部通过。
 
-- [ ] **步骤 8：提交预览协调层**
+- [x] **步骤 8：提交预览协调层**
 
 ```bash
 git add src/domain/analysis-key.js src/application/preview-controller.js tests/analysis-key.test.js tests/preview-controller.test.js
@@ -700,7 +700,7 @@ git commit -m "feat(预览): 添加键控异步协调器"
 - 创建：`src/application/explicit-operation-controller.js`
 - 创建：`tests/explicit-operation-controller.test.js`
 
-- [ ] **步骤 1：写失败的 controller 测试**
+- [x] **步骤 1：写失败的 controller 测试**
 
 测试必须证明：
 
@@ -710,7 +710,7 @@ git commit -m "feat(预览): 添加键控异步协调器"
 - 已锁存 runtime 不进入 busy、不调用 calculate，只调用 fail。
 - 同时只允许一个 active operation。
 
-- [ ] **步骤 2：运行 controller 测试验证 RED**
+- [x] **步骤 2：运行 controller 测试验证 RED**
 
 ```bash
 npx vitest run tests/explicit-operation-controller.test.js --maxWorkers=1 --reporter=dot
@@ -718,7 +718,7 @@ npx vitest run tests/explicit-operation-controller.test.js --maxWorkers=1 --repo
 
 预期：FAIL，原因是 controller 尚不存在。
 
-- [ ] **步骤 3：实现 waitForPaint**
+- [x] **步骤 3：实现 waitForPaint**
 
 ```js
 import { nextTick } from 'vue';
@@ -732,13 +732,13 @@ export async function waitForPaint({
 }
 ```
 
-- [ ] **步骤 4：实现 operation token**
+- [x] **步骤 4：实现 operation token**
 
 创建 `createOperationController({ setBusy, waitForPaintFn, getRuntimeLoadFailure })`，返回 `run()` 与 `cancel()`。`run({ kind, runtime, before, calculate, commit, fail })` 的固定顺序为：锁存 guard、active guard、递增 token、写 busy、执行 before、等待可绘制帧、调用 calculate、仅当前 token commit/fail、仅当前 token 清 busy。
 
 route 取消和组件卸载调用 `cancel()`；cancel 必须立即递增 token、清 active 和 busy，但不尝试中止已经开始的 import 或同步计算。
 
-- [ ] **步骤 5：运行 controller 测试**
+- [x] **步骤 5：运行 controller 测试**
 
 ```bash
 npx vitest run tests/explicit-operation-controller.test.js --maxWorkers=1 --reporter=dot
@@ -746,7 +746,7 @@ npx vitest run tests/explicit-operation-controller.test.js --maxWorkers=1 --repo
 
 预期：全部通过。
 
-- [ ] **步骤 6：提交显式动作协调层**
+- [x] **步骤 6：提交显式动作协调层**
 
 ```bash
 git add src/application/explicit-operation-controller.js tests/explicit-operation-controller.test.js
@@ -764,13 +764,13 @@ git commit -m "feat(交互): 添加显式动作协调器"
 - 测试：`tests/e2e/input-safety.spec.js`
 - 创建：`tests/e2e/performance-loading.spec.js`
 
-- [ ] **步骤 1：先更新首页 E2E 预期**
+- [x] **步骤 1：先更新首页 E2E 预期**
 
 在现有 E2E 中增加稳定 selector 和行为断言：初次挂载命局概览为 idle；完成有效编辑后才出现命局；非 key 的 style/count 编辑不清除已显示命局；显式动作期间主按钮 disabled 且页面主区域 `aria-busy="true"`。
 
 同时先创建 `performance-loading.spec.js` 的行为版 RED：使用 fresh context 和 `page.on('request')`，以临时稳定前缀 `/assets/data-`、`/assets/preview-runtime-`、`/assets/naming-runtime-` 观察资源。先覆盖：首页初始无 data 且无自动预览、有效编辑后 preview 不带 data、生成才请求 data；analysis/naming chunk 首次 503 后出现持久 reload 命令；deferred runtime 请求期间 disabled/`aria-busy`，导航后迟到结果不提交。任务 11 再把临时前缀替换为 manifest + audit 精确定位。
 
-- [ ] **步骤 2：运行首页与网络测试验证 RED**
+- [x] **步骤 2：运行首页与网络测试验证 RED**
 
 ```bash
 npm run build
@@ -779,7 +779,7 @@ npx playwright test tests/e2e/performance-loading.spec.js tests/e2e/naming-workf
 
 预期：FAIL，至少因为当前首屏请求 data、mount 自动计算命局、没有独立 runtime chunk、没有持久 reload 命令和 busy 状态。失败必须来自这些缺失行为，而不是 selector 或语法错误。
 
-- [ ] **步骤 3：把 HomeView 改为控制器驱动**
+- [x] **步骤 3：把 HomeView 改为控制器驱动**
 
 修改 props：
 
@@ -798,7 +798,7 @@ emits 增加 `reload-page`。删除静态 `engine.js` 导入和 mount 立即 `ru
 
 命局区域增加 `aria-busy`、idle 文案、持久 load-error 和 `data-testid="reload-runtime"` 的“重新加载页面”按钮。表单内容放入 `fieldset :disabled="operationBusy"`，首页生成按钮额外受 `namingLoadError` 禁用，直接对比额外受 `analysisLoadError || previewPhase === 'load-error'` 禁用。
 
-- [ ] **步骤 4：让 App 成为唯一显式动作协调点**
+- [x] **步骤 4：让 App 成为唯一显式动作协调点**
 
 删除 `engine.js` 静态导入，改为：
 
@@ -824,7 +824,7 @@ import { createOperationController } from './application/explicit-operation-cont
 
 六个现有同步入口全部改为 `operationController.run()`：首页生成、直接对比、工作台重新生成、数量变更、最近记录重算、正式对比。所有 raw profile、selectedNames、manual names 和 preferences 必须在第一个 await 前快照。
 
-- [ ] **步骤 5：锁定一次性提交与失败行为**
+- [x] **步骤 5：锁定一次性提交与失败行为**
 
 每个动作的 `before` 都递增 `previewCancellationEpoch`，只取消尚未完成的 debounce/loading，并清除与新输入不一致的 `compareResult`；已经稳定的 ready/domain-error/load-error 不被无条件清空。calculate 阶段不得 patch store。成功 commit 一次性写入现有字段。快速对比成功必须同时 patch `analysis`：
 
@@ -838,11 +838,11 @@ patch({
 
 `RuntimeLoadError` 只更新失败镜像、持久错误与辅助 toast；领域失败保持现有文案。不论哪种失败，都不得写入 profile、recent、names、compareResult 或导航。
 
-- [ ] **步骤 6：实现当前视图整体输入锁定**
+- [x] **步骤 6：实现当前视图整体输入锁定**
 
 `<main>` 在 operation active 时设置 `inert` 与 `aria-busy="true"`，作为整体交互保险；它不能替代原生 disabled。Home fieldset 和两个命令按钮必须有真实 disabled 属性。sidebar nav 位于 main 外继续可用；最近推演按钮单独设置 `:disabled="operationBusy || Boolean(namingLoadError)"`。
 
-- [ ] **步骤 7：运行单元、构建与首页回归**
+- [x] **步骤 7：运行单元、构建与首页回归**
 
 ```bash
 npx vitest run tests/analysis-key.test.js tests/preview-controller.test.js tests/explicit-operation-controller.test.js tests/async-calculation-service.test.js --maxWorkers=1 --reporter=dot
@@ -852,7 +852,7 @@ npx playwright test tests/e2e/performance-loading.spec.js tests/e2e/naming-workf
 
 预期：全部通过；构建可以保留尚未加入正式 bundle gate 的大块警告。
 
-- [ ] **步骤 8：提交首页与全局异步流程**
+- [x] **步骤 8：提交首页与全局异步流程**
 
 ```bash
 git add src/App.vue src/views/HomeView.vue src/style.css tests/e2e/performance-loading.spec.js tests/e2e/naming-workflow.spec.js tests/e2e/input-safety.spec.js
@@ -872,7 +872,7 @@ git commit -m "feat(交互): 接入异步预览与命名动作"
 - 修改：`tests/e2e/naming-workflow.spec.js`
 - 修改：`tests/e2e/performance-loading.spec.js`
 
-- [ ] **步骤 1：先写结果失效与数量草稿 E2E**
+- [x] **步骤 1：先写结果失效与数量草稿 E2E**
 
 增加断言：
 
@@ -882,7 +882,7 @@ git commit -m "feat(交互): 接入异步预览与命名动作"
 - 工作台数量改为 40 时，在异步动作期间 select 显示 40；领域失败和 naming load-error 后都恢复已提交数量，成功时最终显示 40。
 - 在 fresh `/#compare` context、尚未加载 naming runtime 时修改主偏好、次偏好和权重，断言 naming runtime 与 naming-data 请求数仍为 0；只有点击正式提交后才加载。
 
-- [ ] **步骤 2：运行结果失效与数量测试验证 RED**
+- [x] **步骤 2：运行结果失效与数量测试验证 RED**
 
 ```bash
 npm run build
@@ -891,11 +891,11 @@ npx playwright test tests/e2e/compare-export.spec.js tests/e2e/naming-workflow.s
 
 预期：FAIL，原因是旧结果不会在全部输入/目标变化后失效、数量失败后没有显式恢复、忙时控件没有真实 disabled，或 fresh 深链行为不符合断言。
 
-- [ ] **步骤 3：实现 Workshop 本地 draftCount**
+- [x] **步骤 3：实现 Workshop 本地 draftCount**
 
 `WorkshopView.vue` 增加 `draftCount` ref，watch `props.profile.count` 同步成功提交值；另 watch `operationBusy` 的 `true -> false` 转换，并无条件把 draft 重置为当前 `props.profile.count`。这样成功时使用新 prop，领域失败或 load-error 时回滚到旧 prop。数量选择先更新 draft 再 emit。增加 `operationBusy`、`namingLoadError` props 和 reload emit；生成及数量入口显式 disabled。
 
-- [ ] **步骤 4：实现 Compare 输入分类与持久错误**
+- [x] **步骤 4：实现 Compare 输入分类与持久错误**
 
 `CompareView.vue` 增加 `operationBusy`、`namingLoadError` props，以及 `invalidate-result`、`reload-page` emits。表单事件委托只对以下 name 清除结果：
 
@@ -919,13 +919,13 @@ const CALCULATION_INPUTS = new Set([
 
 `comparePreference`、`compareSecondaryPreference`、`comparePreferenceMix` 不在集合中。它们的 handler 只 patch 展示偏好，不调用 operation controller；fresh 深链网络断言锁定这一点。Compare 表单内容放入 `fieldset :disabled="operationBusy"`；naming load-error 显示持久 reload 命令，并额外禁用正式提交。
 
-- [ ] **步骤 5：统一候选集合变化后的失效和真实 disabled**
+- [x] **步骤 5：统一候选集合变化后的失效和真实 disabled**
 
 App 的 `onShortlist`、`onToggleSelect`、`onUseCompare`、`onRemoveSelected`、`onCompareSelected` 及手工名字更新均 patch `compareResult: null` 并清空 `compareError`。
 
 `NameCard.vue` 接受 `disabled` prop，并把它绑定到朗读、checkbox、收藏、移除和拿去对比的全部原生控件。Workshop 在 busy 时禁用数量、搜索、筛选、精选、导出、生成、对比已选以及所有 NameCard 操作；naming 锁存只禁用数量、生成和最近记录重算，不冻结已有结果筛选。`CompareResult.vue` 接受 `disabled` prop并绑定打印/导出按钮。保留 `<main inert>` 作为额外保险，但 E2E 必须用 `toBeDisabled()` 验证关键原生控件。
 
-- [ ] **步骤 6：运行对比与工作台回归**
+- [x] **步骤 6：运行对比与工作台回归**
 
 ```bash
 npm run build
@@ -934,7 +934,7 @@ npx playwright test tests/e2e/compare-export.spec.js tests/e2e/naming-workflow.s
 
 预期：全部通过，旧结果不会在输入或目标变化后继续导出。
 
-- [ ] **步骤 7：提交异步页面状态**
+- [x] **步骤 7：提交异步页面状态**
 
 ```bash
 git add src/App.vue src/views/WorkshopView.vue src/views/CompareView.vue src/components/NameCard.vue src/components/CompareResult.vue tests/e2e/compare-export.spec.js tests/e2e/naming-workflow.spec.js tests/e2e/input-safety.spec.js tests/e2e/performance-loading.spec.js
@@ -948,7 +948,7 @@ git commit -m "fix(交互): 锁定异步结果与失效边界"
 - 修改：`vite.config.js`
 - 创建：`tests/vite-config.test.js`
 
-- [ ] **步骤 1：先写跨平台分块分类测试**
+- [x] **步骤 1：先写跨平台分块分类测试**
 
 覆盖 POSIX、Windows、查询参数、`wuge-data.js` 排除和 lunar 包目录：
 
@@ -962,7 +962,7 @@ expect(classifyManualChunk('/repo/node_modules/lunar-javascript/index.js')).toBe
 
 用 synthetic `OutputChunk` 调用 plugin hook，断言 `.vite/bundle-audit.json` 只含项目相对模块路径，不含 `/Users/`、盘符或 `../`。
 
-- [ ] **步骤 2：运行测试验证 RED**
+- [x] **步骤 2：运行测试验证 RED**
 
 ```bash
 npx vitest run tests/vite-config.test.js --maxWorkers=1 --reporter=dot
@@ -970,7 +970,7 @@ npx vitest run tests/vite-config.test.js --maxWorkers=1 --reporter=dot
 
 预期：FAIL，当前 config 没有导出 helper，且分类仍会误命中 `wuge-data.js`。
 
-- [ ] **步骤 3：实现可测试 helper**
+- [x] **步骤 3：实现可测试 helper**
 
 ```js
 export function normalizeModuleId(id) {
@@ -987,7 +987,7 @@ export function classifyManualChunk(id) {
 
 实现 `projectRelativeId()` 和 `createBundleAuditPlugin()`；`generateBundle` 输出每个 chunk 的 `fileName`、`name`、`isEntry`、`isDynamicEntry`、`imports`、`dynamicImports`、`modules`。
 
-- [ ] **步骤 4：启用 manifest 与同制品 audit**
+- [x] **步骤 4：启用 manifest 与同制品 audit**
 
 `vite.config.js` 设置：
 
@@ -1001,7 +1001,7 @@ build: {
 }
 ```
 
-- [ ] **步骤 5：运行 config 测试与构建**
+- [x] **步骤 5：运行 config 测试与构建**
 
 ```bash
 npx vitest run tests/vite-config.test.js --maxWorkers=1 --reporter=dot
@@ -1012,7 +1012,7 @@ test -f dist/.vite/bundle-audit.json
 
 预期：全部退出 0，audit 不泄露绝对路径。
 
-- [ ] **步骤 6：提交构建审计配置**
+- [x] **步骤 6：提交构建审计配置**
 
 ```bash
 git add vite.config.js tests/vite-config.test.js
@@ -1031,7 +1031,7 @@ git commit -m "build(分块): 输出同制品依赖审计"
 - 验证：`playwright.config.js`
 - 修改：`README.md`
 
-- [ ] **步骤 1：先写闭包 helper 与 release gate 测试**
+- [x] **步骤 1：先写闭包 helper 与 release gate 测试**
 
 `tests/bundle-boundaries.test.js` 用 synthetic chunk 图测试静态闭包去重、动态可达和逐文件 gzip 求和。`release-gates.test.js` 先改为期望：
 
@@ -1045,7 +1045,7 @@ expect(playwrightConfig.webServer.command).not.toMatch(/\bbuild\b|test:e2e/);
 
 CI 期望顺序为 build、bundle、直接 `npx playwright test`、upload。
 
-- [ ] **步骤 2：运行测试验证 RED**
+- [x] **步骤 2：运行测试验证 RED**
 
 ```bash
 npx vitest run tests/bundle-boundaries.test.js tests/release-gates.test.js --maxWorkers=1 --reporter=dot
@@ -1053,7 +1053,7 @@ npx vitest run tests/bundle-boundaries.test.js tests/release-gates.test.js --max
 
 预期：FAIL，脚本、package 命令和 bundle CI step 尚不存在。
 
-- [ ] **步骤 3：实现实际 dist 验证器**
+- [x] **步骤 3：实现实际 dist 验证器**
 
 脚本读取：
 
@@ -1070,7 +1070,7 @@ dist/assets/*
 
 每个失败消息必须包含实际 chunk、模块路径或字节数；成功打印入口 gzip 字节数和 runtime/data chunk 文件名。
 
-- [ ] **步骤 4：更新 package、CI 和 release gate**
+- [x] **步骤 4：更新 package、CI 和 release gate**
 
 package scripts：
 
@@ -1096,11 +1096,11 @@ CI：
 
 保留现有权限、job 依赖和 upload 条件不变。
 
-- [ ] **步骤 5：同步 README 命令语义**
+- [x] **步骤 5：同步 README 命令语义**
 
 在开发命令中加入 `npm run verify:bundle`，并说明 `npm run test:e2e` 会先生产构建、执行 bundle gate，再启动 preview-only Playwright。不要把历史计划改写成当前实现说明。
 
-- [ ] **步骤 6：运行 build 与 bundle gate**
+- [x] **步骤 6：运行 build 与 bundle gate**
 
 ```bash
 npx vitest run tests/bundle-boundaries.test.js tests/release-gates.test.js tests/vite-config.test.js --maxWorkers=1 --reporter=dot
@@ -1110,7 +1110,7 @@ npm run verify:bundle
 
 预期：全部通过，入口静态 gzip 不高于 220 KiB；完整 naming-data 动态 chunk 的大块警告可以保留。
 
-- [ ] **步骤 7：提交 bundle 与 CI 门禁**
+- [x] **步骤 7：提交 bundle 与 CI 门禁**
 
 ```bash
 git add scripts/verify-bundle-boundaries.mjs tests/bundle-boundaries.test.js package.json .github/workflows/ci.yml tests/release-gates.test.js README.md
@@ -1125,7 +1125,7 @@ git commit -m "test(性能): 锁定首屏分块边界"
 - 修改：`tests/e2e/performance-loading.spec.js`
 - 修改：`tests/e2e/helpers/app.js`
 
-- [ ] **步骤 1：实现制品定位 helper**
+- [x] **步骤 1：实现制品定位 helper**
 
 helper 在测试模块初始化时读取 manifest 和 audit，通过源码模块精确定位：
 
@@ -1136,27 +1136,27 @@ helper 在测试模块初始化时读取 manifest 和 audit，通过源码模块
 
 对外提供 `bundleAssets`、`trackAssetRequests(page)`、`resourceWasRequested(page, fileName)` 和 `routeFirstFailure(page, fileName)`。请求监听必须在 `goto` 前安装，Resource Timing buffer 扩大到 2,000。
 
-- [ ] **步骤 2：把首页行为断言改为制品精确断言**
+- [x] **步骤 2：把首页行为断言改为制品精确断言**
 
 显式创建新 BrowserContext。断言 networkidle 和超过 300 ms 后仍无 analysis/naming-data/strokes；有效编辑后 analysis runtime 到达且命局可见，仍无 naming-data；提交生成后 naming runtime 与 naming-data 到达且工作台结果可用。
 
-- [ ] **步骤 3：精确化首页直接对比和深链场景**
+- [x] **步骤 3：精确化首页直接对比和深链场景**
 
 第二个 context 覆盖首页有效编辑、直接对比、正式对比；进入对比页前无 naming-data，正式提交后才加载。第三个 context 直接打开 `/#compare`，初始无 naming-data，正式提交后加载。
 
-- [ ] **步骤 4：精确化 analysis 失败锁存与 reload 场景**
+- [x] **步骤 4：精确化 analysis 失败锁存与 reload 场景**
 
 首次 analysis chunk route 返回 503。断言持久 reload 命令、继续 key 编辑不产生第二个 analysis 请求、直接对比 disabled、生成入口未被连带禁用。点击 reload 后，新 document 在再次编辑前保持 idle 且无 analysis/naming-data/strokes；再次有效编辑后预览成功。
 
-- [ ] **步骤 5：精确化 naming 失败锁存与 reload 场景**
+- [x] **步骤 5：精确化 naming 失败锁存与 reload 场景**
 
 先成功预览，再让首次 naming runtime 请求失败。断言 profile/recent/names/route 不变、busy 清除、naming 入口继续 disabled、analysis key 编辑仍能更新预览、同 document 不再请求 naming runtime。reload 后重新填写并生成成功。
 
-- [ ] **步骤 6：精确化 deferred route 的 busy、取消和迟到失败场景**
+- [x] **步骤 6：精确化 deferred route 的 busy、取消和迟到失败场景**
 
 延迟 runtime 请求，使用 `page.on('request')` 判断请求开始和按钮 disabled；通过 sidebar 导航后释放成功响应，断言迟到结果不写 store、不自动导航。另一路由取消场景在导航后让 importer 返回失败，断言 service 订阅仍使之后挂载的相关视图立即显示持久错误并禁用入口、同 runtime 不产生第二次 importer 请求、另一个 runtime 仍可用。热缓存动作断言主区域至少一个动画帧保持 `aria-busy="true"`。
 
-- [ ] **步骤 7：运行聚焦性能 E2E**
+- [x] **步骤 7：运行聚焦性能 E2E**
 
 ```bash
 npm run build
@@ -1166,7 +1166,7 @@ npx playwright test tests/e2e/performance-loading.spec.js --workers=1 --reporter
 
 预期：五个资源阶段和 deferred route 场景全部通过。
 
-- [ ] **步骤 8：提交真实网络门禁**
+- [x] **步骤 8：提交真实网络门禁**
 
 ```bash
 git add tests/e2e/helpers/bundle.js tests/e2e/helpers/app.js tests/e2e/performance-loading.spec.js
@@ -1181,7 +1181,7 @@ git commit -m "test(性能): 覆盖运行时加载时序"
 - 更新：`docs/superpowers/plans/2026-07-27-performance-critical-path.md`
 - 清理：`.worktrees/codex/performance-and-surname-boundaries`
 
-- [ ] **步骤 1：运行研究门禁与全量 Vitest**
+- [x] **步骤 1：运行研究门禁与全量 Vitest**
 
 ```bash
 npm run test:evidence
@@ -1190,7 +1190,7 @@ npx vitest run --maxWorkers=1 --reporter=dot
 
 预期：研究证据门禁状态不变，全部 Vitest 通过。
 
-- [ ] **步骤 2：构建并验证 bundle**
+- [x] **步骤 2：构建并验证 bundle**
 
 ```bash
 npm run build
@@ -1199,7 +1199,7 @@ npm run verify:bundle
 
 预期：构建和十项 bundle 断言通过；入口静态 gzip 不高于 220 KiB，完整动态字库警告明确保留。
 
-- [ ] **步骤 3：运行完整浏览器回归**
+- [x] **步骤 3：运行完整浏览器回归**
 
 ```bash
 npx playwright test --reporter=line
@@ -1207,7 +1207,7 @@ npx playwright test --reporter=line
 
 预期：全部 Playwright 测试通过，包含既有命名、比较、导出、农历、输入安全、可访问性和新的性能网络场景。
 
-- [ ] **步骤 4：运行依赖与差异检查**
+- [x] **步骤 4：运行依赖与差异检查**
 
 ```bash
 npm audit --audit-level=moderate
@@ -1217,11 +1217,11 @@ git status --short
 
 预期：audit 和 diff check 退出 0；工作树只有计划勾选或明确待提交的文档更新。
 
-- [ ] **步骤 5：请求两阶段独立审查**
+- [x] **步骤 5：请求两阶段独立审查**
 
 第一轮按规格逐条检查加载契约、runtime 独立性、失败锁存、同一制品和非目标；第二轮按代码质量检查竞态、迟到写入、错误分类、测试误报和绝对路径泄露。Critical 或 Important 必须修复并重新执行受影响验证。
 
-- [ ] **步骤 6：记录实际结果并提交计划状态**
+- [x] **步骤 6：记录实际结果并提交计划状态**
 
 把每项任务复选框和最终命令结果更新到本计划，提交：
 
@@ -1229,6 +1229,17 @@ git status --short
 git add docs/superpowers/plans/2026-07-27-performance-critical-path.md
 git commit -m "docs(性能): 记录关键路径验证结果"
 ```
+
+### 合并前验证结果
+
+- 研究证据门禁：`84/84` 通过。
+- 全量 Vitest：43 个测试文件、`589/589` 通过。
+- 生产构建与 bundle gate：通过；入口静态闭包 gzip 为 `173,774` 字节，低于 `225,280` 字节预算。
+- 全量 Playwright：`31/31` 通过，包含 12 个真实制品加载时序与失败恢复场景。
+- 依赖与差异检查：`npm audit --audit-level=moderate` 为 0 个漏洞，`git diff --check` 通过。
+- 两阶段审查：质量审查未发现 Critical/Important；规格审查发现省市清空经度后旧预览未失效，已由 `56806ac` 修复并增加省份、城市两条 E2E，增量规格与质量复审均为 PASS。
+- 非目标保持不变：本次验证不证明历法或传统规则正确，不解除 `baseline-exit-report`，也不实现 legacy-independent Alpha 核心、字库压缩/分片、Worker 或路由拆包。
+- 合并前尚未完成：步骤 7 的本地 `main` 合并复验、步骤 8 的旧 worktree/分支清理、步骤 9 的推送与 GitHub Pages 在线制品验证。
 
 - [ ] **步骤 7：合并到本地 main 并复验**
 
