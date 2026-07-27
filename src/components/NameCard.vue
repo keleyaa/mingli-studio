@@ -4,7 +4,8 @@
       <div>
         <h2>
           {{ name.fullName }}
-          <button type="button" class="speak-btn" @click="speak" aria-label="朗读名字" title="朗读">🔊</button>
+          <button type="button" class="speak-btn" @click="speak" :disabled="disabled"
+            aria-label="朗读名字" title="朗读">🔊</button>
         </h2>
         <p v-html="colorElementsInText(name.note)"></p>
       </div>
@@ -37,14 +38,14 @@
     <p v-if="name.scoringModel?.note" class="score-model">{{ name.scoringModel.note }}</p>
     <div class="card-actions">
       <label v-if="!fromFavorite" class="select-name">
-        <input type="checkbox" :checked="isSelected" @change="$emit('toggle-select', name)" />
+        <input type="checkbox" :checked="isSelected" :disabled="disabled" @change="$emit('toggle-select', name)" />
         <span>加入对比</span>
       </label>
-      <button type="button" @click="$emit('toggle-favorite', name)">
+      <button type="button" :disabled="disabled" @click="$emit('toggle-favorite', name)">
         {{ isFavorite ? '已收藏' : '收藏' }}
       </button>
-      <button v-if="fromFavorite" type="button" @click="$emit('remove-favorite', name)">移除</button>
-      <button v-else type="button" @click="$emit('use-compare', name)">拿去对比</button>
+      <button v-if="fromFavorite" type="button" :disabled="disabled" @click="$emit('remove-favorite', name)">移除</button>
+      <button v-else type="button" :disabled="disabled" @click="$emit('use-compare', name)">拿去对比</button>
     </div>
   </article>
 </template>
@@ -59,7 +60,8 @@ const props = defineProps({
   name: { type: Object, required: true },
   isFavorite: { type: Boolean, default: false },
   isSelected: { type: Boolean, default: false },
-  fromFavorite: { type: Boolean, default: false }
+  fromFavorite: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false }
 });
 
 defineEmits(['toggle-favorite', 'toggle-select', 'use-compare', 'remove-favorite']);
@@ -85,6 +87,7 @@ const yongJiChips = computed(() => {
 });
 
 function speak() {
+  if (props.disabled) return;
   const text = props.name.fullName;
   if (!text || typeof speechSynthesis === 'undefined') return;
   const utt = new SpeechSynthesisUtterance(text);

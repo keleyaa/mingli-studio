@@ -1,9 +1,11 @@
 <template>
   <section class="workspace compare-workspace">
     <div class="compare-layout">
-      <form class="panel form-panel compare-form" @submit.prevent="submit">
-        <div class="section-title"><h1>原名对比</h1></div>
-        <div class="form-grid">
+      <form class="panel form-panel compare-form" @submit.prevent="submit"
+        @input="onCalculationInput" @change="onCalculationInput">
+        <fieldset :disabled="operationBusy">
+          <div class="section-title"><h1>原名对比</h1></div>
+          <div class="form-grid">
           <label for="cv-surname"><span>姓氏</span><input id="cv-surname" name="surname" v-model="surname" required aria-required="true" /></label>
           <label for="cv-original"><span>原名</span><input id="cv-original" name="originalName" v-model="originalName" placeholder="填写当前使用名" required aria-required="true" /></label>
           <div role="group" aria-labelledby="cv-birthdate-label">
@@ -82,30 +84,37 @@
                 data-testid="compare-preference-mix" />
             </div>
           </label>
-        </div>
-        <!-- Selected names from workshop -->
-        <section v-if="selectedNames.length" class="selected-compare" data-testid="selected-compare">
-          <span>待对比推荐名</span>
-          <div class="selected-name-list">
-            <div v-for="name in selectedNames" :key="name.fullName">
-              <strong>{{ name.fullName }}</strong>
-              <button type="button" @click="$emit('remove-selected', name)">移除</button>
-            </div>
           </div>
-        </section>
-        <label for="cv-manual" class="manual-compare">
-          <span>外部名字</span>
-          <textarea id="cv-manual" name="manualCompareNames" :value="manualCompareNames"
-            @input="e => $emit('update:manualCompareNames', e.target.value)"
-            data-testid="manual-compare-names"
-            placeholder="输入待验证名字，可一行一个；括号内备用字会自动展开"></textarea>
-        </label>
-        <div class="actions">
-          <button class="primary" type="submit" data-testid="compare-button">开始对比</button>
+          <!-- Selected names from workshop -->
+          <section v-if="selectedNames.length" class="selected-compare" data-testid="selected-compare">
+            <span>待对比推荐名</span>
+            <div class="selected-name-list">
+              <div v-for="name in selectedNames" :key="name.fullName">
+                <strong>{{ name.fullName }}</strong>
+                <button type="button" @click="$emit('remove-selected', name)">移除</button>
+              </div>
+            </div>
+          </section>
+          <label for="cv-manual" class="manual-compare">
+            <span>外部名字</span>
+            <textarea id="cv-manual" name="manualCompareNames" :value="manualCompareNames"
+              @input="e => $emit('update:manualCompareNames', e.target.value)"
+              data-testid="manual-compare-names"
+              placeholder="输入待验证名字，可一行一个；括号内备用字会自动展开"></textarea>
+          </label>
+          <div class="actions">
+            <button class="primary" type="submit" :disabled="operationBusy || !!namingLoadError"
+              data-testid="compare-button">开始对比</button>
+          </div>
+        </fieldset>
+        <div v-if="namingLoadError" class="runtime-load-error" role="alert">
+          <p>{{ namingLoadError }}</p>
+          <button type="button" data-testid="reload-naming-runtime" @click="$emit('reload-page')">重新加载页面</button>
         </div>
       </form>
       <section class="panel compare-output" data-testid="compare-output">
-        <CompareResult v-if="compareResult" :result="enrichedResult" @print="doPrint" @export="doExport" @export-final="doExportFinal" />
+        <CompareResult v-if="compareResult" :result="enrichedResult" :disabled="operationBusy"
+          @print="doPrint" @export="doExport" @export-final="doExportFinal" />
         <div v-else class="empty">{{ compareError || '填写原名后开始对比。' }}</div>
       </section>
     </div>
@@ -118,6 +127,7 @@
           :name="name"
           :is-favorite="isFavorite(name)"
           :is-selected="isSelected(name)"
+          :disabled="operationBusy"
           @toggle-favorite="$emit('toggle-favorite', $event)"
           @toggle-select="$emit('toggle-select', $event)"
           @use-compare="$emit('use-compare', $event)"
@@ -147,14 +157,27 @@ const props = defineProps({
   compareError: { type: String, default: '' },
   comparePreference: { type: String, default: 'balanced' },
   compareSecondaryPreference: { type: String, default: 'none' },
-  comparePreferenceMix: { type: Number, default: 70 }
+  comparePreferenceMix: { type: Number, default: 70 },
+  operationBusy: { type: Boolean, default: false },
+  namingLoadError: { type: String, default: '' }
 });
 
 const emit = defineEmits([
   'submit', 'update:manualCompareNames',
   'update:comparePreference', 'update:compareSecondaryPreference', 'update:comparePreferenceMix',
-  'toggle-favorite', 'toggle-select', 'use-compare', 'remove-selected', 'toast'
+  'toggle-favorite', 'toggle-select', 'use-compare', 'remove-selected', 'toast',
+  'invalidate-result', 'reload-page'
 ]);
+
+const CALCULATION_INPUTS = new Set([
+  'surname', 'originalName', 'birthYear', 'birthMonth', 'birthDay', 'birthHour',
+  'useTrueSolarTime', 'birthProvince', 'birthCity', 'birthLongitude', 'gender',
+  'style', 'manualCompareNames'
+]);
+
+function onCalculationInput(event) {
+  if (CALCULATION_INPUTS.has(event.target?.name)) emit('invalidate-result');
+}
 
 const styleEntries = computed(() => Object.entries(STYLE_LABELS));
 

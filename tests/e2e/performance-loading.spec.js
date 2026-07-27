@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { fillProfile } from './helpers/app.js';
+import { DEFAULT_PROFILE, fillProfile } from './helpers/app.js';
 
 const APP_URL = 'http://127.0.0.1:4173';
 const viteConfigSource = await readFile(new URL('../../vite.config.js', import.meta.url), 'utf8');
@@ -22,6 +22,26 @@ function createDeferred() {
     resolve = done;
   });
   return { promise, resolve };
+}
+
+function persistedState(profileOverrides = {}) {
+  return {
+    profile: {
+      ...DEFAULT_PROFILE,
+      birthCity: '北京市',
+      useTrueSolarTime: false,
+      count: 20,
+      ...profileOverrides
+    },
+    favorites: [],
+    recent: []
+  };
+}
+
+async function seedState(page, profileOverrides = {}) {
+  await page.addInitScript((state) => {
+    localStorage.setItem('mingli-studio-v1', JSON.stringify(state));
+  }, persistedState(profileOverrides));
 }
 
 async function openFreshPage(browser) {
@@ -192,6 +212,136 @@ test('keeps the sidebar usable and ignores a naming result that arrives after na
 
     await page.getByRole('button', { name: '工作台', exact: true }).click();
     await expect(page.getByTestId('result-count')).toContainText('共 0 个结果');
+  } finally {
+    releaseRequest.resolve();
+    await context.close();
+  }
+});
+
+test('keeps a workshop count draft visible until a deferred generation succeeds', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  const requestStarted = createDeferred();
+  const releaseRequest = createDeferred();
+
+  await seedState(page);
+  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+    requestStarted.resolve();
+    await releaseRequest.promise;
+    await route.continue();
+  }, { times: 1 });
+
+  try {
+    await page.goto('/#workshop');
+    await page.getByTestId('workshop-count').selectOption('40');
+    await requestStarted.promise;
+    await expect(page.getByTestId('workshop-count')).toHaveValue('40');
+    await expect(page.getByTestId('workshop-count')).toBeDisabled();
+    await expect(page.getByTestId('generate')).toBeDisabled();
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('main#main-content')).toHaveAttribute('inert', '');
+
+    releaseRequest.resolve();
+    await expect(page.getByTestId('result-count')).toContainText('共 40 个结果');
+    await expect(page.getByTestId('workshop-count')).toHaveValue('40');
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'false');
+  } finally {
+    releaseRequest.resolve();
+    await context.close();
+  }
+});
+
+test('rolls a workshop count draft back after a domain failure', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  const requestStarted = createDeferred();
+  const releaseRequest = createDeferred();
+
+  await seedState(page, { birthHour: 23, useTrueSolarTime: false });
+  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+    requestStarted.resolve();
+    await releaseRequest.promise;
+    await route.continue();
+  }, { times: 1 });
+
+  try {
+    await page.goto('/#workshop');
+    await page.getByTestId('workshop-count').selectOption('40');
+    await requestStarted.promise;
+    await expect(page.getByTestId('workshop-count')).toHaveValue('40');
+    releaseRequest.resolve();
+
+    await expect(page.locator('.toast')).toContainText('子时 23:00-00:59');
+    await expect(page.getByTestId('workshop-count')).toHaveValue('20');
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'false');
+  } finally {
+    releaseRequest.resolve();
+    await context.close();
+  }
+});
+
+test('rolls a workshop count draft back and keeps existing filters usable after a naming load failure', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  await seedState(page);
+  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/javascript',
+      headers: { 'cache-control': 'no-store' },
+      body: ''
+    });
+  }, { times: 1 });
+
+  try {
+    await page.goto('/#workshop');
+    await page.getByTestId('workshop-count').selectOption('40');
+
+    await expect(page.getByTestId('reload-naming-runtime')).toBeVisible();
+    await expect(page.getByTestId('workshop-count')).toHaveValue('20');
+    await expect(page.getByTestId('workshop-count')).toBeDisabled();
+    await expect(page.getByTestId('generate')).toBeDisabled();
+    await expect(page.getByTestId('workshop-sort')).toBeEnabled();
+    await expect(page.locator('[data-action="search"]')).toBeEnabled();
+    await expect(page.locator('main#main-content')).toHaveAttribute('aria-busy', 'false');
+  } finally {
+    await context.close();
+  }
+});
+
+test('keeps compare preferences local until an explicit submit requests the naming runtime', async ({ browser }) => {
+  const { context, page } = await openFreshPage(browser);
+  const requested = [];
+  const requestStarted = createDeferred();
+  const releaseRequest = createDeferred();
+
+  await seedState(page);
+  page.on('request', (request) => {
+    const kind = classifyAsset(request.url());
+    if (kind) requested.push(kind);
+  });
+  await page.route(/\/assets\/naming-runtime-[^/]+\.js(?:\?.*)?$/, async (route) => {
+    requestStarted.resolve();
+    await releaseRequest.promise;
+    await route.continue();
+  }, { times: 1 });
+
+  try {
+    await page.goto('/#compare', { waitUntil: 'networkidle' });
+    await page.getByTestId('compare-preference').selectOption('business');
+    await page.getByTestId('compare-secondary-preference').selectOption('element');
+    await page.getByTestId('compare-preference-mix').fill('80');
+    await page.getByTestId('manual-compare-names').fill('李清言');
+    expect(requested.filter((kind) => kind === 'naming')).toHaveLength(0);
+    if (!hasLegacyDataClassifier) expect(requested.filter((kind) => kind === 'data')).toHaveLength(0);
+
+    await page.getByTestId('compare-button').click();
+    await requestStarted.promise;
+    await expect(page.getByTestId('compare-button')).toBeDisabled();
+    await expect(page.locator('input[name="originalName"]')).toBeDisabled();
+    await expect(page.getByTestId('compare-preference')).toBeDisabled();
+    releaseRequest.resolve();
+
+    await expect(page.getByTestId('export-compare')).toBeVisible();
+    expect(requested).toContain('naming');
+    if (!hasLegacyDataClassifier) expect(requested).toContain('data');
   } finally {
     releaseRequest.resolve();
     await context.close();

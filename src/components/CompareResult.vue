@@ -51,9 +51,10 @@
     </div>
     <!-- Action buttons -->
     <div class="actions compare-actions">
-      <button type="button" @click="$emit('print')" data-testid="print-report">打印专业报告</button>
-      <button type="button" @click="$emit('export')" data-testid="export-compare">导出文本报告</button>
-      <button v-if="targets.length >= 1" type="button" @click="$emit('export-final')" data-testid="export-final-advice">导出最终建议单</button>
+      <button type="button" :disabled="disabled" @click="$emit('print')" data-testid="print-report">打印专业报告</button>
+      <button type="button" :disabled="disabled" @click="$emit('export')" data-testid="export-compare">导出文本报告</button>
+      <button v-if="targets.length >= 1" type="button" :disabled="disabled"
+        @click="$emit('export-final')" data-testid="export-final-advice">导出最终建议单</button>
     </div>
     <!-- Ranking -->
     <div v-if="targets.length > 1" class="compare-ranking" data-testid="compare-ranking">
@@ -89,7 +90,10 @@ import { elementBadge } from '../lib/html.js';
 import FinalAdviceColumn from './FinalAdviceColumn.vue';
 import CompareNameResult from './CompareNameResult.vue';
 
-const props = defineProps({ result: { type: Object, required: true } });
+const props = defineProps({
+  result: { type: Object, required: true },
+  disabled: { type: Boolean, default: false }
+});
 defineEmits(['print', 'export', 'export-final']);
 
 const targets = computed(() => {

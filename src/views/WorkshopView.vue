@@ -7,7 +7,8 @@
       <div class="toolbar-actions">
         <label class="inline-control">
           <span>数量</span>
-          <select :value="profile.count" @change="changeCount" data-testid="workshop-count">
+          <select :value="draftCount" @change="changeCount"
+            :disabled="operationBusy || !!namingLoadError" data-testid="workshop-count">
             <option value="20">20 个</option>
             <option value="40">40 个</option>
             <option value="80">80 个</option>
@@ -15,13 +16,14 @@
         </label>
         <label class="search-control">
           <span>筛选</span>
-          <input class="search" :value="search" @input="onSearch"
+          <input class="search" :value="search" @input="onSearch" :disabled="operationBusy"
             @compositionstart="onSearchCompositionStart" @compositionend="onSearchCompositionEnd"
             placeholder="输入名字或寓意" data-action="search" />
         </label>
         <label class="inline-control">
           <span>排序视角</span>
-          <select :value="workshopSort" @change="e => $emit('update:workshopSort', e.target.value)" data-testid="workshop-sort">
+          <select :value="workshopSort" :disabled="operationBusy"
+            @change="e => $emit('update:workshopSort', e.target.value)" data-testid="workshop-sort">
             <option value="overall">综合优先</option>
             <option value="element">五行补益</option>
             <option value="strokes">数理稳度</option>
@@ -32,30 +34,40 @@
         </label>
         <label class="inline-control">
           <span>候选档位</span>
-          <select :value="workshopGrade" @change="e => $emit('update:workshopGrade', e.target.value)" data-testid="workshop-grade">
+          <select :value="workshopGrade" :disabled="operationBusy"
+            @change="e => $emit('update:workshopGrade', e.target.value)" data-testid="workshop-grade">
             <option value="all">全部</option>
             <option value="top">只看优选</option>
             <option value="steady">稳妥及以上</option>
             <option value="usable">可用及以上</option>
           </select>
         </label>
-        <button type="button" @click="$emit('compare-selected')" :disabled="!selectedNames.length" data-testid="compare-selected">
+        <button type="button" @click="$emit('compare-selected')"
+          :disabled="operationBusy || !selectedNames.length" data-testid="compare-selected">
           对比已选 {{ selectedNames.length }}
         </button>
-        <button type="button" @click="shortlistVisible" :disabled="!filtered.length" data-testid="shortlist-visible">
+        <button type="button" @click="shortlistVisible"
+          :disabled="operationBusy || !filtered.length" data-testid="shortlist-visible">
           精选 6 个
         </button>
-        <button type="button" @click="doExport" :disabled="!filtered.length" data-testid="export-visible">
+        <button type="button" @click="doExport"
+          :disabled="operationBusy || !filtered.length" data-testid="export-visible">
           导出结果
         </button>
-        <button class="primary" type="button" @click="$emit('generate')" data-testid="generate">生成名字</button>
+        <button class="primary" type="button" @click="$emit('generate')"
+          :disabled="operationBusy || !!namingLoadError" data-testid="generate">生成名字</button>
       </div>
+    </div>
+    <div v-if="namingLoadError" class="runtime-load-error" role="alert">
+      <p>{{ namingLoadError }}</p>
+      <button type="button" data-testid="reload-naming-runtime" @click="$emit('reload-page')">重新加载页面</button>
     </div>
     <!-- 筛选条 -->
     <section v-if="analysis" class="workshop-filters">
       <label class="inline-control">
         <span>用神契合</span>
-        <select :value="workshopYongJi" @change="e => $emit('update:workshopYongJi', e.target.value)" data-testid="workshop-yongji">
+        <select :value="workshopYongJi" :disabled="operationBusy"
+          @change="e => $emit('update:workshopYongJi', e.target.value)" data-testid="workshop-yongji">
           <option value="all">全部</option>
           <option value="yong">只看用神命中</option>
           <option value="no-ji">排除忌神</option>
@@ -63,7 +75,8 @@
       </label>
       <label class="inline-control">
         <span>命局补益</span>
-        <select :value="workshopNeed" @change="e => $emit('update:workshopNeed', e.target.value)" data-testid="workshop-need">
+        <select :value="workshopNeed" :disabled="operationBusy"
+          @change="e => $emit('update:workshopNeed', e.target.value)" data-testid="workshop-need">
           <option value="all">全部补益</option>
           <option v-for="(el, i) in analysis.needs.slice(0, 5)" :key="el" :value="el">
             {{ i < 2 ? `优先补${el}` : `兼看${el}` }}
@@ -72,7 +85,8 @@
       </label>
       <label class="inline-control">
         <span>三才等级</span>
-        <select :value="workshopSancai" @change="e => $emit('update:workshopSancai', e.target.value)" data-testid="workshop-sancai">
+        <select :value="workshopSancai" :disabled="operationBusy"
+          @change="e => $emit('update:workshopSancai', e.target.value)" data-testid="workshop-sancai">
           <option value="all">全部等级</option>
           <option value="great">大吉优先</option>
           <option value="good">吉及以上</option>
@@ -81,14 +95,16 @@
       </label>
       <label class="inline-control">
         <span>估算字</span>
-        <select :value="workshopEstimated" @change="e => $emit('update:workshopEstimated', e.target.value)" data-testid="workshop-estimated">
+        <select :value="workshopEstimated" :disabled="operationBusy"
+          @change="e => $emit('update:workshopEstimated', e.target.value)" data-testid="workshop-estimated">
           <option value="all">全部保留</option>
           <option value="exclude">排除估算字</option>
         </select>
       </label>
       <label class="inline-control">
         <span>名字字数</span>
-        <select :value="workshopLength" @change="e => $emit('update:workshopLength', e.target.value)" data-testid="workshop-length">
+        <select :value="workshopLength" :disabled="operationBusy"
+          @change="e => $emit('update:workshopLength', e.target.value)" data-testid="workshop-length">
           <option value="all">单双都看</option>
           <option value="double">只看双名</option>
           <option value="single">只看单名</option>
@@ -104,6 +120,7 @@
         :name="name"
         :is-favorite="isFavorite(name)"
         :is-selected="isSelected(name)"
+        :disabled="operationBusy"
         @toggle-favorite="$emit('toggle-favorite', $event)"
         @toggle-select="$emit('toggle-select', $event)"
         @use-compare="$emit('use-compare', $event)"
@@ -114,7 +131,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import NameCard from '../components/NameCard.vue';
 import AnalysisStrip from '../components/AnalysisStrip.vue';
 import { useWorkshopFilter } from '../composables/useWorkshopFilter.js';
@@ -133,7 +150,9 @@ const props = defineProps({
   workshopSancai: { type: String, default: 'all' },
   workshopEstimated: { type: String, default: 'all' },
   workshopLength: { type: String, default: 'all' },
-  workshopYongJi: { type: String, default: 'all' }
+  workshopYongJi: { type: String, default: 'all' },
+  operationBusy: { type: Boolean, default: false },
+  namingLoadError: { type: String, default: '' }
 });
 
 const emit = defineEmits([
@@ -142,8 +161,18 @@ const emit = defineEmits([
   'update:workshopLength', 'update:workshopYongJi',
   'generate', 'compare-selected', 'shortlist', 'export',
   'toggle-favorite', 'toggle-select', 'use-compare',
-  'change-count', 'toast'
+  'change-count', 'toast', 'reload-page'
 ]);
+
+const draftCount = ref(String(props.profile.count));
+
+watch(() => props.profile.count, (count) => {
+  draftCount.value = String(count);
+});
+
+watch(() => props.operationBusy, (busy, wasBusy) => {
+  if (wasBusy && !busy) draftCount.value = String(props.profile.count);
+});
 
 const filters = computed(() => ({
   keyword: props.search,
@@ -183,7 +212,8 @@ function onSearchCompositionEnd(e) {
 }
 
 function changeCount(e) {
-  emit('change-count', e.target.value);
+  draftCount.value = e.target.value;
+  emit('change-count', draftCount.value);
 }
 
 function shortlistVisible() {

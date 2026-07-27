@@ -49,6 +49,8 @@
         :workshop-need="state.workshopNeed" :workshop-sancai="state.workshopSancai"
         :workshop-estimated="state.workshopEstimated" :workshop-length="state.workshopLength"
         :workshop-yong-ji="state.workshopYongJi"
+        :operation-busy="operationBusy"
+        :naming-load-error="namingLoadError"
         @update:search="v => patch({ search: v })"
         @update:workshopSort="v => patch({ workshopSort: v })"
         @update:workshopGrade="v => patch({ workshopGrade: v })"
@@ -65,6 +67,7 @@
         @toggle-select="onToggleSelect"
         @use-compare="onUseCompare"
         @toast="v => patch({ toast: v })"
+        @reload-page="reloadPage"
       />
       <CompareView v-else-if="route === 'compare'"
         :profile="state.profile" :analysis="state.analysis"
@@ -75,8 +78,10 @@
         :compare-preference="state.comparePreference"
         :compare-secondary-preference="state.compareSecondaryPreference"
         :compare-preference-mix="state.comparePreferenceMix"
+        :operation-busy="operationBusy"
+        :naming-load-error="namingLoadError"
         @submit="onCompareSubmit"
-        @update:manualCompareNames="v => patch({ manualCompareNames: v })"
+        @update:manualCompareNames="onManualCompareNamesChange"
         @update:comparePreference="v => patch({ comparePreference: v })"
         @update:compareSecondaryPreference="v => patch({ compareSecondaryPreference: v })"
         @update:comparePreferenceMix="v => patch({ comparePreferenceMix: v })"
@@ -85,6 +90,8 @@
         @use-compare="onUseCompare"
         @remove-selected="onRemoveSelected"
         @toast="v => patch({ toast: v })"
+        @invalidate-result="clearCompareResult"
+        @reload-page="reloadPage"
       />
       <FavoritesView v-else-if="route === 'favorites'" :favorites="state.favorites"
         @clear-favorites="patch({ favorites: [], toast: '收藏已清空' })"
@@ -200,9 +207,18 @@ function beginExplicitOperation(invalidateCompareResult = false) {
   previewCancellationEpoch.value += 1;
   compareError.value = '';
   if (invalidateCompareResult && state.compareResult !== null) {
-    compareResultInputKey = null;
-    patch({ compareResult: null });
+    clearCompareResult();
   }
+}
+
+function clearCompareResult(updates = {}) {
+  compareResultInputKey = null;
+  compareError.value = '';
+  patch({ ...updates, compareResult: null });
+}
+
+function onManualCompareNamesChange(value) {
+  clearCompareResult({ manualCompareNames: value });
 }
 
 function compareResultMatchesProfile(profile) {
@@ -340,13 +356,7 @@ function onChangeCount(count) {
 
 function onCompareSubmit({ profile, manualCompareNames, comparePreference, compareSecondaryPreference, comparePreferenceMix }) {
   const profileSnapshot = { ...profile };
-  const selectedNamesSnapshot = (
-    state.selectedNames.length
-      ? state.selectedNames
-      : state.selectedName
-        ? [state.selectedName]
-        : []
-  ).map((name) => ({ ...name }));
+  const selectedNamesSnapshot = state.selectedNames.map((name) => ({ ...name }));
   const targetNamesSnapshot = selectedNamesSnapshot.map((name) => name.fullName);
   const manualNamesSnapshot = String(manualCompareNames ?? '');
   const primaryPreferenceSnapshot = comparePreference;
@@ -401,14 +411,19 @@ function onCompareSubmit({ profile, manualCompareNames, comparePreference, compa
 
 function onCompareSelected() {
   if (!state.selectedNames.length) return;
-  compareError.value = '';
-  compareResultInputKey = null;
-  patch({ selectedName: state.selectedNames[0], compareResult: null, toast: `已带入 ${state.selectedNames.length} 个名字` });
+  clearCompareResult({
+    selectedName: state.selectedNames[0],
+    toast: `已带入 ${state.selectedNames.length} 个名字`
+  });
   navigate('compare');
 }
 
 function onShortlist(names) {
-  patch({ selectedName: names[0] || null, selectedNames: names, toast: names.length ? `已精选 ${names.length} 个名字` : '当前没有可精选的名字' });
+  clearCompareResult({
+    selectedName: names[0] || null,
+    selectedNames: names,
+    toast: names.length ? `已精选 ${names.length} 个名字` : '当前没有可精选的名字'
+  });
 }
 
 function onToggleFavorite(name) {
@@ -425,20 +440,29 @@ function onToggleSelect(name) {
   const selectedNames = exists
     ? state.selectedNames.filter(s => s.fullName !== name.fullName)
     : [...state.selectedNames, name];
-  patch({ selectedName: selectedNames[0] || null, selectedNames, toast: selectedNames.length ? `已选择 ${selectedNames.length} 个名字` : '已清空待对比名字' });
+  clearCompareResult({
+    selectedName: selectedNames[0] || null,
+    selectedNames,
+    toast: selectedNames.length ? `已选择 ${selectedNames.length} 个名字` : '已清空待对比名字'
+  });
 }
 
 function onUseCompare(name) {
-  compareError.value = '';
-  compareResultInputKey = null;
-  patch({ selectedName: name, selectedNames: [name], compareResult: null, toast: `已选择 ${name.fullName} 作为推荐名` });
+  clearCompareResult({
+    selectedName: name,
+    selectedNames: [name],
+    toast: `已选择 ${name.fullName} 作为推荐名`
+  });
   navigate('compare');
 }
 
 function onRemoveSelected(name) {
   const selectedNames = state.selectedNames.filter(s => s.fullName !== name.fullName);
-  compareResultInputKey = null;
-  patch({ selectedName: selectedNames[0] || null, selectedNames, compareResult: null, toast: selectedNames.length ? '已移除待对比名字' : '已清空待对比名字' });
+  clearCompareResult({
+    selectedName: selectedNames[0] || null,
+    selectedNames,
+    toast: selectedNames.length ? '已移除待对比名字' : '已清空待对比名字'
+  });
 }
 
 function clearRecent() { patch({ recent: [], toast: '最近推演已清除' }); }
