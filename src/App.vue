@@ -19,17 +19,28 @@
         </div>
         <div v-if="!state.recent.length" class="muted" style="padding:8px 0;font-size:13px">暂无记录</div>
         <div v-else class="recent-list">
-          <button v-for="item in state.recent" :key="item.key" type="button" @click="loadRecent(item)">
+          <button v-for="item in state.recent" :key="item.key" type="button"
+            :disabled="operationBusy || !!namingLoadError" @click="loadRecent(item)">
             <span>{{ item.profile.surname }} · {{ styleLabel(item.profile.style) }}</span>
             <small>{{ formatLunarInputDisplay(item.profile.birthDate) }}</small>
           </button>
         </div>
       </div>
     </aside>
-    <main class="main" id="main-content" tabindex="-1" ref="mainRef">
+    <main class="main" id="main-content" tabindex="-1" ref="mainRef"
+      :inert="operationBusy ? '' : null" :aria-busy="operationBusy ? 'true' : 'false'">
       <div v-if="state.toast" class="toast" role="status">{{ state.toast }}</div>
-      <HomeView v-if="route === 'home'" :profile="state.profile"
-        @submit="onHomeSubmit" @quick-compare="onQuickCompare" />
+      <HomeView v-if="route === 'home'"
+        :profile="state.profile"
+        :analysis="state.analysis"
+        :operation-busy="operationBusy"
+        :analysis-load-error="analysisLoadError"
+        :naming-load-error="namingLoadError"
+        :preview-cancellation-epoch="previewCancellationEpoch"
+        @submit="onHomeSubmit"
+        @quick-compare="onQuickCompare"
+        @reload-page="reloadPage"
+      />
       <WorkshopView v-else-if="route === 'workshop'"
         :profile="state.profile" :analysis="state.analysis" :names="state.names"
         :favorites="state.favorites" :selected-names="state.selectedNames"
@@ -85,11 +96,18 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from './router.js';
 import { useAppStore } from './store/useAppStore.js';
-import { generateNames, compareName } from './engine.js';
-import { analyzeProfile } from './engine.js';
+import {
+  RuntimeLoadError,
+  analyzeProfileAsync,
+  compareNameAsync,
+  generateNamesAsync,
+  getRuntimeLoadFailure,
+  subscribeRuntimeLoadFailures
+} from './application/async-calculation-service.js';
+import { createOperationController } from './application/explicit-operation-controller.js';
 import { normalizeProfile } from './domain/profile.js';
 import { createFavorite, upsertRecent } from './domain/storage.js';
 import { normalizePreferenceMix } from './domain/compare-engine.js';
@@ -103,6 +121,26 @@ import FavoritesView from './views/FavoritesView.vue';
 const { route, navigate } = useRouter();
 const { state, patch } = useAppStore();
 const compareError = ref('');
+const operationKind = ref(null);
+const operationBusy = computed(() => operationKind.value !== null);
+const previewCancellationEpoch = ref(0);
+const analysisRuntimeFailure = shallowRef(null);
+const namingRuntimeFailure = shallowRef(null);
+const analysisLoadError = computed(() => analysisRuntimeFailure.value?.message || '');
+const namingLoadError = computed(() => namingRuntimeFailure.value?.message || '');
+let compareResultInputKey = null;
+
+const unsubscribeRuntimeLoadFailures = subscribeRuntimeLoadFailures(({ analysis, naming }) => {
+  analysisRuntimeFailure.value = analysis;
+  namingRuntimeFailure.value = naming;
+});
+
+const operationController = createOperationController({
+  setBusy(kind) {
+    operationKind.value = kind;
+  },
+  getRuntimeLoadFailure
+});
 
 // The "跳到主要内容" skip link only changes the URL hash, which does not by
 // itself move keyboard focus (hash-linking to a non-anchor element is not
@@ -123,6 +161,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('hashchange', focusMainIfSkipped);
+  operationController.cancel();
+  unsubscribeRuntimeLoadFailures();
 });
 
 const navItems = computed(() => [
@@ -133,10 +173,13 @@ const navItems = computed(() => [
 ]);
 
 function styleLabel(style) { return STYLE_LABELS[style] || style || ''; }
+function reloadPage() { window.location.reload(); }
 
 watch(route, (target) => {
+  operationController.cancel();
+  previewCancellationEpoch.value += 1;
   if (target !== 'compare') compareError.value = '';
-});
+}, { flush: 'sync' });
 
 // ── Event handlers ──────────────────────────────────────────
 
@@ -147,88 +190,219 @@ function assertSuccessfulAnalysis(analysis) {
   return analysis;
 }
 
-function validateAndGenerate(profile) {
-  const result = generateNames(profile);
+async function validateAndGenerateAsync(profile) {
+  const result = await generateNamesAsync(profile);
   assertSuccessfulAnalysis(result.analysis);
   return result;
 }
 
-function onHomeSubmit(profile) {
-  try {
-    const result = validateAndGenerate(profile);
-    const normalizedProfile = result.analysis.input;
-    const next = upsertRecent(state, normalizedProfile);
-    compareError.value = '';
-    patch({ profile: normalizedProfile, analysis: result.analysis, names: result.names, compareResult: null, recent: next.recent, search: '', toast: `已生成 ${result.names.length} 个候选名` });
-    navigate('workshop');
-  } catch (e) {
-    compareError.value = '';
-    patch({ compareResult: null, toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
+function beginExplicitOperation(invalidateCompareResult = false) {
+  previewCancellationEpoch.value += 1;
+  compareError.value = '';
+  if (invalidateCompareResult && state.compareResult !== null) {
+    compareResultInputKey = null;
+    patch({ compareResult: null });
   }
+}
+
+function compareResultMatchesProfile(profile) {
+  return state.compareResult !== null
+    && state.compareResult.analysis?.status === 'complete'
+    && createCalculationProfileKey(state.compareResult.analysis.input) === createCalculationProfileKey(profile);
+}
+
+function createCalculationProfileKey(profile) {
+  return JSON.stringify(normalizeProfile(profile));
+}
+
+function createCompareResultInputKey(profile, selectedNames, manualNames) {
+  return JSON.stringify([
+    createCalculationProfileKey(profile),
+    selectedNames.map((name) => name.fullName),
+    String(manualNames ?? '').trim()
+  ]);
+}
+
+function mirrorRuntimeFailure(error) {
+  if (!(error instanceof RuntimeLoadError)) return false;
+
+  if (error.runtime === 'analysis') analysisRuntimeFailure.value = error;
+  if (error.runtime === 'naming') namingRuntimeFailure.value = error;
+  return true;
+}
+
+function failWithToast(error, fallback) {
+  mirrorRuntimeFailure(error);
+  patch({ toast: error instanceof Error ? error.message : fallback });
+}
+
+function onHomeSubmit(profile) {
+  const profileSnapshot = { ...profile };
+  const invalidateCompareResult = state.compareResult !== null
+    && !compareResultMatchesProfile(profileSnapshot);
+  return operationController.run({
+    kind: 'home-generate',
+    runtime: 'naming',
+    before: () => beginExplicitOperation(invalidateCompareResult),
+    calculate: () => validateAndGenerateAsync(profileSnapshot),
+    commit(result) {
+      const normalizedProfile = result.analysis.input;
+      const next = upsertRecent(state, normalizedProfile);
+      compareResultInputKey = null;
+      patch({
+        profile: normalizedProfile,
+        analysis: result.analysis,
+        names: result.names,
+        compareResult: null,
+        recent: next.recent,
+        search: '',
+        toast: `已生成 ${result.names.length} 个候选名`
+      });
+      navigate('workshop');
+    },
+    fail(error) {
+      failWithToast(error, '出生日期无效，请重新选择。');
+    }
+  });
 }
 
 function onQuickCompare(profile) {
-  try {
-    const analysis = assertSuccessfulAnalysis(analyzeProfile(profile));
-    compareError.value = '';
-    patch({ profile: analysis.input, compareResult: null });
-    navigate('compare');
-  } catch (e) {
-    compareError.value = '';
-    patch({ compareResult: null, toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
-  }
+  const profileSnapshot = { ...profile };
+  const invalidateCompareResult = state.compareResult !== null
+    && !compareResultMatchesProfile(profileSnapshot);
+  return operationController.run({
+    kind: 'quick-compare',
+    runtime: 'analysis',
+    before: () => beginExplicitOperation(invalidateCompareResult),
+    async calculate() {
+      return assertSuccessfulAnalysis(await analyzeProfileAsync(profileSnapshot));
+    },
+    commit(analysis) {
+      compareResultInputKey = null;
+      patch({ profile: analysis.input, analysis, compareResult: null });
+      navigate('compare');
+    },
+    fail(error) {
+      failWithToast(error, '出生日期无效，请重新选择。');
+    }
+  });
 }
 
 function onGenerate() {
-  try {
-    const profile = normalizeProfile(state.profile);
-    const result = validateAndGenerate(profile);
-    const normalizedProfile = result.analysis.input;
-    const next = upsertRecent(state, normalizedProfile);
-    patch({ profile: normalizedProfile, analysis: result.analysis, names: result.names, recent: next.recent, search: '', toast: `已重新生成 ${result.names.length} 个候选名` });
-  } catch (e) {
-    patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
-  }
+  const profileSnapshot = normalizeProfile({ ...state.profile });
+  const invalidateCompareResult = state.compareResult !== null
+    && !compareResultMatchesProfile(profileSnapshot);
+  return operationController.run({
+    kind: 'workshop-generate',
+    runtime: 'naming',
+    before: () => beginExplicitOperation(invalidateCompareResult),
+    calculate: () => validateAndGenerateAsync(profileSnapshot),
+    commit(result) {
+      const normalizedProfile = result.analysis.input;
+      const next = upsertRecent(state, normalizedProfile);
+      patch({
+        profile: normalizedProfile,
+        analysis: result.analysis,
+        names: result.names,
+        recent: next.recent,
+        search: '',
+        toast: `已重新生成 ${result.names.length} 个候选名`
+      });
+    },
+    fail(error) {
+      failWithToast(error, '出生日期无效，请重新选择。');
+    }
+  });
 }
 
 function onChangeCount(count) {
-  try {
-    const profile = normalizeProfile({ ...state.profile, count });
-    const result = validateAndGenerate(profile);
-    patch({ profile: result.analysis.input, analysis: result.analysis, names: result.names, search: '' });
-  } catch (e) {
-    patch({ toast: e instanceof Error ? e.message : '出生日期无效，请重新选择。' });
-  }
+  const profileSnapshot = normalizeProfile({ ...state.profile, count });
+  const invalidateCompareResult = state.compareResult !== null
+    && !compareResultMatchesProfile(profileSnapshot);
+  return operationController.run({
+    kind: 'change-count',
+    runtime: 'naming',
+    before: () => beginExplicitOperation(invalidateCompareResult),
+    calculate: () => validateAndGenerateAsync(profileSnapshot),
+    commit(result) {
+      patch({
+        profile: result.analysis.input,
+        analysis: result.analysis,
+        names: result.names,
+        search: ''
+      });
+    },
+    fail(error) {
+      failWithToast(error, '出生日期无效，请重新选择。');
+    }
+  });
 }
 
 function onCompareSubmit({ profile, manualCompareNames, comparePreference, compareSecondaryPreference, comparePreferenceMix }) {
-  try {
-    const selectedNames = state.selectedNames.length ? state.selectedNames : state.selectedName ? [state.selectedName] : [];
-    const result = compareName({ ...profile, compareTargetNames: [...selectedNames.map(n => n.fullName), manualCompareNames] });
-    assertSuccessfulAnalysis(result.analysis);
-    compareError.value = '';
-    patch({
-      profile: result.analysis.input,
-      comparePreference,
-      compareSecondaryPreference,
-      comparePreferenceMix: normalizePreferenceMix(comparePreferenceMix),
-      selectedName: selectedNames[0] || result.target,
-      selectedNames,
-      manualCompareNames,
-      compareResult: result,
-      analysis: result.analysis,
-      toast: '对比完成'
-    });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : '出生日期无效，请重新选择。';
-    compareError.value = message;
-    patch({ compareResult: null, toast: message });
-  }
+  const profileSnapshot = { ...profile };
+  const selectedNamesSnapshot = (
+    state.selectedNames.length
+      ? state.selectedNames
+      : state.selectedName
+        ? [state.selectedName]
+        : []
+  ).map((name) => ({ ...name }));
+  const targetNamesSnapshot = selectedNamesSnapshot.map((name) => name.fullName);
+  const manualNamesSnapshot = String(manualCompareNames ?? '');
+  const primaryPreferenceSnapshot = comparePreference;
+  const secondaryPreferenceSnapshot = compareSecondaryPreference;
+  const preferenceMixSnapshot = normalizePreferenceMix(comparePreferenceMix);
+  const nextCompareResultInputKey = createCompareResultInputKey(
+    profileSnapshot,
+    selectedNamesSnapshot,
+    manualNamesSnapshot
+  );
+  const invalidateCompareResult = state.compareResult !== null
+    && compareResultInputKey !== nextCompareResultInputKey;
+
+  return operationController.run({
+    kind: 'formal-compare',
+    runtime: 'naming',
+    before: () => beginExplicitOperation(invalidateCompareResult),
+    async calculate() {
+      const result = await compareNameAsync({
+        ...profileSnapshot,
+        compareTargetNames: [...targetNamesSnapshot, manualNamesSnapshot]
+      });
+      assertSuccessfulAnalysis(result.analysis);
+      return result;
+    },
+    commit(result) {
+      patch({
+        profile: result.analysis.input,
+        comparePreference: primaryPreferenceSnapshot,
+        compareSecondaryPreference: secondaryPreferenceSnapshot,
+        comparePreferenceMix: preferenceMixSnapshot,
+        selectedName: selectedNamesSnapshot[0] || result.target,
+        selectedNames: selectedNamesSnapshot,
+        manualCompareNames: manualNamesSnapshot,
+        compareResult: result,
+        analysis: result.analysis,
+        toast: '对比完成'
+      });
+      compareResultInputKey = nextCompareResultInputKey;
+    },
+    fail(error) {
+      if (mirrorRuntimeFailure(error)) {
+        patch({ toast: error.message });
+        return;
+      }
+      const message = error instanceof Error ? error.message : '出生日期无效，请重新选择。';
+      compareError.value = message;
+      patch({ toast: message });
+    }
+  });
 }
 
 function onCompareSelected() {
   if (!state.selectedNames.length) return;
   compareError.value = '';
+  compareResultInputKey = null;
   patch({ selectedName: state.selectedNames[0], compareResult: null, toast: `已带入 ${state.selectedNames.length} 个名字` });
   navigate('compare');
 }
@@ -256,27 +430,43 @@ function onToggleSelect(name) {
 
 function onUseCompare(name) {
   compareError.value = '';
+  compareResultInputKey = null;
   patch({ selectedName: name, selectedNames: [name], compareResult: null, toast: `已选择 ${name.fullName} 作为推荐名` });
   navigate('compare');
 }
 
 function onRemoveSelected(name) {
   const selectedNames = state.selectedNames.filter(s => s.fullName !== name.fullName);
+  compareResultInputKey = null;
   patch({ selectedName: selectedNames[0] || null, selectedNames, compareResult: null, toast: selectedNames.length ? '已移除待对比名字' : '已清空待对比名字' });
 }
 
 function clearRecent() { patch({ recent: [], toast: '最近推演已清除' }); }
 
 function loadRecent(item) {
-  try {
-    const profile = normalizeProfile(item.profile);
-    const result = validateAndGenerate(profile);
-    compareError.value = '';
-    patch({ profile: result.analysis.input, analysis: result.analysis, names: result.names, compareResult: null, search: '', toast: '已载入最近推演' });
-    navigate('workshop');
-  } catch (e) {
-    compareError.value = '';
-    patch({ compareResult: null, toast: e instanceof Error ? e.message : '最近记录中的日期无效。' });
-  }
+  const profileSnapshot = normalizeProfile({ ...item.profile });
+  const invalidateCompareResult = state.compareResult !== null
+    && !compareResultMatchesProfile(profileSnapshot);
+  return operationController.run({
+    kind: 'recent-generate',
+    runtime: 'naming',
+    before: () => beginExplicitOperation(invalidateCompareResult),
+    calculate: () => validateAndGenerateAsync(profileSnapshot),
+    commit(result) {
+      compareResultInputKey = null;
+      patch({
+        profile: result.analysis.input,
+        analysis: result.analysis,
+        names: result.names,
+        compareResult: null,
+        search: '',
+        toast: '已载入最近推演'
+      });
+      navigate('workshop');
+    },
+    fail(error) {
+      failWithToast(error, '最近记录中的日期无效。');
+    }
+  });
 }
 </script>

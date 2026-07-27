@@ -1,8 +1,9 @@
 <template>
   <section class="workspace home-workspace">
     <form class="panel form-panel" @submit.prevent="submit" @change="schedulePreview" @input="schedulePreview" ref="formRef" data-action="submit-profile">
-      <div class="section-title"><h1>基础信息</h1></div>
-      <div class="form-grid">
+      <fieldset :disabled="operationBusy">
+        <div class="section-title"><h1>基础信息</h1></div>
+        <div class="form-grid">
         <label for="hv-surname">
           <span>姓氏</span>
           <input id="hv-surname" name="surname" v-model="surname" required aria-required="true" />
@@ -75,30 +76,53 @@
           <span>原名</span>
           <input id="hv-originalName" name="originalName" v-model="originalName" placeholder="用于对比，可空" />
         </label>
-      </div>
-      <div class="actions">
-        <button class="primary" type="submit" data-testid="submit-profile">推演到工作台</button>
-        <button type="button" @click="quickCompare">直接对比</button>
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit" data-testid="submit-profile"
+            :disabled="operationBusy || !!namingLoadError">推演到工作台</button>
+          <button type="button" data-testid="quick-compare" @click="quickCompare"
+            :disabled="operationBusy || !!analysisLoadError || previewPhase === 'load-error'">直接对比</button>
+        </div>
+      </fieldset>
+      <div v-if="namingLoadError" class="runtime-load-error" role="alert">
+        <p>{{ namingLoadError }}</p>
+        <button type="button" data-testid="reload-naming-runtime" @click="reloadPage">重新加载页面</button>
       </div>
     </form>
-    <section class="panel insight-panel">
+    <section class="panel insight-panel" data-testid="analysis-preview"
+      :data-preview-phase="displayPreviewPhase"
+      :aria-busy="displayPreviewPhase === 'loading' ? 'true' : 'false'">
       <div class="section-title"><h2>命局概览</h2></div>
-      <div v-if="previewError" class="empty">{{ previewError }}</div>
-      <AnalysisPanel v-else-if="previewAnalysis" :analysis="previewAnalysis" />
+      <div v-if="displayPreviewPhase === 'load-error'" class="runtime-load-error" role="alert">
+        <p>{{ displayPreviewError }}</p>
+        <button type="button" data-testid="reload-runtime" @click="reloadPage">重新加载页面</button>
+      </div>
+      <div v-else-if="displayPreviewPhase === 'loading'" class="empty preview-status">命局计算中…</div>
+      <div v-else-if="displayPreviewPhase === 'domain-error'" class="empty error">{{ displayPreviewError }}</div>
+      <AnalysisPanel v-else-if="displayPreviewPhase === 'ready' && previewAnalysis" :analysis="previewAnalysis" />
+      <div v-else class="empty preview-status">修改出生资料后查看命局概览。</div>
     </section>
   </section>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { STYLE_LABELS } from '../domain/naming-metadata.js';
 import { PROVINCE_CITY_DATA } from '../domain/places.js';
-import { analyzeProfile } from '../engine.js';
+import { analyzeProfileAsync, getRuntimeLoadFailure } from '../application/async-calculation-service.js';
+import { createPreviewController } from '../application/preview-controller.js';
 import { parseLunarInputDate, formatLunarMonthValue, getLunarMonthOptions, daysInLunarMonth, renderDayOptions } from '../lib/format.js';
 import AnalysisPanel from '../components/AnalysisPanel.vue';
 
-const props = defineProps({ profile: { type: Object, required: true } });
-const emit = defineEmits(['submit', 'quick-compare']);
+const props = defineProps({
+  profile: { type: Object, required: true },
+  analysis: { type: Object, default: null },
+  operationBusy: { type: Boolean, default: false },
+  analysisLoadError: { type: String, default: '' },
+  namingLoadError: { type: String, default: '' },
+  previewCancellationEpoch: { type: Number, default: 0 }
+});
+const emit = defineEmits(['submit', 'quick-compare', 'reload-page']);
 
 const styleEntries = computed(() => Object.entries(STYLE_LABELS));
 
@@ -128,26 +152,23 @@ function onCityChange() {
   birthLongitude.value = '';
 }
 
-// Live analysis preview — updates as the user changes any form field
+// Live analysis preview is isolated behind the async preview controller.
+const previewPhase = ref('idle');
 const previewAnalysis = ref(null);
 const previewError = ref('');
 const formRef = ref(null);
+const displayPreviewPhase = computed(() => props.analysisLoadError ? 'load-error' : previewPhase.value);
+const displayPreviewError = computed(() => props.analysisLoadError || previewError.value);
 
-function runPreview(profile) {
-  try {
-    const analysis = analyzeProfile(profile);
-    if (analysis.status === 'blocked') {
-      previewAnalysis.value = null;
-      previewError.value = analysis.error;
-      return;
-    }
-    previewAnalysis.value = analysis;
-    previewError.value = '';
-  } catch (e) {
-    previewAnalysis.value = null;
-    previewError.value = e instanceof Error ? e.message : '命局信息暂时无法解析。';
+const previewController = createPreviewController({
+  analyzeProfileAsync,
+  getRuntimeLoadFailure,
+  onState(nextState) {
+    previewPhase.value = nextState.phase;
+    previewAnalysis.value = nextState.analysis;
+    previewError.value = nextState.error;
   }
-}
+});
 
 // Keep the editable form and preview synchronized with successful profile loads.
 watch(() => props.profile, (profile) => {
@@ -163,24 +184,25 @@ watch(() => props.profile, (profile) => {
   ancestorNames.value = profile.ancestorNames;
   count.value = String(profile.count);
   originalName.value = profile.originalName;
-  runPreview(profile);
+  previewController.initialize(profile, props.analysis);
 }, { immediate: true });
 
-// Debounced real-time preview triggered by form input events
-let previewTimer = null;
 function schedulePreview() {
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(() => {
-    const form = formRef.value;
-    if (!form) return;
-    try {
-      runPreview(readForm(form));
-    } catch (e) {
-      previewAnalysis.value = null;
-      previewError.value = e instanceof Error ? e.message : '命局信息暂时无法解析。';
-    }
-  }, 300);
+  const form = formRef.value;
+  if (!form) return;
+
+  try {
+    previewController.schedule(readForm(form));
+  } catch (error) {
+    previewPhase.value = 'domain-error';
+    previewAnalysis.value = null;
+    previewError.value = error instanceof Error ? error.message : '命局信息暂时无法解析。';
+  }
 }
+
+watch(() => props.previewCancellationEpoch, () => {
+  previewController.cancelPending();
+});
 
 // Birth date selects — rendered as HTML string for lunar calendar complexity
 const HOUR_OPTIONS = [
@@ -238,6 +260,7 @@ function bindDateSync() {
 }
 
 onMounted(bindDateSync);
+onUnmounted(() => previewController.dispose());
 watch(birthDateSelectsHtml, () => nextTick(bindDateSync));
 
 // Form read helper
@@ -270,4 +293,5 @@ function quickCompare(e) {
   const form = e.target.closest('form');
   emit('quick-compare', form ? readForm(form) : props.profile);
 }
+function reloadPage() { emit('reload-page'); }
 </script>

@@ -6,6 +6,11 @@ test('naming workflow keeps the workshop interactive', async ({ page }) => {
 
   await page.goto('/');
   await expect(page.locator('body')).not.toContainText(/Profile|Reading|Workshop|Compare|Saved|Verdict/);
+  const preview = page.locator('.insight-panel');
+  await expect(preview).toHaveAttribute('data-preview-phase', 'idle');
+  await expect(preview).toContainText('修改出生资料后查看命局概览');
+  await expect(page.getByTestId('bazi-chart')).toHaveCount(0);
+
   await fillProfile(page);
   await expect(page.getByTestId('count-select')).toHaveValue('20');
   await expect(page.getByTestId('bazi-chart')).toContainText('四柱命盘');
@@ -14,6 +19,13 @@ test('naming workflow keeps the workshop interactive', async ({ page }) => {
   await expect(page.getByTestId('bazi-chart')).toContainText('上一节');
   await expect(page.getByTestId('bazi-chart')).toContainText('纳音');
   await expect(page.getByTestId('fortune-panel')).toContainText('大运流年');
+
+  const readyChartText = await page.getByTestId('bazi-chart').innerText();
+  await page.locator('select[name="style"]').selectOption('classic');
+  await page.getByTestId('count-select').selectOption('40');
+  await expect(preview).toHaveAttribute('data-preview-phase', 'ready');
+  await expect.poll(() => page.getByTestId('bazi-chart').innerText()).toBe(readyChartText);
+  await page.getByTestId('count-select').selectOption('20');
 
   await page.getByTestId('submit-profile').click();
   await expect(page).toHaveURL(/#workshop/);

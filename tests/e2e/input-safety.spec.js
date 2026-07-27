@@ -34,6 +34,7 @@ test('does not truncate an unsupported surname or persist a failed home submissi
   await page.locator('input[name="surname"]').fill('欧阳');
 
   await expect(page.locator('.insight-panel')).toContainText('暂不支持复姓');
+  await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'domain-error');
   await page.getByTestId('submit-profile').click();
   await expect(page).not.toHaveURL(/#workshop/);
   await expect(page.locator('.toast')).toContainText('暂不支持复姓');
@@ -50,6 +51,7 @@ test('blocks the unresolved zi-hour boundary without navigating or persisting th
   await fillProfile(page, { birthHour: '23', useTrueSolarTime: false });
 
   await expect(page.locator('.insight-panel')).toContainText('子时 23:00-00:59');
+  await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'domain-error');
   await page.getByTestId('submit-profile').click();
   await expect(page).not.toHaveURL(/#workshop/);
   await expect(page.locator('.toast')).toContainText('子时 23:00-00:59');
@@ -81,6 +83,27 @@ test('clears a stale comparison when the submitted profile enters the unresolved
   await page.evaluate(() => { window.location.hash = '#compare'; });
   await expect(page).toHaveURL(/#compare/);
   await expect(page.getByTestId('compare-output')).toContainText('填写原名后开始对比。');
+
+  expect(errors).toEqual([]);
+});
+
+test('clears a stale comparison when the original name changes to an invalid value', async ({ page }) => {
+  const errors = trackBrowserErrors(page);
+
+  await page.goto('/');
+  await fillProfile(page, { useTrueSolarTime: false });
+  await page.getByRole('button', { name: '直接对比' }).click();
+  await expect(page).toHaveURL(/#compare/);
+  await page.getByTestId('manual-compare-names').fill('李清言');
+  await page.getByTestId('compare-button').click();
+  await expect(page.getByTestId('export-compare')).toBeVisible();
+
+  await page.locator('input[name="originalName"]').fill('李清风明');
+  await page.getByTestId('compare-button').click();
+  await expect(page.locator('.toast')).toContainText('名字最多支持两个字');
+  await expect(page.getByTestId('compare-output')).toContainText('名字最多支持两个字');
+  await expect(page.getByTestId('export-compare')).toHaveCount(0);
+  await expect(page.getByTestId('export-final-advice')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -201,6 +224,7 @@ test('requires an explicit longitude for true solar time and clears it when loca
   await fillProfile(page, { birthLongitude: '' });
 
   await expect(page.locator('.insight-panel')).toContainText('真太阳时需要');
+  await expect(page.locator('.insight-panel')).toHaveAttribute('data-preview-phase', 'domain-error');
   await page.locator('select[name="useTrueSolarTime"]').selectOption('false');
   await expect(page.getByTestId('bazi-chart')).toContainText('四柱命盘');
   await page.locator('select[name="useTrueSolarTime"]').selectOption('true');

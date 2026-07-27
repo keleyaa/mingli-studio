@@ -270,6 +270,10 @@ label span,
   padding: 28px;
 }
 
+.main[aria-busy="true"] {
+  cursor: progress;
+}
+
 .workspace {
   display: grid;
   gap: 14px;
@@ -325,6 +329,42 @@ label span,
 .insight-panel,
 .compare-output {
   padding: 24px;
+}
+
+.form-panel fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.runtime-load-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  border: 1px solid #d8a895;
+  border-radius: 8px;
+  background: #fef5f0;
+  padding: 14px;
+  color: var(--danger);
+}
+
+.runtime-load-error p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+.runtime-load-error button {
+  flex: 0 0 auto;
+}
+
+.preview-status {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
 }
 
 .compare-alternatives {
